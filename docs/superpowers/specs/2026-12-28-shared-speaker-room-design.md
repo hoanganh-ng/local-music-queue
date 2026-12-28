@@ -243,7 +243,7 @@ Consequences:
 - Use alarms, not running timers, for vote deadlines and room expiry.
 - Do not send or store playback position every second. Pages calculate progress from a start time.
 - Room and Registry state must survive the object being unloaded at any moment.
-- **Never reread the whole room on every event.** Keep live state compact. Read the activity log only when someone opens the page, and only its latest 50 entries, with older ones on request.
+- **A room's live state is one small record,** loaded and saved together. Never read the activity log, or one row per person or song, for a small event. Read the log only when someone opens the page, and only its latest 50 entries, with older ones on request.
 - **Rooms and the Registry must be able to sleep.** Nothing may hold either object awake between events, including a pending search or an idle player's connection.
 
 **Usage budget:** a party of 20 guests for 5 hours may use at most 5% of any daily limit. That party's share of Registry work counts towards it.

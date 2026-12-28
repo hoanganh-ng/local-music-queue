@@ -57,7 +57,7 @@ Object-oriented where it helps, not everywhere. Everything is typed.
 
 ## Cloudflare free plan
 
-- Never reread a whole room for one small event.
+- A room's live state is one small record, loaded and saved together. Never read the activity log, or one row per person or song, for a small event.
 - Nothing may keep a room or the registry awake between events. Use alarms, not timers.
 - Never store or send playback position on a schedule.
 
