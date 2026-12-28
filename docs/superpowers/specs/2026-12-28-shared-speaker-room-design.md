@@ -47,15 +47,17 @@ The project has failed, even if it works, if:
 
 | Approach | Trade-off |
 |---|---|
-| **A. YouTube's own embedded player, in Chrome without a window (chosen)** | A small Linux program opens a page in Chrome that plays each song. One playback path, identical with or without a monitor. Songs start in about a second. Heavier than an audio player, ads are possible, and some songs refuse to play outside YouTube. |
+| **A. YouTube's own embedded player, in a browser without a window (chosen)** | A small Linux program opens a page in Brave that plays each song. One playback path, identical with or without a monitor. Songs start in about a second. Heavier than an audio player, ads are possible, and some songs refuse to play outside YouTube. |
 | B. `mpv` playing audio obtained by `yt-dlp` | Light and free of ads, but breaks whenever YouTube changes, and against YouTube's terms. YouTube makes each link wait about 5 seconds, so songs must be prepared ahead. |
 | C. Desktop app using YouTube's player, plus a separate headless path | Two playback paths to build and maintain. |
 
-The Product Owner first chose B, then switched to A on 2026-12-28 after a test on a real machine: A played 15 of 15 songs, each starting within about a second; B was refused on most first tries and otherwise needed 8 to 10 seconds. See `docs/checks/2026-12-28-playback.md`. B stays the fallback if Chrome proves too heavy for small machines.
+The Product Owner first chose B, then switched to A on 2026-12-28 after a test on a real machine: A played 15 of 15 songs, each starting within about a second; B was refused on most first tries and otherwise needed 8 to 10 seconds. See `docs/checks/2026-12-28-playback.md`. B stays the fallback if a browser proves too heavy for small machines.
+
+The Product Owner chose Brave as the browser on 2026-12-28, hoping for fewer advertisements. It played the same 15 songs. Whether it stops YouTube's advertisements is not proven yet. Chrome or Chromium can be used instead through one setting, because YouTube works against ad blockers and may at times refuse to play in Brave. **(call)**
 
 `yt-dlp` still does search, mixes and song details, but never plays anything.
 
-**Accepted risk:** YouTube's terms are understood to expect its player to be visible, which it is not when the machine has no monitor. The risk grows if the service is promoted widely.
+**Accepted risk:** YouTube's terms are understood to expect its player to be visible, which it is not when the machine has no monitor, and not to allow blocking its advertisements, which Brave tries to do. The risk grows if the service is promoted widely.
 
 ### Where the logic runs
 
@@ -76,7 +78,7 @@ Big screen   ──┘                              │           ^
                                           Registry <── Player on owner's Linux machine
                                           (just one)  live connection, no room open
                                                        ├─ yt-dlp: search, links, similar songs
-                                                       └─ Chrome: YouTube's player, sound to the speaker
+                                                       └─ Brave: YouTube's player, sound to the speaker
 ```
 
 - **Room** is the single authority for members, queue, votes, activity log and settings.
@@ -201,7 +203,7 @@ Totals are shown, but not who voted which way, so people vote honestly. **(call)
 | Song cannot be played | Skipped automatically, with the reason in the log. After 3 failures in a row the room pauses itself, because something is probably wrong with the player. Everyone sees why, and the owner is told to check the player. **(call)** |
 | Room paused itself after failures | Waiting songs are kept and people can still add more. It stays paused until the owner taps **Resume**, which starts the next song. The failure count returns to zero on Resume and whenever a song starts successfully. **(call)** |
 | `yt-dlp` breaks | The player tries updating it, then retries once. Meanwhile search and auto queue fail, but songs already waiting still play. **(call)** |
-| Chrome crashes or stops responding | The player restarts it and plays the same song again from its last known position. **(call)** |
+| The browser crashes or stops responding | The player restarts it and plays the same song again from its last known position. **(call)** |
 | Guest loses connection | The page reconnects by itself and reloads full room state. |
 | Free daily limit reached | Every room stops after its current song until 00:00 UTC. Pages say so where they still can. No charge occurs. Accepted for the first version. |
 
@@ -216,7 +218,7 @@ There is one deciding moment: when the room tells the player to play a song. **(
 - Until that moment, an auto pick gives way to any song a person adds. After it, the auto pick counts as already playing and is not interrupted.
 - A starting song can be skipped like a playing one. It never goes back to waiting.
 - Each play ends once. A late or repeated report about an earlier play changes nothing and never uses up another song.
-- The player must answer every play request with started or failed within 60 seconds, including any Chrome restart. An advertisement before the song counts as started. **(call)**
+- The player must answer every play request with started or failed within 60 seconds, including any browser restart. An advertisement before the song counts as started. **(call)**
 - The player does not load the next song ahead of time, so there is a short silence between songs, about a second in the first test. **(call)**
 
 ## 8. Screens
@@ -225,7 +227,7 @@ There is one deciding moment: when the room tells the player to play a song. **(
 - **Room (phone first):** current song, next songs with who added each, search and add, skip vote, activity log. The owner sees extra controls on the same page.
 - **Big screen:** for a TV or laptop. QR and code, current song, next few songs, active vote with countdown. Read-only.
 
-With a monitor attached, the player shows the big screen in its own Chrome window, with YouTube's player visible on it. In headless mode the same page runs without a window; everything else is identical. The big screen opens from the owner's signed-in browser, or from the player through a view-only link for that room. **(call)**
+With a monitor attached, the player shows the big screen in its own browser window, with YouTube's player visible on it. In headless mode the same page runs without a window; everything else is identical. The big screen opens from the owner's signed-in browser, or from the player through a view-only link for that room. **(call)**
 
 Visual style has not been discussed. Mockups of the Room and Big screen pages need Product Owner approval before build step 5. Step 4 may use a plain, unstyled Room page, which the approved design then replaces. **(call)**
 
@@ -235,7 +237,7 @@ Visual style has not been discussed. Mockups of the Room and Big screen pages ne
 - **Two deliverables only.** The cloud application, which includes the web pages, and the player.
 - **One shared definition of every message** between room, pages and player, validated on receipt.
 - **Room rules are plain code, separate from Cloudflare.** Ordering, limits, voting and auto-queue decisions can be tested without a network or a clock. Ordering sits in one place, because taking turns may replace "order added" later.
-- **`yt-dlp` and Chrome each sit behind one small boundary** in the player, so a replacement touches one place.
+- **`yt-dlp` and the browser each sit behind one small boundary** in the player, so a replacement touches one place.
 - **Later features** are added as new rules and new messages. Do not build plugin systems, unused hooks or settings for features that do not exist.
 
 ### Cloudflare free plan
@@ -288,7 +290,7 @@ Model assumptions: 4-minute songs; each guest opens the page every 10 minutes in
 
 - Linux x86_64 and arm64, so it runs on a small board such as a Raspberry Pi. **(call)**
 - Runs as a background service that starts with the machine, and can also be run directly.
-- Chrome or Chromium comes from the system. The player starts it with its own separate profile, never the owner's. **(call)**
+- Brave is installed separately; the player uses the one it finds, or Chrome or Chromium if the owner sets that. The player starts it with its own separate profile, never the owner's. The snap package of Brave cannot use hidden folders and then falls back to the owner's profile, so the player must use a folder Brave can write to and refuse to start otherwise. **(call)**
 - The player manages its own `yt-dlp`. Search, mixes and song details work without the JavaScript runtime `yt-dlp` needs for playback, so none is included; `yt-dlp` warns that this may change. **(call)**
 - `yt-dlp` updates itself daily and after a failed search or mix. The player itself updates with one command. **(call)**
 - If the player is too old for the cloud application, the owner sees "update your player" rather than strange failures.
@@ -309,14 +311,14 @@ Model assumptions: 4-minute songs; each guest opens the page every 10 minutes in
 - Registry: tests that two owners cannot take the last place, that a failed start or an ended room frees its place and code, that a room can be started once a place is free, that a replaced or unpaired player is shut out, and that pairing and join attempts are limited.
 - Usage, automated: a simulation of the party in section 9 that fails when it exceeds the budget for either kind of request or for stored rows read or written. It also checks that the Room and the Registry can sleep between events. It does not prove running time.
 - Usage, measured: the same party run at real speed on the real Cloudflare account, with scripted guests and a stand-in player, comparing all five budget lines, including running time, with what Cloudflare reports. Idle players are measured the same way. **(call)**
-- Player: tests with stand-ins for `yt-dlp` and Chrome.
+- Player: tests with stand-ins for `yt-dlp` and the browser.
 - One manual check with real YouTube and a real speaker before each player release. Automated tests must not depend on YouTube.
 
 ## 11. Build order
 
 Core first, as the Product Owner asked. The rules for code and tests are in `docs/ARCHITECTURE.md`, `docs/CONVENTIONS.md` and `docs/TESTING.md`.
 
-1. **Hand check, no app code.** Prove search, mixes and playback on a real Linux machine with no screen, and measure the silence between songs. Done on 2026-12-28, apart from a person confirming the sound: `docs/checks/2026-12-28-playback.md`.
+1. **Hand check, no app code.** Prove search, mixes and playback on a real Linux machine with no screen, and measure the silence between songs. Done on 2026-12-28: `docs/checks/2026-12-28-playback.md`.
 2. **Domain.** Set up the project and its automatic checks. List all entities and what each is responsible for, then test and build them one at a time.
 3. **Use cases**, with in-memory stand-ins for everything outside.
 4. **Cloud, player and a plain page.** Connect everything until a song added on a phone is heard on the speaker. Then run the simulated party on the real Cloudflare account and compare its usage with the budget and estimates above. This decides whether the usage budget is met.
