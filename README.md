@@ -20,7 +20,7 @@ The first version is for the Product Owner and people they know. It plays sound 
 
 ## Status
 
-Domain core in progress. `main` still holds the old app, which this one replaces from scratch.
+Domain core built and tested. Nothing to run yet.
 
 With Node.js 24 and pnpm 11.4.0, install dependencies and run the checks.
 
