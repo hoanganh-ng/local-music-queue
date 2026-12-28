@@ -1,7 +1,7 @@
 # Shared-Speaker Music Room: Design
 
 **Date:** 2026-12-28
-**Status:** Draft, under Architecture Council review
+**Status:** Approved by the Product Owner on 2026-12-28, after Architecture Council review
 
 Items marked **(call)** were chosen by the designer, not requested or explicitly confirmed by the Product Owner. They may be changed at review. All numbers are starting values and live in one configuration place.
 
@@ -115,7 +115,7 @@ The owner can also unpair the player. Replacing or unpairing ends the owner's op
 - The owner can end the room at any time.
 - If the player disconnects, the room survives for 4 hours so it can return, then ends.
 - A room with no human activity for 12 hours ends, even if the player is connected. **(call)**
-- Ending a room deletes all its data, stops the music, frees its place and its code, and returns the player to waiting. The pairing remains.
+- Ending a room takes effect at once: it deletes all the room's data and frees its place and its code. A connected player stops the music immediately and returns to waiting. A player that is offline cannot be told, so it may finish the current song, but it plays nothing after that; when it reconnects it stops, drops the old room and returns to waiting. Ending a room does not remove the pairing.
 
 ### 7.4 Permissions
 
@@ -222,7 +222,7 @@ There is one deciding moment: when the room tells the player to play a song. **(
 
 With a monitor attached, the player can open the big screen in the default browser. In headless mode it opens nothing; everything else is identical. The big screen opens from the owner's signed-in browser, or from the player through a view-only link for that room. **(call)**
 
-Visual style has not been discussed. Mockups of the Room and Big screen pages need Product Owner approval before build step 3. Step 2 may use a plain, unstyled Room page, which the approved design then replaces. **(call)**
+Visual style has not been discussed. Mockups of the Room and Big screen pages need Product Owner approval before build step 5. Step 4 may use a plain, unstyled Room page, which the approved design then replaces. **(call)**
 
 ## 9. Architecture constraints
 
@@ -306,14 +306,15 @@ Model assumptions: 4-minute songs; each guest opens the page every 10 minutes in
 - Player: tests with stand-ins for `yt-dlp` and `mpv`.
 - One manual check with real YouTube and a real speaker before each player release. Automated tests must not depend on YouTube.
 
-## 11. Suggested build order
+## 11. Build order
 
-1. Prove `yt-dlp` and `mpv` on a real Linux machine: search, read a mix, play a song, with no screen. This is the largest unknown and has not been tested yet. Also measure the silence between songs.
-2. Thinnest complete path: sign in, pair, start room, join, add a pasted link, hear it. Then run the simulated party, limited to the features that exist, on the real Cloudflare account and compare the dashboard's usage with the budget and estimates above. Repeat with every feature after step 5; that run decides whether the usage budget is met.
-3. Search, limits, removal, owner controls, activity log.
-4. Auto queue.
-5. Skip vote.
-6. Big screen, installer, update path.
+Core first, as the Product Owner asked. The rules for code and tests are in `docs/ARCHITECTURE.md`, `docs/CONVENTIONS.md` and `docs/TESTING.md`.
+
+1. **Hand check, no app code.** Prove `yt-dlp` and `mpv` on a real Linux machine: search, read a mix, play a song, with no screen. This is the largest unknown and has not been tested yet. Also measure the silence between songs.
+2. **Domain.** Set up the project and its automatic checks. List all entities and what each is responsible for, then test and build them one at a time.
+3. **Use cases**, with in-memory stand-ins for everything outside.
+4. **Cloud, player and a plain page.** Connect everything until a song added on a phone is heard on the speaker. Then run the simulated party on the real Cloudflare account and compare its usage with the budget and estimates above. This decides whether the usage budget is met.
+5. **Approved page design, big screen, installer and update path.** Repeat the usage measurement before the first release.
 
 ## 12. Left to the builder
 

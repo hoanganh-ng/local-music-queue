@@ -1,0 +1,34 @@
+# Local Music Queue
+
+One speaker, one room, everyone picks the music.
+
+Someone with a speaker starts a room. People around them scan a QR code, sign in with Google and add songs from YouTube. Everyone listens together. If nobody has time to pick, the app keeps the music going.
+
+## What matters
+
+- Anyone with a speaker can start a room.
+- Guests install nothing.
+- The room decides together: guests can vote to skip a song.
+- It is easy to deploy, update and extend, and hosting is free.
+
+The first version is for the Product Owner and people they know. It plays sound only, no video.
+
+## How it fits together
+
+- **Cloud:** rooms, rules and web pages, on Cloudflare's free plan.
+- **Player:** a small Linux program beside the speaker. It finds and plays the songs, with or without a screen.
+
+## Status
+
+Designed, not built yet. There is no code to run. `main` still holds the old app, which this one replaces from scratch.
+
+## Documents
+
+| Read | For |
+|---|---|
+| [Design](docs/superpowers/specs/2026-12-28-shared-speaker-room-design.md) | What it does, screen by screen and rule by rule |
+| [Architecture](docs/ARCHITECTURE.md) | How the code is organised |
+| [Conventions](docs/CONVENTIONS.md) | Code style, security, git, tools |
+| [Testing](docs/TESTING.md) | What we test and how |
+| [Glossary](docs/GLOSSARY.md) | What our words mean |
+| [AGENTS.md](AGENTS.md) | Guide for AI agents |

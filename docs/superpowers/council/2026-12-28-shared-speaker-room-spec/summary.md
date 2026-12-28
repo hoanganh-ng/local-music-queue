@@ -26,3 +26,5 @@ The host coordinated. After round 1 it corrected `request.md`, which had omitted
 Residuals: R1 to R4 (Product Owner), RC1 to RC3 (Architect). See section 14 of the spec.
 
 Order: `original.md`, `request.md`, `challenger-1.md`, `architect-1.md`, `spec-r1.md`, `challenger-2.md`, `architect-2.md`.
+
+**Afterwards:** the Product Owner approved the design. The C7 wording and a new build order were then written into the live design, so it no longer matches the accepted digest.
