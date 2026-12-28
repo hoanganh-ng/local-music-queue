@@ -114,6 +114,22 @@ test("refuses to pause or resume twice, changing nothing", () => {
   expect(pb.resume(T0 + HOUR)).toEqual({ ok: false, reason: "not-paused" });
   expect(pb.toSnapshot()).toEqual(resumed);
 });
+test("a repeated start report is refused and changes nothing", () => {
+  add("a");
+  play("1");
+  const before = pb.toSnapshot();
+  expect(pb.confirmStarted(playId("1"), T0 + MINUTE)).toEqual({ ok: false, reason: "stale-play" });
+  expect(pb.toSnapshot()).toEqual(before);
+});
+test("pausing stops the current song position until playback resumes", () => {
+  add("a");
+  play("1");
+  expect(pb.pause(T0 + 10 * SECOND).ok).toBe(true);
+  expect(pb.current?.positionSeconds(T0 + MINUTE)).toBe(10);
+
+  expect(pb.resume(T0 + MINUTE).ok).toBe(true);
+  expect(pb.current?.positionSeconds(T0 + MINUTE + 5 * SECOND)).toBe(15);
+});
 test("survives being saved and restored mid-song", () => {
   add("a");
   add("b");

@@ -70,9 +70,9 @@ test("an evening plays through, with the room unloaded before every step", () =>
 
   play("a2");
   now += MINUTE;
-  step(() => room.openVote(ana.id, now), { human: true });
+  step(() => room.openVote(playId("a2"), ana.id, now), { human: true });
   now += SECOND;
-  step(() => room.castVote(ben.id, "skip", now), { human: true });
+  step(() => room.castVote(playId("a2"), ben.id, "skip", now), { human: true });
 
   play("b1");
   const pickId = entryId("x");
@@ -88,7 +88,7 @@ test("an evening plays through, with the room unloaded before every step", () =>
   now += MINUTE;
   step(() => room.playerLost(now));
   now += MINUTE;
-  step(() => room.playerReturned(now));
+  step(() => room.playerReturned(playId("x"), now));
   now += MINUTE;
   step(() => room.reportEnded(playId("x")));
 

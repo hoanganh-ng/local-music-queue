@@ -911,3 +911,12 @@ The use case plan must also keep the two duties this plan gives it: the one orde
 | RP2 | A mix entry of unknown length is never picked automatically. | It cannot be shown to be under 10 minutes; people can still add it. |
 | RP4 | A pick is lost if the lookup never answers, or if auto queue is switched off or rests in the few seconds it takes. The room then stays quiet until someone adds a song. | Same as any failed pick in the design. An answer that arrives after a reconnect is still taken. |
 | RP5 | Old attempt keys stay stored until the next wrong code of that kind. | They are not account IDs and no longer block anyone. |
+
+## Changes after the final review
+
+The code differs from the signatures above in these places. The code is what counts.
+
+- `skip`, `openVote` and `castVote` take the play the person saw, and refuse any other with `stale-play`. Design 7.9 requires it.
+- `playerReturned` takes the play the player says it is still playing, or `null`. If that is not the current play, the room asks for it again from where it was when the player was lost, with a new 60-second deadline. `PlaySnapshot` gained `hasStarted` and `positionAtLoss` for this. A play that ended while the player was away must be reported before the return.
+- Auto queue's state lives in its own class, `AutoQueue`.
+- The use case and player plans must make a song that is paused while loading still answer "started", or it fails after 60 seconds.

@@ -72,6 +72,14 @@ test("a new code replaces the player's earlier one", () => {
   p.offerCode(player1, code2, T0);
   expect(claim(ana)).toEqual({ ok: false, reason: "wrong-code" });
 });
+test("offering a pairing code drops expired codes from the snapshot", () => {
+  p.offerCode(player1, code, T0);
+  const now = T0 + 10 * MINUTE;
+  expect(p.offerCode(player2, code2, now).ok).toBe(true);
+  expect(p.toSnapshot().waiting).toEqual([
+    { code: code2, playerId: player2, expiresAt: now + 10 * MINUTE },
+  ]);
+});
 test("replacing a player needs confirmation and does not use up the code", () => {
   pairUp(ana, player1);
   p.offerCode(player2, code, T0);

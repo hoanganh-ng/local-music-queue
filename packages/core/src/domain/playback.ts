@@ -74,10 +74,17 @@ export class Playback {
     if (play?.id !== id || play.startDeadline === null) {
       return refuse("stale-play");
     }
+    if (!play.hasStarted) this.history.recordStarted(play.entry);
     play.confirmStarted(now);
-    this.history.recordStarted(play.entry);
     this.#failuresInARow = 0;
     return { ok: true };
+  }
+
+  playerReturned(stillPlaying: PlayId | null, now: EpochMs): void {
+    const play = this.#current;
+    if (play === null) return;
+    if (play.id !== stillPlaying) play.restart(now);
+    else play.renewRequest(now);
   }
 
   finish(

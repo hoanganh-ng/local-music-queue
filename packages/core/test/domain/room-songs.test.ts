@@ -77,16 +77,74 @@ test("logs a person joining only the first time", () => {
   room.leave(cat.id, T0);
   expect(types(room.arrive(cat, T0))).toEqual([]);
 });
+test("song and playback actions report their activity events", () => {
+  const entry = { id: entryId("a"), song: aSong("a"), addedBy: ana.id };
+  expect(room.addSong({ entryId: entry.id, song: entry.song, by: ana.id })).toEqual({
+    ok: true,
+    events: [{ type: "song-added", entry, by: ana.id }],
+  });
+  addOnly("b");
+  expect(room.moveSong(entry.id, 1, owner.id)).toEqual({
+    ok: true,
+    events: [{ type: "song-moved", entry, by: owner.id }],
+  });
+  expect(room.removeSong(entry.id, owner.id)).toEqual({
+    ok: true,
+    events: [{ type: "song-removed", entry, by: owner.id }],
+  });
+  expect(room.pause(owner.id, T0)).toEqual({
+    ok: true,
+    events: [{ type: "paused", by: owner.id }],
+  });
+  expect(room.resume(owner.id, T0)).toEqual({
+    ok: true,
+    events: [{ type: "resumed", by: owner.id }],
+  });
+  expect(room.playerLost(T0).events).toEqual([{ type: "player-lost" }]);
+  expect(room.playerLost(T0 + 1).events).toEqual([]);
+});
+test("someone who leaves is no longer here", () => {
+  room.leave(ben.id, T0);
+  expect(room.toSnapshot().members.members).toMatchObject([
+    { id: owner.id, isHere: true },
+    { id: ana.id, isHere: true },
+    { id: ben.id, isHere: false },
+  ]);
+});
+test("pausing the room holds the song where it was", () => {
+  play("a");
+  room.pause(owner.id, T0 + 10_000);
+  expect(room.toSnapshot().playback.current?.positionSeconds).toBe(10);
+});
+test("volume changes in the snapshot and survives a restore", () => {
+  expect(room.setVolume(42)).toEqual({ ok: true });
+  expect(room.toSnapshot().volume).toBe(42);
+  reload();
+  expect(room.toSnapshot().volume).toBe(42);
+});
 test("says who skipped a song", () => {
   play("a");
-  const r = room.skip(owner.id);
+  const r = room.skip(playId("a"), owner.id);
   expect(r.ok && r.events).toMatchObject([{ type: "song-skipped", by: owner.id }]);
   expect(current()).toBeNull();
 });
+test("a repeated skip never skips the next song", () => {
+  addOnly("a");
+  addOnly("b");
+  start("a");
+  room.reportStarted(playId("a"), T0);
+  expect(room.skip(playId("a"), owner.id).ok).toBe(true);
+  start("b");
+  const before = room.toSnapshot();
+
+  expect(room.skip(playId("a"), owner.id)).toEqual({ ok: false, reason: "stale-play" });
+  expect(current()?.id).toBe(playId("b"));
+  expect(room.toSnapshot()).toEqual(before);
+});
 test("has nothing to skip or vote on before a song starts", () => {
   addOnly("a");
-  expect(room.skip(owner.id)).toEqual({ ok: false, reason: "nothing-playing" });
-  expect(room.openVote(ana.id, T0)).toEqual({ ok: false, reason: "nothing-playing" });
+  expect(room.skip(playId("a"), owner.id)).toEqual({ ok: false, reason: "nothing-playing" });
+  expect(room.openVote(playId("a"), ana.id, T0)).toEqual({ ok: false, reason: "nothing-playing" });
 });
 test("a late report about an earlier play changes nothing", () => {
   play("a");
@@ -117,7 +175,7 @@ test("starts nothing while the player is away", () => {
   addOnly("a");
   room.playerLost(T0);
   expect(room.startNext(playId("1"), T0)).toBeNull();
-  room.playerReturned(T0);
+  room.playerReturned(null, T0);
   expect(room.startNext(playId("1"), T0)).not.toBeNull();
 });
 test("wants an auto pick only when nothing waits and it has a seed", () => {
@@ -125,6 +183,21 @@ test("wants an auto pick only when nothing waits and it has a seed", () => {
   play("a");
   expect(room.wantsAutoPick).toBe(true);
   addOnly("b");
+  expect(room.wantsAutoPick).toBe(false);
+});
+test("wants no auto pick while the player is away or after three failures", () => {
+  play("a");
+  expect(room.wantsAutoPick).toBe(true);
+  room.playerLost(T0);
+  expect(room.wantsAutoPick).toBe(false);
+  room.playerReturned(playId("a"), T0);
+  room.reportEnded(playId("a"));
+
+  for (const name of ["b", "c", "d"]) {
+    addOnly(name);
+    start(name);
+    room.reportFailed(playId(name), "x");
+  }
   expect(room.wantsAutoPick).toBe(false);
 });
 test("discards a pick asked for before a person added a song, even once that song plays", () => {
@@ -192,6 +265,29 @@ test("switching auto queue off drops its waiting pick", () => {
   expect(room.wantsAutoPick).toBe(false);
   expect(room.switchAutoQueue(false, owner.id).events).toEqual([]);
 });
+test("resting auto queue drops its waiting pick", () => {
+  play("a");
+  expect(pick("x").ok).toBe(true);
+  expect(waiting().map((entry) => entry.id)).toEqual([entryId("x")]);
+  room.tick(T0 + 3 * HOUR);
+  expect(waiting()).toEqual([]);
+});
+test("never picks the song that is now starting", () => {
+  play("a");
+  room.reportEnded(playId("a"));
+  addOnly("b");
+  start("b");
+
+  expect(pick("x", "b", "c").ok).toBe(true);
+  expect(waiting().map((entry) => entry.song.videoId)).toEqual([aSong("c").videoId]);
+});
+test("removing your own waiting song leaves it eligible for an auto pick", () => {
+  play("a");
+  addOnly("b");
+  expect(room.removeSong(entryId("b"), ana.id).ok).toBe(true);
+  expect(pick("x", "b").ok).toBe(true);
+  expect(waiting().map((entry) => entry.song.videoId)).toEqual([aSong("b").videoId]);
+});
 test("does not offer a removed auto pick again", () => {
   play("a");
   pick("x");
@@ -210,7 +306,7 @@ test("a refused action changes nothing", () => {
 test("survives being saved and restored mid-song", () => {
   play("a");
   addOnly("b");
-  room.openVote(ana.id, T0);
+  room.openVote(playId("a"), ana.id, T0);
   expect(Room.restore(roundTrip(room.toSnapshot())).toSnapshot()).toEqual(room.toSnapshot());
 });
 test("a full party's room stays small enough to load for every event", () => {

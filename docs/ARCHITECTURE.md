@@ -41,6 +41,7 @@ Dependencies point inward only. **[auto]**
 | SkipVote | class | One vote: who counts, totals, result | `skip-vote.ts` |
 | Voting | class | When a vote may open; at most one at a time | `voting.ts` |
 | Members | class | Who is here, their role, when last seen | `members.ts` |
+| AutoQueue | class | Whether auto queue is on or resting, and which pick was asked for | `auto-queue.ts` |
 | Room | class | One group and one speaker; owns all of the above | `room.ts` |
 | Pairings | class | Pairing codes, and which player belongs to whom | `pairings.ts` |
 | OpenRooms | class | Open rooms and codes: 20 in total, one per owner | `open-rooms.ts` |

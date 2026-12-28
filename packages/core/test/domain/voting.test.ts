@@ -41,6 +41,20 @@ test("a guest opens at most one vote every 5 minutes, even if it was cancelled",
   expect(open(ana, T0 + 5 * MINUTE - 1, play2)).toEqual({ ok: false, reason: "opened-recently" });
   expect(open(ana, T0 + 5 * MINUTE, play2).ok).toBe(true);
 });
+test("opening a vote forgets openings older than five minutes", () => {
+  const cat = personId("cat");
+  open(ana, T0);
+  v.cancel();
+  open(ben, T0 + MINUTE);
+  v.cancel();
+  const now = T0 + 5 * MINUTE + SECOND;
+
+  expect(open(cat, now, play2).ok).toBe(true);
+  expect(v.toSnapshot().openedAt).toEqual([
+    [ben, T0 + MINUTE],
+    [cat, now],
+  ]);
+});
 
 test("settles nothing while a vote is open or none exists", () => {
   expect(v.settle(T0)).toBeNull();

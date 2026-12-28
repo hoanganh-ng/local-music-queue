@@ -6,9 +6,11 @@ export type PlaySnapshot = {
   readonly id: PlayId;
   readonly entry: QueueEntry;
   readonly startDeadline: EpochMs | null;
+  readonly hasStarted: boolean;
   readonly isPaused: boolean;
   readonly positionSeconds: number;
   readonly measuredAt: EpochMs;
+  readonly positionAtLoss?: number;
 };
 
 export class Play {
@@ -23,6 +25,7 @@ export class Play {
       id,
       entry,
       startDeadline: now + START_TIMEOUT_MS,
+      hasStarted: false,
       isPaused: false,
       positionSeconds: 0,
       measuredAt: now,
@@ -53,18 +56,35 @@ export class Play {
     return this.#snapshot.startDeadline;
   }
 
+  get hasStarted(): boolean {
+    return this.#snapshot.hasStarted;
+  }
+
   confirmStarted(now: EpochMs): void {
     if (this.startDeadline === null) {
       return;
     }
-    this.#snapshot = { ...this.#snapshot, startDeadline: null, measuredAt: now };
+    this.#snapshot = { ...this.#snapshot, startDeadline: null, hasStarted: true, measuredAt: now };
+  }
+
+  rememberPositionAtLoss(now: EpochMs): void {
+    this.#snapshot = { ...this.#snapshot, positionAtLoss: this.positionSeconds(now) };
   }
 
   renewRequest(now: EpochMs): void {
-    if (this.startDeadline === null) {
-      return;
-    }
-    this.#snapshot = { ...this.#snapshot, startDeadline: now + START_TIMEOUT_MS };
+    const { positionAtLoss: _, ...snapshot } = this.#snapshot;
+    const startDeadline = snapshot.startDeadline === null ? null : now + START_TIMEOUT_MS;
+    this.#snapshot = { ...snapshot, startDeadline };
+  }
+
+  restart(now: EpochMs): void {
+    const { positionAtLoss = this.positionSeconds(now), ...snapshot } = this.#snapshot;
+    this.#snapshot = {
+      ...snapshot,
+      positionSeconds: positionAtLoss,
+      measuredAt: now,
+      startDeadline: now + START_TIMEOUT_MS,
+    };
   }
 
   pause(now: EpochMs): void {

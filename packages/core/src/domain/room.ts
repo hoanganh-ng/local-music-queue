@@ -1,3 +1,4 @@
+import { AutoQueue, type AutoQueueSnapshot } from "./auto-queue.ts";
 import type { Code } from "./code.ts";
 import type { EntryId, EpochMs, PersonId, PlayId, RoomId } from "./ids.ts";
 import { DEFAULT_VOLUME } from "./limits.ts";
@@ -20,11 +21,7 @@ export type RoomSnapshot = {
   readonly playback: PlaybackSnapshot;
   readonly voting: VotingSnapshot;
   readonly volume: number;
-  readonly autoQueue: {
-    readonly isEnabled: boolean;
-    readonly isResting: boolean;
-    readonly askedPick: EntryId | null;
-  };
+  readonly autoQueue: AutoQueueSnapshot;
   readonly lastActivityAt: EpochMs;
   readonly playerLostAt: EpochMs | null;
 };
@@ -36,7 +33,7 @@ export class Room {
   readonly #playback: Playback;
   readonly #voting: Voting;
   #volume: number;
-  #autoQueue: RoomSnapshot["autoQueue"];
+  readonly #autoQueue: AutoQueue;
   #lastActivityAt: EpochMs;
   #playerLostAt: EpochMs | null;
 
@@ -47,7 +44,7 @@ export class Room {
     this.#playback = Playback.restore(s.playback);
     this.#voting = Voting.restore(s.voting);
     this.#volume = s.volume;
-    this.#autoQueue = s.autoQueue;
+    this.#autoQueue = AutoQueue.restore(s.autoQueue);
     this.#lastActivityAt = s.lastActivityAt;
     this.#playerLostAt = s.playerLostAt;
   }
@@ -60,7 +57,7 @@ export class Room {
       playback: Playback.empty().toSnapshot(),
       voting: Voting.empty().toSnapshot(),
       volume: DEFAULT_VOLUME,
-      autoQueue: { isEnabled: true, isResting: false, askedPick: null },
+      autoQueue: AutoQueue.initial().toSnapshot(),
       lastActivityAt: room.now,
       playerLostAt: null,
     });
@@ -78,7 +75,7 @@ export class Room {
       playback: this.#playback.toSnapshot(),
       voting: this.#voting.toSnapshot(),
       volume: this.#volume,
-      autoQueue: this.#autoQueue,
+      autoQueue: this.#autoQueue.toSnapshot(),
       lastActivityAt: this.#lastActivityAt,
       playerLostAt: this.#playerLostAt,
     };
@@ -112,7 +109,7 @@ export class Room {
           break;
         }
         case "rest-auto-queue":
-          this.#autoQueue = { ...this.#autoQueue, isResting: true };
+          this.#autoQueue.rest();
           this.#playback.queue.dropAutoPick();
           events.push({ type: "auto-queue-rested" });
           break;
@@ -127,14 +124,13 @@ export class Room {
       playerLostAt: this.#playerLostAt,
       voteClosesAt: this.#voting.current?.closesAt ?? null,
       startDeadline: this.#playback.current?.startDeadline ?? null,
-      autoQueueAwake: this.#autoQueueAwake,
+      autoQueueAwake: this.#autoQueue.isAwake,
     });
   }
 
   noteActivity(now: EpochMs): Events {
     this.#lastActivityAt = now;
-    if (!this.#autoQueue.isResting) return { events: [] };
-    this.#autoQueue = { ...this.#autoQueue, isResting: false };
+    if (!this.#autoQueue.wake()) return { events: [] };
     return { events: [{ type: "auto-queue-woke" }] };
   }
 
@@ -156,7 +152,7 @@ export class Room {
     const entry = { id: add.entryId, song: add.song, addedBy: add.by };
     const result = this.#playback.queue.add(entry);
     if (!result.ok) return result;
-    this.#autoQueue = { ...this.#autoQueue, askedPick: null };
+    this.#autoQueue.forget();
     return { ok: true, events: [{ type: "song-added", entry, by: add.by }] };
   }
 
@@ -179,10 +175,11 @@ export class Room {
     return result.ok ? { ok: true, events: [{ type: "song-moved", entry, by }] } : result;
   }
 
-  skip(by: PersonId): Outcome<"nothing-playing", Events> {
+  skip(id: PlayId, by: PersonId): Outcome<"nothing-playing" | "stale-play", Events> {
     const play = this.#playback.current;
     if (play === null) return refuse("nothing-playing");
-    return { ok: true, events: this.#skipPlay(play.id, by) };
+    if (play.id !== id) return refuse("stale-play");
+    return { ok: true, events: this.#skipPlay(id, by) };
   }
 
   pause(by: PersonId, now: EpochMs): Outcome<"already-paused", Events> {
@@ -202,33 +199,41 @@ export class Room {
   }
 
   switchAutoQueue(isEnabled: boolean, by: PersonId): Events {
-    if (isEnabled === this.#autoQueue.isEnabled) return { events: [] };
-    this.#autoQueue = { ...this.#autoQueue, isEnabled };
+    if (!this.#autoQueue.switch(isEnabled)) return { events: [] };
     if (!isEnabled) this.#playback.queue.dropAutoPick();
     return { events: [{ type: "auto-queue-switched", enabled: isEnabled, by }] };
   }
 
   openVote(
+    id: PlayId,
     by: PersonId,
     now: EpochMs,
   ): Outcome<
-    "nothing-playing" | "vote-running" | "already-kept" | "too-few-guests" | "opened-recently",
+    | "nothing-playing"
+    | "stale-play"
+    | "vote-running"
+    | "already-kept"
+    | "too-few-guests"
+    | "opened-recently",
     Events
   > {
     const play = this.#playback.current;
     if (play === null) return refuse("nothing-playing");
-    const result = this.#voting.open({
-      playId: play.id,
-      openedBy: by,
-      guests: this.#members.guestsSeen(now),
-      now,
-    });
+    if (play.id !== id) return refuse("stale-play");
+    const guests = this.#members.guestsSeen(now);
+    const result = this.#voting.open({ playId: id, openedBy: by, guests, now });
     return result.ok ? { ok: true, events: [{ type: "vote-opened", by }] } : result;
   }
 
-  castVote(by: PersonId, choice: Choice, now: EpochMs): Outcome<"no-vote" | "vote-closed", Events> {
+  castVote(
+    id: PlayId,
+    by: PersonId,
+    choice: Choice,
+    now: EpochMs,
+  ): Outcome<"no-vote" | "stale-play" | "vote-closed", Events> {
     const vote = this.#voting.current;
     if (vote === null) return refuse("no-vote");
+    if (vote.playId !== id) return refuse("stale-play");
     const result = vote.cast(by, choice, now);
     return result.ok ? { ok: true, events: this.#settleVote(now) } : result;
   }
@@ -253,8 +258,9 @@ export class Room {
 
   reportStarted(id: PlayId, now: EpochMs): Events {
     const play = this.#playback.current;
-    if (play === null || !this.#playback.confirmStarted(id, now).ok) return { events: [] };
-    return { events: [{ type: "song-started", entry: play.entry }] };
+    const firstStart = play !== null && !play.hasStarted;
+    const result = this.#playback.confirmStarted(id, now);
+    return { events: result.ok && firstStart ? [{ type: "song-started", entry: play.entry }] : [] };
   }
 
   reportEnded(id: PlayId): Events {
@@ -284,23 +290,20 @@ export class Room {
   playerLost(now: EpochMs): Events {
     if (this.#playerLostAt !== null) return { events: [] };
     this.#playerLostAt = now;
+    this.#playback.current?.rememberPositionAtLoss(now);
     return { events: [{ type: "player-lost" }] };
   }
 
-  playerReturned(now: EpochMs): Events {
-    if (this.#playerLostAt === null) return { events: [] };
+  playerReturned(stillPlaying: PlayId | null, now: EpochMs): Events {
+    const wasLost = this.#playerLostAt !== null;
     this.#playerLostAt = null;
-    this.#playback.current?.renewRequest(now);
-    return { events: [{ type: "player-returned" }] };
-  }
-
-  get #autoQueueAwake(): boolean {
-    return this.#autoQueue.isEnabled && !this.#autoQueue.isResting;
+    this.#playback.playerReturned(stillPlaying, now);
+    return { events: wasLost ? [{ type: "player-returned" }] : [] };
   }
 
   get wantsAutoPick(): boolean {
     return (
-      this.#autoQueueAwake &&
+      this.#autoQueue.isAwake &&
       this.#playerLostAt === null &&
       this.#playback.pausedBecause !== "failures" &&
       this.#playback.queue.entries.length === 0 &&
@@ -312,7 +315,7 @@ export class Room {
   askAutoPick(id: EntryId): VideoId | null {
     if (!this.wantsAutoPick) return null;
     const seed = this.#playback.history.takeSeed();
-    if (seed !== null) this.#autoQueue = { ...this.#autoQueue, askedPick: id };
+    if (seed !== null) this.#autoQueue.ask(id);
     return seed;
   }
 
@@ -321,14 +324,12 @@ export class Room {
     candidates: readonly FoundVideo[],
   ): Outcome<"not-needed" | "nothing-suitable", Events> {
     const { queue, history, current } = this.#playback;
-    if (!this.#autoQueueAwake || this.#autoQueue.askedPick !== id || queue.entries.length !== 0) {
-      return refuse("not-needed");
-    }
+    if (!this.#autoQueue.accepts(id) || queue.entries.length !== 0) return refuse("not-needed");
     const song = chooseAutoPick(candidates, history, current?.entry.song.videoId ?? null);
     if (song === null) return refuse("nothing-suitable");
     const result = queue.offerAutoPick(id, song);
     if (!result.ok) return result;
-    this.#autoQueue = { ...this.#autoQueue, askedPick: null };
+    this.#autoQueue.forget();
     return { ok: true, events: [{ type: "auto-picked", entry: { id, song, addedBy: "auto" } }] };
   }
 }

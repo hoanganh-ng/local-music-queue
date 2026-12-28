@@ -35,6 +35,32 @@ test("rotates seeds among people's songs", () => {
     aSong("a").videoId,
   ]);
 });
+test("rejecting a seed before the next one preserves the rotation", () => {
+  for (const name of ["a", "b", "c"]) h.recordStarted(entry(name, ana));
+  h.takeSeed();
+  h.takeSeed();
+
+  h.recordRejected(aSong("a").videoId);
+  expect(h.takeSeed()).toBe(aSong("c").videoId);
+});
+test("rejecting the last seed when it is next returns to the first", () => {
+  h.recordStarted(entry("a", ana));
+  h.recordStarted(entry("b", ana));
+  h.takeSeed();
+  h.recordRejected(aSong("b").videoId);
+  expect(h.takeSeed()).toBe(aSong("a").videoId);
+});
+test("a song played twice is a seed once", () => {
+  h.recordStarted(entry("a", ana));
+  h.recordStarted(entry("a", ben));
+  expect(h.toSnapshot().seeds).toEqual([aSong("a").videoId]);
+});
+test("a rejected song played again does not become a seed", () => {
+  h.recordStarted(entry("a", ana));
+  h.recordRejected(aSong("a").videoId);
+  h.recordStarted(entry("a", ben));
+  expect(h.toSnapshot().seeds).toEqual([]);
+});
 test("keeps the latest 5 seeds, and its place among them after a restore", () => {
   for (const n of ["a", "b", "c", "d", "e", "f"]) h.recordStarted(entry(n, ana));
   expect(h.takeSeed()).toBe(aSong("b").videoId);
