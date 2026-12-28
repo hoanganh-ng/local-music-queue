@@ -16,7 +16,7 @@ The first version is for the Product Owner and people they know. It plays sound 
 ## How it fits together
 
 - **Cloud:** rooms, rules and web pages, on Cloudflare's free plan.
-- **Player:** a small Linux program beside the speaker. It finds and plays the songs, with or without a screen.
+- **Player:** a small Linux program beside the speaker. It finds songs and plays them with YouTube's own player, with or without a screen.
 
 ## Status
 

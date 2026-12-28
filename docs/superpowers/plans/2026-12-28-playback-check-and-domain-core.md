@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Prove that `yt-dlp` and `mpv` can play a room's music on headless Linux, then build and test the complete domain core.
+**Goal:** Prove that a room's music can be found and played on headless Linux, then build and test the complete domain core.
 
 **Architecture:** Covers build steps 1 and 2 of the design. The domain is a TypeScript package with no dependencies: classes for state that changes under rules, plain types for values, functions for stateless decisions. `Room` and `Registry` are the two outer classes; everything else lives inside one of them. Use cases, Cloudflare, the player and pages come in later plans.
 
@@ -76,6 +76,8 @@ The activity log is not a class. `Room` returns typed events, and a later plan s
 ---
 
 ### Task 1: Playback check by hand
+
+> **Outcome, 2026-12-28.** The steps below were run and led the Product Owner to switch playback from `mpv` to YouTube's embedded player. Results are in `docs/checks/2026-12-28-playback.md`. The domain tasks are unchanged: they do not know how a song is played. The steps stay here as the record of what was tried.
 
 No app code. Needs a Linux machine with sound, and a person listening. This task can stop the whole plan.
 

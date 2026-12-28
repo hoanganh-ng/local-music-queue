@@ -7,7 +7,7 @@ Test the core thoroughly, everything else lightly.
 | Domain | Every rule and every refusal, written before the code |
 | Use cases | Main path, permission, repeated or late messages, using in-memory ports |
 | Cloud | In Cloudflare's local runtime: unloading, reconnecting, Registry cases |
-| Player | With stand-ins for `yt-dlp` and `mpv` |
+| Player | With stand-ins for `yt-dlp` and Chrome |
 | Pages | Main journeys only |
 | Usage | The simulated party stays within the free plan budget |
 
