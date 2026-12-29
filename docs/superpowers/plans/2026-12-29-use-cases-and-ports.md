@@ -1,5 +1,7 @@
 # Use cases and ports
 
+[Detailed implementation plan and Builder checklist](2026-12-29-use-cases-implementation.md)
+
 **Scope approved 2026-12-29.** Track sprint approval, implementation and acceptance in [issue #45](https://github.com/hoanganh-ng/local-music-queue/issues/45). Sections 2 onward form the proposed implementation plan.
 
 ## 1. Approved scope
