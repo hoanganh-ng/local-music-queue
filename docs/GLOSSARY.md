@@ -1,0 +1,17 @@
+# Glossary
+
+Use these names everywhere: code, messages, docs.
+
+| Word | Meaning |
+|---|---|
+| Room | One group listening to one speaker |
+| Owner / Guest | The person with the speaker / everyone else |
+| Member | A person in a room, owner or guest |
+| Song | A YouTube video, as something to listen to |
+| Queue | Songs waiting. Never includes the current one |
+| Play | One attempt to play one song |
+| Auto pick | A song chosen by the app |
+| Skip vote | One timed Skip or Keep vote on one play |
+| Player | The program on the owner's Linux machine |
+| Pairing | Tying a player to an owner's account |
+| Registry | Tracks players, open rooms and codes |
