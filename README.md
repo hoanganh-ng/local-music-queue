@@ -20,7 +20,14 @@ The first version is for the Product Owner and people they know. It plays sound 
 
 ## Status
 
-Designed, not built yet. There is no code to run. `main` still holds the old app, which this one replaces from scratch.
+Domain core built and tested. Nothing to run yet.
+
+With Node.js 24 and pnpm 11.4.0, install dependencies and run the checks.
+
+```sh
+pnpm install
+pnpm check
+```
 
 ## Documents
 

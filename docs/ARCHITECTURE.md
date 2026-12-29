@@ -29,6 +29,27 @@ Dependencies point inward only. **[auto]**
 - No plugin systems, unused options or code for features not in the design.
 - A new runtime dependency needs a reason in the pull request.
 
+## Entities
+
+| Entity | Kind | Responsible for | File |
+|---|---|---|---|
+| Song | type | One YouTube video as something to listen to; live streams cannot become songs | `song.ts` |
+| Queue | class | Songs waiting: order, 5 per person, no duplicates, auto pick last | `queue.ts` |
+| Play | class | One attempt to play one song: starting, playing, position | `play.ts` |
+| PlayHistory | class | What was played or skipped; which songs seed auto picks | `play-history.ts` |
+| Playback | class | Moving from waiting to playing; pause; repeated failures | `playback.ts` |
+| SkipVote | class | One vote: who counts, totals, result | `skip-vote.ts` |
+| Voting | class | When a vote may open; at most one at a time | `voting.ts` |
+| Members | class | Who is here, their role, when last seen | `members.ts` |
+| AutoQueue | class | Whether auto queue is on or resting, and which pick was asked for | `auto-queue.ts` |
+| Room | class | One group and one speaker; owns all of the above | `room.ts` |
+| Pairings | class | Pairing codes, and which player belongs to whom | `pairings.ts` |
+| OpenRooms | class | Open rooms and codes: 20 in total, one per owner | `open-rooms.ts` |
+| AttemptLimit | class | Counting recent wrong codes, without knowing whose they are | `attempt-limit.ts` |
+| Registry | class | Owns pairings, open rooms and wrong-code limits, and keeps them consistent | `registry.ts` |
+
+The activity log is not a class. `Room` returns typed events, and a later plan stores the latest 500 separately, so a live room never carries its log. All paths are under `packages/core/src/domain/`; tests are under `packages/core/test/domain/` with the same name and `.test.ts`.
+
 ## Domain
 
 Object-oriented where it helps, not everywhere. Everything is typed.
