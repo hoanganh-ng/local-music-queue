@@ -1,0 +1,120 @@
+# Use cases and ports
+
+[Detailed implementation plan and Builder checklist](2026-12-29-use-cases-implementation.md)
+
+**Scope approved 2026-12-29.** Track sprint approval, implementation and acceptance in [issue #45](https://github.com/hoanganh-ng/local-music-queue/issues/45). Sections 2 onward form the proposed implementation plan.
+
+## 1. Approved scope
+
+Build step 3 of the [room design](../specs/2026-12-28-shared-speaker-room-design.md#11-build-order) coordinates requests, player reports and deadlines through the existing domain. Cover room and player lifecycle, membership, search and song requests, queue and playback, voting, owner controls, auto queue, the activity log and recovery from failures.
+
+Use in-memory substitutes for external systems. Demonstrate a complete party through application actions, including failures, reconnects and competing requests. Follow the [architecture](../../ARCHITECTURE.md#use-cases) and [testing rules](../../TESTING.md).
+
+Leave Cloudflare, production storage, Google sign-in integration, network transport, real YouTube searches, Brave playback, pages, deployment and real infrastructure tests to later steps.
+
+## 2. Authority and decisions
+
+Use the [design](../specs/2026-12-28-shared-speaker-room-design.md) for behaviour. Section numbers below refer to that design. Follow the [glossary](../../GLOSSARY.md), [conventions](../../CONVENTIONS.md) and [domain plan](2026-12-28-playback-check-and-domain-core.md) Tasks 9 and 10 including its final review changes. The starting point is dev at a10d58f. Inspect the actual [domain](../../../packages/core/src/domain) signatures before writing tests.
+
+**Proposed defaults requiring sprint approval**
+
+- Allow each guest 10 combined search and link requests per rolling minute per room, across tabs. This allows quick refinements while bounding player work. Reject excess requests before dispatch. A rejected request does not consume another slot. Keep this limit separate from code attempts.
+- Give an automatic mix lookup the same 15-second response window as a search. Expiry follows the existing failed-pick behaviour. This bounds outstanding work without periodic retries.
+- A pasted link resolves one song for confirmation. Only the explicit add action queues it. This gives search and paste the same protection against accidental additions.
+
+**Builder choices.** Choose signatures, identifiers, data structures, test fixtures and how to detect changes or serialize work. The IDs below identify observable responsibilities. Keep internal steps internal. Follow the existing one-action file convention for public use cases. Add a port only at first use.
+
+## 3. Shared execution contract
+
+Implement in packages/core/src/usecases with external boundaries in packages/core/src/ports. Put in-memory substitutes and tests under packages/core/test. Start with one real action and grow the shared path as needed.
+
+1. Accept verified identity and connection context from the calling adapter. Reject invalid sources before they can change activity. Derive roles from room state. Treat a view-only connection as a separate kind of access. Check player authority against the active room binding without a Registry lookup on every room event.
+2. Serialize changes per room and separately for the Registry. Load the latest snapshot and take one clock reading for this event. Run Room.tick first. If the room expires, finish cleanup and stop. Resolve due external request deadlines before accepting replies. A delayed alarm cannot extend a deadline.
+3. For an authenticated member's human action, call noteActivity even when the action will be refused. A valid join or human return also counts. Check the specific permission before applying the action. A missing member cannot act. Passive reconnects, open sockets, background reads, alarms and player reports do not simulate human activity.
+4. Apply the action, collect events in order and evaluate resulting work, including D1 and F2. Recheck current state after each transition. A refusal preserves any preceding deadline or activity changes. Use domain results for expected refusals. Return stable reasons for the pages to translate.
+5. Commit changed room state once with its log additions and next wake-up intent. Keep log entries separate from the snapshot. Persist private pending work needed after unload. An empty event list does not imply unchanged state. Avoid unchanged writes. Announce changes and issue commands only after successful persistence.
+6. On failed save, discard uncommitted changes and send no success, public update or player command. On delivery failure after commit, recover from saved state on retry or reconnect. Do not repeat the domain transition. Demonstrate duplicate delivery protection for non-idempotent actions, including an add that immediately started playing. Keep retries distinguishable from a deliberate second request.
+
+Model storage failure, time, IDs and randomness, live connections, targeted delivery and alarms using controllable substitutes. No waiting for a player reply inside a room operation. A reply is a new event. Never assume one transaction spans the Registry, a room and its connections.
+
+## 4. Implementation sequence and acceptance tests
+
+Write failing tests first for each slice. Use public actions against real domain objects. Each checkpoint below adds tests to the preceding ones. The Builder can split commits within a slice. Record test names against the IDs in the implementation PR.
+
+### Slice 1. Pair a speaker and open a room
+
+Design 7.1–7.3 and 9. Establish the Registry boundary and lifecycle before accepting page actions.
+
+- **A1** Issue a code for an unpaired player. Use domain code generation and limits. Retry collisions with fresh randomness, fail cleanly on exhaustion. Renew expired offers and invalidate the old code.
+- **A2** Claim an active code once for a signed-in owner. On a wrong code record the failed attempt separately and save it. Use the same procedure for B2 with its own counter. Use a stable opaque attempt key supplied by the trusted boundary. Never store guest account IDs in the Registry.
+- **A3, A4** Require confirmation identifying the current pairing and affected room before replacement or unpairing. Recheck on confirmation. Revoke the old binding, end its room through B6 and return the former player to pairing. Replaying an old confirmation must spare a later pairing.
+- **A5** Route startup or reconnect through Registry.whereToGo. An unpaired player gets setup, an idle one waits, and a bound one connects to its room. Only the current connection may report. A stale disconnect cannot evict its successor.
+- **B1, H4** Return an existing room on repeated start. For a new one check player availability and capacity, reserve a unique code and place, initialize the room and admit its owner. Publish a usable room only after initialization succeeds. Treat a subsequent player drop as D10. If initialization fails, release the reservation by room ID and permit retry. Reconcile uncertain completion by ID before removing anything.
+- **B6, H3** On owner end or expiry, invalidate access, release the code and place, remove room data including pending work, log and alarms, and tell a connected player to stop and wait. Preserve pairing on ordinary end. An offline player receives no next song and drops the old room on return. Cleanup must be safe to repeat.
+
+**Prove** that expired, reused and blocked codes fail, two owners competing for the last place produce one winner, and a repeated start by one owner returns one room. Inject failure between Registry and room operations in both directions. Restore from saved state, complete cleanup and verify no leaked place, stale access or deletion of a newer room.
+
+### Slice 2. Join, restore and observe a room
+
+Design 7.1, 7.3, 7.8, 8 and 9. Establish the shared room execution path here.
+
+- **B2** Resolve the normalized QR or typed code for a verified person, check attempt limits and confirm the room is live. Give wrong and ended codes the same public outcome. Count a failed lookup once, including when expiry is discovered on entry. Admit by account identity and return the current view.
+- **B3, B4, B5** Restore full state on return. Multiple tabs share one member. Only the last disconnect records departure. Distinguish a deliberate page return from automatic reconnection. Record first arrival once.
+- **G1, G2** Return the member view with permitted actions, current play, queue, settings, speaker status and vote totals. Supply a separate read-only big screen view with the join code, current song, upcoming songs and vote deadline. Never serialize raw snapshots, private ballots, search results or credentials into public views.
+- **G3, G4** Store domain activity in order, retain the newest 500 and return the latest 50 on opening with older entries on demand. Include totals without voter choices. Deliver committed public changes to this room only. Avoid log reads for ordinary actions.
+- **H1, H2** Run the shared deadline path on messages and alarms. Schedule the earliest of Room.nextWakeAt and outstanding request deadlines. Recompute after changes. A redundant alarm is harmless.
+
+**Prove** that two tabs produce one join, an outsider cannot prolong a room, a read-only client cannot mutate it, and an expired room cannot be revived by a simultaneous join. Check pagination across the retention boundary, room isolation, and no notifications on save failure.
+
+### Slice 3. Find, add and control songs
+
+Design 7.4, 7.5, 7.9, 7.10 and 9. Complete the first path from a guest request to a player command.
+
+- **C1, C2** Check membership, permission, online player and the proposed guest limit. Accept text or a validated video ID extracted by the input adapter. Specify boundary fixtures for YouTube, YouTube Music, a video with playlist parameters, invalid hosts and playlist-only links. Leave URL parsing to the adapter. Persist request identity, recipient, room, player binding and deadline before dispatch.
+- **C3, C4** Match the reply to the pending request. Send results or failure only to its requester. Close on completion, failure or timeout. Ignore duplicates, mismatches and late replies. Keep pending requests recoverable across unload without holding the room awake.
+- **C5** Resolve a selection against trusted results for that requester. Reject fabricated metadata and live streams. Use toSong and Room.addSong with a fresh entry ID. Recheck limits and duplicates at add time. Return the refusal reason or the committed change.
+- **C6, C7** Check mayRemove against the actual waiting entry. Reserve moves for the owner. Target stable entry IDs so stale actions cannot affect another song.
+- **D1** When eligible, call startNext with a fresh play ID. Commit the transition and send the corresponding command once. A person immediately regains the waiting slot. No preloading.
+- **D2–D5** Accept started, position, ended and failed reports only for the active player and play. Apply position corrections on reports without periodic writes. Use the domain to determine failure pauses, log events and advancement. Keep a failure reason safe for public display.
+- **D6–D9** Check owner authority for direct skip, pause, resume and volume. Bind play-specific commands to the observed play, including a pause delayed until a different song. Support room resume after repeated failures with no current play. Preserve the start deadline during a loading pause. The future player must still acknowledge startup within that deadline.
+
+**Prove** private concurrent searches survive reload, a reply at 15 seconds loses to expiry, and blocked or offline searches dispatch nothing. Test a forged selection, a sixth waiting song, concurrent duplicate adds, another guest's removal, replayed add after advancement, a double skip, late reports, a loading pause and recovery from three failures. Verify the next song starts only once.
+
+### Slice 4. Vote and recover playback
+
+Design 7.7–7.10. Exercise time and connection changes against the same execution path.
+
+- **E1, E2** Only guests may open or change a vote. Supply the observed play ID and verified person. Delegate eligibility, cooldown, guest counts and arithmetic to the domain. Publish the deadline and totals.
+- **E3** Apply early or timed settlement once. Let the domain cancel on end, failure or direct skip. Never carry a ballot onto the next play.
+- **D10, D11** On loss remember the position and mark the speaker offline. On return reconcile an offline completion before reporting the player back. For the same continuing play accept its real position. For a restart request the saved play at its remembered position with a renewed start deadline. Preserve pause state and avoid a second start log. Ignore reports from superseded connections.
+
+**Prove** a late alarm cannot let an overdue vote change, two devices still cast one person's vote, an owner cannot vote, and a late ballot cannot skip the next song. Cover a track ending offline, restart while paused, renewed startup timeout, reconnection just before expiry and return at expiry. Repeat after restoring all state.
+
+### Slice 5. Keep music going
+
+Design 7.6 and 7.9. Use Room.wantsAutoPick, askAutoPick and offerAutoPick without duplicating selection rules.
+
+- **F1, F2** Permit only the owner to toggle. After advancing playback, request one mix if eligible. Persist its ID and deadline before dispatch. Do not poll.
+- **F3, F4** Match a timely response to the outstanding pick and let the domain decide suitability. A person adding a song invalidates the outstanding pick. If accepted while idle, run D1 immediately. Empty, failed or expired lookups leave the room quiet when the current song ends. Discard late answers and avoid retries until a person adds a song.
+- **F5** Apply inactivity through tick and wake through noteActivity. Preserve the existing handling of a still-pending response after off then on. Waking alone must not resurrect an expired request.
+
+**Prove** no pick before a seed, no parallel mix requests, human priority both before and after the auto song starts, and no interruption of a playing song. Test off/on during lookup, idle rest and wake, unsuitable results, late replies and recovery after a human addition.
+
+### Slice 6. Demonstrate the whole party
+
+Run a deterministic scenario through public use cases only. Restore saved state between events and advance a fake clock. Pair, start, join with multiple guests, search, add, start playback, vote, disconnect, reconnect, play an auto pick and end the room. Verify the public view, private replies, command order, log and final cleanup. Replay selected messages and inject a failed save. Assert no cross-room disclosure, duplicate advancement or activity from background traffic.
+
+## 5. Review and handoff
+
+**Entry gate.** The Product Owner approves this sprint and its proposed defaults in the tracking issue before Builder work starts. The approved plan must be available on the implementation base. Branch from current dev and check for intervening changes.
+
+**Blockers.** Stop the affected slice and record a reproducing test or sequence in the issue if an approved flow requires changing a domain rule, a port depends on impossible cross-room atomicity, or identity, revocation or recovery cannot be enforced. Seek an architecture decision before changing the baseline. Real accounts, hardware and deployment are unnecessary for this sprint.
+
+**Required evidence in the unmerged Builder PR**
+
+- Map each inventory ID to its implementation and named tests. Identify internal operations and the remaining adapter obligations.
+- Include the full pnpm check result and comparison to the 187-test baseline. Show targeted failures before fixes for any newly discovered bugs.
+- Include the whole-party trace and fault tests for competing starts, partial cleanup, expired requests, stale playback messages and save-before-send ordering. Show read and write counts for a small event and a log request.
+- Identify any changed domain files, deviations, remaining risks and reasons for new dependencies. Do not claim live Cloudflare costs, browser playback or real connection behaviour from stand-ins.
+
+**Acceptance.** All slice checks and the full suite pass. The Architect reviews the actual diff and evidence against this plan. The Builder leaves its PR open and unmerged. Record review findings and the Product Owner's merge decision in the tracking issue.
