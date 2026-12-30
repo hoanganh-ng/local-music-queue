@@ -229,7 +229,7 @@ There is one deciding moment: when the room tells the player to play a song. **(
 
 - **Home:** sign in, enter a room code, start a room, pair a player.
 - **Room (phone first):** current song, next songs with who added each, search and add, skip vote, activity log. The owner sees extra controls on the same page.
-- **Big screen:** for a TV or laptop. QR and code, current song, next few songs, active vote with countdown. Read-only.
+- **Big screen:** for a TV or laptop. QR and code, current song, next few songs, active vote with countdown, and whether the music is paused or the speaker is offline. Read-only.
 
 With a monitor attached, the player shows the big screen in its own browser window, with YouTube's player visible on it. In headless mode the same page runs without a window; everything else is identical. The big screen opens from the owner's signed-in browser, or from the player through a view-only link for that room. **(call)**
 

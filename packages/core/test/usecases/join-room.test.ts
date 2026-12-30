@@ -23,10 +23,13 @@ import type { ResultSet } from "../../src/ports/room-store.ts";
 import { changeRegistry } from "../../src/usecases/change-registry.ts";
 import { connectMember } from "../../src/usecases/connect-member.ts";
 import { disconnectMember } from "../../src/usecases/disconnect-member.ts";
+import { disconnectPlayer } from "../../src/usecases/disconnect-player.ts";
 import { joinRoom } from "../../src/usecases/join-room.ts";
 import { offerPairingCode } from "../../src/usecases/offer-pairing-code.ts";
 import { pairPlayer } from "../../src/usecases/pair-player.ts";
+import { pauseRoom } from "../../src/usecases/pause-room.ts";
 import { readActivity } from "../../src/usecases/read-activity.ts";
+import { resumeRoom } from "../../src/usecases/resume-room.ts";
 import type { RoomView } from "../../src/usecases/room-view.ts";
 import type { RoomWork } from "../../src/usecases/room-work.ts";
 import { runRoomEvent } from "../../src/usecases/run-room-event.ts";
@@ -34,7 +37,7 @@ import { setVolume } from "../../src/usecases/set-volume.ts";
 import { startRoom } from "../../src/usecases/start-room.ts";
 import { watchRoom } from "../../src/usecases/watch-room.ts";
 import { aSong, HOUR, MINUTE, SECOND } from "../domain/builders.ts";
-import { ann, ben, owner, Party, party, typed, video, type World } from "./world.ts";
+import { ann, ben, cur, owner, Party, party, typed, video, type World } from "./world.ts";
 
 const annTab = connectionId("tab-sub-ann");
 const noSuchRoom = { ok: false, reason: "no-such-room" };
@@ -483,7 +486,14 @@ test("the big screen shows the current song and the next three, and belongs to n
   await fillQueue(p);
   const { roomWrites } = w.count;
   const screen = await screenOf(p);
-  expect(Object.keys(screen).sort()).toEqual(["code", "current", "next", "vote"]);
+  expect(Object.keys(screen).sort()).toEqual([
+    "code",
+    "current",
+    "isSpeakerOnline",
+    "next",
+    "pausedBecause",
+    "vote",
+  ]);
   expect(screen.current).toMatchObject({ play: "play-1", addedBy: "Ann" });
   expect(screen.next.map((song) => song.entry)).toEqual(["a2", "b1", "o1"]);
   for (const song of [screen.current, ...screen.next]) {
@@ -492,6 +502,26 @@ test("the big screen shows the current song and the next three, and belongs to n
   expect(w.count.roomWrites).toBe(roomWrites);
   w.now += 12 * HOUR;
   expect(await watchRoom(w.deps, p.room)).toEqual({ ok: false, reason: "room-ended" });
+});
+
+test("the big screen is told when the music pauses or resumes and when the speaker is lost or back", async () => {
+  const p = await party();
+  const w = p.world;
+  await p.add(owner.id, "one");
+  const screen = connectionId("screen-1");
+  w.open.push({ id: screen, person: "screen", room: p.room });
+  const shown = () => w.to(screen).at(-1);
+  const view = await screenOf(p);
+  expect(view).toMatchObject({ pausedBecause: null, isSpeakerOnline: true });
+
+  await pauseRoom(w.deps, p.from(owner.id), cur(p));
+  expect(shown()).toMatchObject({ type: "screen", view: { pausedBecause: "owner" } });
+  await resumeRoom(w.deps, p.from(owner.id), cur(p));
+  expect(shown()).toMatchObject({ type: "screen", view: { pausedBecause: null } });
+  await disconnectPlayer(w.deps, p.player());
+  expect(shown()).toMatchObject({ type: "screen", view: { isSpeakerOnline: false } });
+  await p.connect();
+  expect(shown()).toMatchObject({ type: "screen", view: { isSpeakerOnline: true } });
 });
 
 /** Compiles only while it names every kind of event. */
