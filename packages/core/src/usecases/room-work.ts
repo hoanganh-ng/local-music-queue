@@ -1,4 +1,4 @@
-import type { ConnectionId, EpochMs, PersonId } from "../domain/ids.ts";
+import { type ConnectionId, type EpochMs, type PersonId, playId } from "../domain/ids.ts";
 import { CLEANUP_RETRY_MS } from "../domain/limits.ts";
 import { Play } from "../domain/play.ts";
 import { Room } from "../domain/room.ts";
@@ -86,7 +86,10 @@ export class RoomWork {
   }
 
   finish(pages: readonly Connection[]): Finished {
-    if (!this.draft.isClosing) this.#addPlaybackCommand();
+    if (!this.draft.isClosing) {
+      this.#startNextSong();
+      this.#addPlaybackCommand();
+    }
     const record: RoomRecord = { room: this.room.toSnapshot(), ...this.draft };
     return {
       record,
@@ -102,6 +105,11 @@ export class RoomWork {
   #reachable(pages: readonly Connection[]): Outgoing[] {
     const { player } = this.draft;
     return this.#outgoing.filter(({ to }) => to === player || pages.some(({ id }) => id === to));
+  }
+
+  /** The room decides whether a song is due. If none is, the new ID is stored nowhere. */
+  #startNextSong(): void {
+    this.room.startNext(playId(this.newId()), this.now);
   }
 
   #addPlaybackCommand(): void {

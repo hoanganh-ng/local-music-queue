@@ -13,12 +13,14 @@ import {
 } from "../../src/domain/ids.ts";
 import { LOG_ENTRIES_KEPT, PAIRING_CODE_LENGTH } from "../../src/domain/limits.ts";
 import type { Profile } from "../../src/domain/members.ts";
+import type { PlaySnapshot } from "../../src/domain/play.ts";
 import { Registry } from "../../src/domain/registry.ts";
 import type { FoundVideo } from "../../src/domain/song.ts";
 import type { Connection } from "../../src/ports/connections.ts";
 import type { PlayerNotice } from "../../src/ports/players.ts";
 import type { RegistryRecord, RegistryStore } from "../../src/ports/registry-store.ts";
 import type { LogEntry, RoomRecord, RoomStore } from "../../src/ports/room-store.ts";
+import { addSong } from "../../src/usecases/add-song.ts";
 import { connectMember } from "../../src/usecases/connect-member.ts";
 import { connectPlayer, type HeldPlay } from "../../src/usecases/connect-player.ts";
 import { joinRoom } from "../../src/usecases/join-room.ts";
@@ -30,7 +32,9 @@ import type {
 } from "../../src/usecases/messages.ts";
 import { offerPairingCode } from "../../src/usecases/offer-pairing-code.ts";
 import { pairPlayer } from "../../src/usecases/pair-player.ts";
+import { receiveLookup } from "../../src/usecases/receive-lookup.ts";
 import { runPlayerReport } from "../../src/usecases/run-room-event.ts";
+import { searchSongs } from "../../src/usecases/search-songs.ts";
 import { startRoom } from "../../src/usecases/start-room.ts";
 import { wakeRegistry } from "../../src/usecases/wake-registry.ts";
 import { wakeRoom } from "../../src/usecases/wake-room.ts";
@@ -259,6 +263,29 @@ export class Party {
     if (!joined.ok) throw new Error(joined.reason);
     const opened = await this.openTab(profile);
     if (!opened.ok) throw new Error(opened.reason);
+  }
+
+  /** Searches, has the speaker answer with that one video, and adds it. */
+  async add(person: PersonId, name: string): ReturnType<typeof addSong> {
+    const ask = this.from(person);
+    const asked = await searchSongs(this.world.deps, ask, name);
+    if (!asked.ok) throw new Error(asked.reason);
+    const reply = { lookup: ask.command, videos: [video(name)] };
+    const player = this.world.record(this.room).player ?? PLAYER;
+    const answered = await receiveLookup(this.world.deps, this.player(player), reply);
+    if (!answered.ok) throw new Error(answered.reason);
+    const pick = { lookup: ask.command, videoId: video(name).videoId };
+    return addSong(this.world.deps, this.from(person), pick);
+  }
+
+  get current(): PlaySnapshot | null {
+    return this.world.record(this.room).room.playback.current;
+  }
+
+  /** Titles of the songs waiting, next first. */
+  get waiting(): string[] {
+    const { entries } = this.world.record(this.room).room.playback.queue;
+    return entries.map((entry) => entry.song.title);
   }
 
   /** Connects a page by itself, as after a lost connection. */
