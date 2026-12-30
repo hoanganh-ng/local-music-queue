@@ -1,5 +1,5 @@
-import { type ConnectionId, type EpochMs, type PersonId, playId } from "../domain/ids.ts";
-import { CLEANUP_RETRY_MS } from "../domain/limits.ts";
+import { type ConnectionId, type EpochMs, entryId, type PersonId, playId } from "../domain/ids.ts";
+import { CLEANUP_RETRY_MS, LOOKUP_TIMEOUT_MS } from "../domain/limits.ts";
 import { Play } from "../domain/play.ts";
 import { Room } from "../domain/room.ts";
 import type { Events } from "../domain/room-event.ts";
@@ -88,6 +88,8 @@ export class RoomWork {
   finish(pages: readonly Connection[]): Finished {
     if (!this.draft.isClosing) {
       this.#startNextSong();
+      this.#dropUnwantedMix();
+      this.#askForMix();
       this.#addPlaybackCommand();
     }
     const record: RoomRecord = { room: this.room.toSnapshot(), ...this.draft };
@@ -110,6 +112,24 @@ export class RoomWork {
   /** The room decides whether a song is due. If none is, the new ID is stored nowhere. */
   #startNextSong(): void {
     this.room.startNext(playId(this.newId()), this.now);
+  }
+
+  /** Only a mix the room asked for last can still be of use, even while the auto queue is off. */
+  #dropUnwantedMix(): void {
+    const { askedPick } = this.room.toSnapshot().autoQueue;
+    this.draft.lookups = this.draft.lookups.filter(
+      (lookup) => lookup.kind === "person" || lookup.id === askedPick,
+    );
+  }
+
+  /** The room decides whether a pick is wanted. If none is, the new ID is stored nowhere. */
+  #askForMix(): void {
+    const id = entryId(this.newId());
+    const seed = this.room.askAutoPick(id);
+    if (seed === null) return;
+    const due = this.now + LOOKUP_TIMEOUT_MS;
+    this.draft.lookups = [...this.draft.lookups, { kind: "mix", id, due }];
+    this.tellPlayer({ type: "find-mix", lookup: id, seed });
   }
 
   #addPlaybackCommand(): void {

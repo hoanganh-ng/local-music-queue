@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { connectionId } from "../../src/domain/ids.ts";
 import {
   FAILURES_BEFORE_PAUSE,
+  LOOKUP_TIMEOUT_MS,
   PLAYER_AWAY_MS,
   START_TIMEOUT_MS,
 } from "../../src/domain/limits.ts";
@@ -294,6 +295,7 @@ test("a position report is saved without a log entry or a command", async () => 
 });
 test("a playing song saves and sends nothing by itself", async () => {
   const p = await playing("one");
+  await p.world.advance(LOOKUP_TIMEOUT_MS); // the mix asked for at the start runs out
   const before = state(p);
   await p.world.advance(2 * MINUTE);
   expect(state(p)).toEqual(before);

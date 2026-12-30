@@ -21,8 +21,14 @@ export function receiveLookup(
   return runPlayerReport(deps, from, (work) => {
     const { draft } = work;
     const lookup = draft.lookups.find(({ id }) => id === answer.lookup);
-    if (lookup?.kind !== "person") return;
+    if (lookup === undefined) return;
     draft.lookups = draft.lookups.filter((pending) => pending !== lookup);
+    if (lookup.kind === "mix") {
+      // The room keeps waiting for a refused pick, so it asks for no other until a person adds a song.
+      const picked = work.room.offerAutoPick(lookup.id, answer.videos ?? []);
+      if (picked.ok) work.log(picked);
+      return;
+    }
     const { id, connection } = lookup;
     if (answer.videos === null) {
       work.tell(connection, { type: "lookup-failed", lookup: id, reason: "player-failed" });
