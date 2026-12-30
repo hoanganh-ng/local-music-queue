@@ -30,5 +30,6 @@ export const RESULTS_KEPT_MS = 600_000;
 export const COMMANDS_REMEMBERED = 200;
 export const LOG_ENTRIES_KEPT = 500;
 export const LOG_PAGE_SIZE = 50;
+export const SONGS_NEXT_ON_SCREEN = 3;
 export const CLEANUP_RETRY_MS = 30_000;
 export const CODE_ATTEMPTS = 5;

@@ -1,0 +1,50 @@
+import type { PersonId, RoomId } from "../domain/ids.ts";
+import type { Profile } from "../domain/members.ts";
+import { type Outcome, refuse } from "../domain/outcome.ts";
+import type { ResultSet, RoomRecord } from "../ports/room-store.ts";
+import type { Deps } from "./messages.ts";
+import { type RoomView, roomView } from "./room-view.ts";
+import { runRoomEvent } from "./run-room-event.ts";
+
+// The profile comes from the adapter's verified connection, which is already open in the room.
+export type MemberConnection = {
+  readonly room: RoomId;
+  readonly profile: Profile;
+  readonly isDeliberate: boolean; // false if the page reconnected by itself
+};
+
+type OwnResults = Pick<ResultSet, "lookup" | "videos">;
+
+/** Brings a member's page up to date. Only a person who came back on purpose counts as active. */
+export function connectMember(
+  deps: Deps,
+  { room: id, profile, isDeliberate }: MemberConnection,
+): Promise<
+  Outcome<
+    "room-ended" | "not-a-member",
+    { readonly view: RoomView; readonly results: OwnResults | null }
+  >
+> {
+  let at = 0; // the event's one clock reading, for the answer
+  return runRoomEvent(
+    deps,
+    id,
+    (work): Outcome<"not-a-member"> => {
+      at = work.now;
+      if (work.room.roleOf(profile.id) === null) return refuse("not-a-member");
+      if (isDeliberate) work.log(work.room.noteActivity(at));
+      work.log(work.room.arrive(profile, at));
+      return { ok: true };
+    },
+    (record) => ({
+      view: roomView(record, profile.id, at),
+      results: ownResults(record, profile.id),
+    }),
+  );
+}
+
+/** So that an answer is not lost if the page that asked had closed. */
+function ownResults(record: RoomRecord, person: PersonId): OwnResults | null {
+  const kept = record.results.find((result) => result.person === person);
+  return kept === undefined ? null : { lookup: kept.lookup, videos: kept.videos };
+}

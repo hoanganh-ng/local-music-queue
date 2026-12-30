@@ -37,6 +37,15 @@ test("saves once, then tells everyone who can be reached", async () => {
     view: { volume: 40 },
   });
 });
+test("every member's page receives its own changed view", async () => {
+  const p = await party();
+  const w = p.world;
+  await p.join(ann);
+  w.sent.length = 0;
+  await setVolume(w.deps, p.from(owner.id), 40);
+  expect(w.to(ownerTab)).toMatchObject([{ type: "room", view: { role: "owner", volume: 40 } }]);
+  expect(w.to(annTab)).toMatchObject([{ type: "room", view: { role: "guest", volume: 40 } }]);
+});
 test("sends nothing when saving fails", async () => {
   const p = await party();
   const w = p.world;
@@ -139,7 +148,7 @@ test("at 3 idle hours the auto queue rests before the action wakes it", async ()
   expect(log.map((entry) => entry.cursor)).toEqual(log.map((_, index) => index + 1));
   expect(w.to(ownerTab).at(-1)).toMatchObject({
     type: "log",
-    lines: [{ type: "auto-queue-rested" }, { type: "auto-queue-woke" }],
+    lines: [{ event: { type: "auto-queue-rested" } }, { event: { type: "auto-queue-woke" } }],
   });
 });
 test("the 201st accepted command forgets the first", async () => {
@@ -224,7 +233,7 @@ test("new log lines go to members' pages only, with names instead of IDs", async
     work.log(work.room.arrive(ann, work.now));
     return { ok: true };
   });
-  const line = { cursor: 2, at: w.now, type: "joined", who: "Ann" };
+  const line = { cursor: 2, at: w.now, event: { type: "joined", person: "Ann" } };
   expect(w.sent).toEqual([{ to: ownerTab, message: { type: "log", lines: [line] } }]);
 });
 test("waking a room that is gone does not bring it back", async () => {

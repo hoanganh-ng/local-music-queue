@@ -14,11 +14,14 @@ import {
 import { LOG_ENTRIES_KEPT, PAIRING_CODE_LENGTH } from "../../src/domain/limits.ts";
 import type { Profile } from "../../src/domain/members.ts";
 import { Registry } from "../../src/domain/registry.ts";
+import type { FoundVideo } from "../../src/domain/song.ts";
 import type { Connection } from "../../src/ports/connections.ts";
 import type { PlayerNotice } from "../../src/ports/players.ts";
 import type { RegistryRecord, RegistryStore } from "../../src/ports/registry-store.ts";
 import type { LogEntry, RoomRecord, RoomStore } from "../../src/ports/room-store.ts";
+import { connectMember } from "../../src/usecases/connect-member.ts";
 import { connectPlayer, type HeldPlay } from "../../src/usecases/connect-player.ts";
+import { joinRoom } from "../../src/usecases/join-room.ts";
 import type {
   Deps,
   MemberRequest,
@@ -27,17 +30,21 @@ import type {
 } from "../../src/usecases/messages.ts";
 import { offerPairingCode } from "../../src/usecases/offer-pairing-code.ts";
 import { pairPlayer } from "../../src/usecases/pair-player.ts";
-import { runPlayerReport, runRoomEvent } from "../../src/usecases/run-room-event.ts";
+import { runPlayerReport } from "../../src/usecases/run-room-event.ts";
 import { startRoom } from "../../src/usecases/start-room.ts";
 import { wakeRegistry } from "../../src/usecases/wake-registry.ts";
 import { wakeRoom } from "../../src/usecases/wake-room.ts";
-import { roundTrip, T0 } from "../domain/builders.ts";
+import { aSong, roundTrip, T0 } from "../domain/builders.ts";
 
 export const owner: Profile = { id: personId("sub-owner"), name: "Olga", picture: null };
 export const ann: Profile = { id: personId("sub-ann"), name: "Ann", picture: null };
 export const ben: Profile = { id: personId("sub-ben"), name: "Ben", picture: null };
 export const speaker: PlayerId = playerId("speaker-1");
 export const PLAYER: ConnectionId = connectionId("player-1");
+
+export function video(name: string): FoundVideo {
+  return { ...aSong(name), isLive: false };
+}
 
 export function typed(text: string): Code {
   const code = parseCode(text, text.length);
@@ -245,14 +252,22 @@ export class Party {
     return connectPlayer(this.world.deps, this.player(connection), held);
   }
 
-  // Seed until Task 8.
   async join(profile: Profile): Promise<void> {
-    await runRoomEvent(this.world.deps, this.room, (work) => {
-      work.log(work.room.noteActivity(work.now));
-      work.log(work.room.arrive(profile, work.now));
-      return { ok: true };
-    });
-    this.world.open.push({ id: tabOf(profile.id), person: profile.id, room: this.room });
+    const { code } = this.world.record(this.room).room;
+    const request = { code, attemptKey: attemptKey(`key-${profile.name}`), profile };
+    const joined = await joinRoom(this.world.deps, request);
+    if (!joined.ok) throw new Error(joined.reason);
+    const opened = await this.openTab(profile);
+    if (!opened.ok) throw new Error(opened.reason);
+  }
+
+  /** Connects a page by itself, as after a lost connection. */
+  openTab(
+    profile: Profile,
+    connection: ConnectionId = tabOf(profile.id),
+  ): ReturnType<typeof connectMember> {
+    this.world.open.push({ id: connection, person: profile.id, room: this.room });
+    return connectMember(this.world.deps, { room: this.room, profile, isDeliberate: false });
   }
 }
 
