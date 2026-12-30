@@ -17,7 +17,8 @@ import {
   VOTE_LENGTH_MS,
 } from "../../src/domain/limits.ts";
 import type { Profile } from "../../src/domain/members.ts";
-import type { RoomEvent } from "../../src/domain/room-event.ts";
+import type { Outcome } from "../../src/domain/outcome.ts";
+import type { Events, RoomEvent } from "../../src/domain/room-event.ts";
 import type { ResultSet } from "../../src/ports/room-store.ts";
 import { changeRegistry } from "../../src/usecases/change-registry.ts";
 import { connectMember } from "../../src/usecases/connect-member.ts";
@@ -485,44 +486,137 @@ test("the big screen shows the current song and the next three, and belongs to n
   expect(await watchRoom(w.deps, p.room)).toEqual({ ok: false, reason: "room-ended" });
 });
 
-test("every kind of log line shows names and titles, never IDs or who added a song", async () => {
+/** Compiles only while it names every kind of event. */
+const everyKind: Record<RoomEvent["type"], true> = {
+  joined: true,
+  "song-added": true,
+  "song-removed": true,
+  "song-moved": true,
+  "auto-picked": true,
+  "song-started": true,
+  "song-skipped": true,
+  "song-failed": true,
+  paused: true,
+  resumed: true,
+  "vote-opened": true,
+  "vote-closed": true,
+  "auto-queue-switched": true,
+  "auto-queue-rested": true,
+  "auto-queue-woke": true,
+  "paused-after-failures": true,
+  "player-lost": true,
+  "player-returned": true,
+};
+
+/** Makes the room itself produce every kind of event that needs no wait. */
+function causeEveryEvent(p: Party): Promise<void> {
+  return arrange(p, (work) => {
+    const { room, now } = work;
+    const done = (result: Outcome<string, Events>) => {
+      if (!result.ok) throw new Error(result.reason);
+      work.log(result);
+    };
+    const add = (name: string, by: PersonId) =>
+      done(room.addSong({ entryId: entryId(name), song: aSong(name), by }));
+    const play = (name: string) => {
+      room.startNext(playId(name), now);
+      return playId(name);
+    };
+    add("One", ann.id);
+    const one = play("p1");
+    work.log(room.reportStarted(one, now));
+    add("Two", ann.id);
+    add("Three", ben.id);
+    done(room.moveSong(entryId("Three"), 0, owner.id));
+    done(room.removeSong(entryId("Three"), ben.id));
+    done(room.pause(owner.id, now));
+    done(room.resume(owner.id, now));
+    done(room.openVote(one, ann.id, now));
+    done(room.castVote(one, ben.id, "skip", now));
+    done(room.skip(play("p2"), owner.id));
+    add("Four", ben.id);
+    const four = play("p3");
+    work.log(room.reportStarted(four, now));
+    work.log(room.reportEnded(four));
+    room.askAutoPick(entryId("auto"));
+    done(room.offerAutoPick(entryId("auto"), [video("Mix")]));
+    work.log(room.reportFailed(play("p4"), "blocked"));
+    add("Five", ann.id);
+    work.log(room.reportFailed(play("p5"), "blocked"));
+    add("Six", ann.id);
+    work.log(room.reportFailed(play("p6"), "blocked"));
+    work.log(room.switchAutoQueue(false, owner.id));
+    work.log(room.switchAutoQueue(true, owner.id));
+    work.log(room.playerLost(now));
+    work.log(room.playerReturned(null, now));
+  });
+}
+
+test("every kind of log line shows names and titles, but not who opened a vote", async () => {
   const p = await party();
-  await p.join(ann);
-  const entry = { id: entryId("e"), song: aSong("Tune"), addedBy: ann.id };
-  const totals = { skip: 2, keep: 1 };
-  const by = ann.id;
-  await log(
-    p,
-    { type: "song-added", entry, by },
-    { type: "song-removed", entry, by },
-    { type: "song-moved", entry, by },
-    { type: "auto-picked", entry },
-    { type: "song-started", entry },
-    { type: "song-skipped", entry, by },
-    { type: "song-skipped", entry, by: "vote" },
-    { type: "song-failed", entry, why: "blocked" },
-    { type: "paused", by },
-    { type: "vote-closed", result: "keep", totals },
-    { type: "auto-queue-switched", enabled: false, by },
-    { type: "player-lost" },
-  );
-  const page = await readActivity(p.world.deps, { room: p.room, person: ann.id, before: null });
+  const w = p.world;
+  for (const guest of [ann, ben]) await p.join(guest);
+  await causeEveryEvent(p);
+  w.now += 3 * HOUR; // the auto queue rests, and the owner's action wakes it
+  await setVolume(w.deps, p.from(owner.id), 40);
+  const page = await readActivity(w.deps, { room: p.room, person: ben.id, before: null });
   const lines = page.ok ? page.lines.map((line) => line.event).reverse() : [];
-  const song = { entry: { title: "Tune" } };
-  expect(lines.slice(2)).toEqual([
-    { type: "song-added", ...song, by: "Ann" },
-    { type: "song-removed", ...song, by: "Ann" },
-    { type: "song-moved", ...song, by: "Ann" },
-    { type: "auto-picked", ...song },
-    { type: "song-started", ...song },
-    { type: "song-skipped", ...song, by: "Ann" },
-    { type: "song-skipped", ...song, by: "vote" },
-    { type: "song-failed", ...song, why: "blocked" },
-    { type: "paused", by: "Ann" },
-    { type: "vote-closed", result: "keep", totals },
-    { type: "auto-queue-switched", enabled: false, by: "Ann" },
+  const song = (title: string) => ({ entry: { title } });
+  expect(lines).toEqual([
+    { type: "joined", person: "Olga" },
+    { type: "joined", person: "Ann" },
+    { type: "joined", person: "Ben" },
+    { type: "song-added", ...song("One"), by: "Ann" },
+    { type: "song-started", ...song("One") },
+    { type: "song-added", ...song("Two"), by: "Ann" },
+    { type: "song-added", ...song("Three"), by: "Ben" },
+    { type: "song-moved", ...song("Three"), by: "Olga" },
+    { type: "song-removed", ...song("Three"), by: "Ben" },
+    { type: "paused", by: "Olga" },
+    { type: "resumed", by: "Olga" },
+    { type: "vote-opened" },
+    { type: "vote-closed", result: "skip", totals: { skip: 2, keep: 0 } },
+    { type: "song-skipped", ...song("One"), by: "vote" },
+    { type: "song-skipped", ...song("Two"), by: "Olga" },
+    { type: "song-added", ...song("Four"), by: "Ben" },
+    { type: "song-started", ...song("Four") },
+    { type: "auto-picked", ...song("Mix") },
+    { type: "song-failed", ...song("Mix"), why: "blocked" },
+    { type: "song-added", ...song("Five"), by: "Ann" },
+    { type: "song-failed", ...song("Five"), why: "blocked" },
+    { type: "song-added", ...song("Six"), by: "Ann" },
+    { type: "song-failed", ...song("Six"), why: "blocked" },
+    { type: "paused-after-failures" },
+    { type: "auto-queue-switched", enabled: false, by: "Olga" },
+    { type: "auto-queue-switched", enabled: true, by: "Olga" },
     { type: "player-lost" },
+    { type: "player-returned" },
+    { type: "auto-queue-rested" },
+    { type: "auto-queue-woke" },
   ]);
+  expect(new Set(lines.map((line) => line.type))).toEqual(new Set(Object.keys(everyKind)));
+});
+test("the line for an opened vote names nobody, live or read back, but the room remembers", async () => {
+  const p = await party();
+  const w = p.world;
+  for (const guest of [ann, ben]) await p.join(guest);
+  await fillQueue(p);
+  w.sent.length = 0;
+  await arrange(p, (work) => {
+    const opened = work.room.openVote(playId("play-1"), ann.id, work.now);
+    if (!opened.ok) throw new Error(opened.reason);
+    work.log(opened);
+  });
+  const live = w.to(connectionId("tab-sub-ben")).filter((message) => message.type === "log");
+  const page = await readActivity(w.deps, { room: p.room, person: ben.id, before: null });
+  const read = page.ok ? page.lines.slice(0, 1) : [];
+  const line = { cursor: 4, at: w.now, event: { type: "vote-opened" } };
+  expect(live).toEqual([{ type: "log", lines: [line] }]);
+  expect(read).toEqual([line]);
+  for (const secret of [ann.name, ann.id]) {
+    expect(JSON.stringify([live, read])).not.toContain(secret);
+  }
+  expect(w.rooms.get(p.room)?.log.at(-1)?.event).toEqual({ type: "vote-opened", by: ann.id });
 });
 test("of 501 entries the newest 500 are kept, and older pages stay right as new ones arrive", async () => {
   const p = await party(); // the owner's joining is entry 1

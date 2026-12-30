@@ -12,14 +12,19 @@ type Shown<Event> = Event extends unknown
         ? string
         : Key extends "entry"
           ? { readonly title: string }
-          : Event[Key];
+          : Key extends "type"
+            ? Exclude<Event[Key], "vote-opened">
+            : Event[Key];
     }
   : never;
+
+/** Opening a vote is also a vote to skip, so its line says nothing about who did it. */
+type VoteOpened = { readonly type: "vote-opened" };
 
 export type LogLine = {
   readonly cursor: number;
   readonly at: EpochMs;
-  readonly event: Shown<RoomEvent>;
+  readonly event: Shown<RoomEvent> | VoteOpened;
 };
 
 export function toLogLine(entry: LogEntry, members: MembersSnapshot): LogLine {
@@ -28,7 +33,7 @@ export function toLogLine(entry: LogEntry, members: MembersSnapshot): LogLine {
 }
 
 // Every kind is listed, so that a new one cannot be shown before someone decides how.
-function shown(event: RoomEvent, members: MembersSnapshot): Shown<RoomEvent> {
+function shown(event: RoomEvent, members: MembersSnapshot): LogLine["event"] {
   const name = (person: PersonId) => nameOf(members, person);
   switch (event.type) {
     case "joined":
@@ -48,8 +53,9 @@ function shown(event: RoomEvent, members: MembersSnapshot): Shown<RoomEvent> {
       return { type: event.type, entry: titleOf(event.entry), why: event.why };
     case "paused":
     case "resumed":
-    case "vote-opened":
       return { type: event.type, by: name(event.by) };
+    case "vote-opened":
+      return { type: event.type };
     case "vote-closed":
       return { type: event.type, result: event.result, totals: event.totals };
     case "auto-queue-switched":
