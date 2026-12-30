@@ -47,6 +47,8 @@ export type ScreenView = {
   readonly current: PlayView | null;
   readonly next: readonly SongView[];
   readonly vote: VoteView | null;
+  readonly pausedBecause: PauseReason | null;
+  readonly isSpeakerOnline: boolean;
 };
 
 export function roomView(record: RoomRecord, person: PersonId, now: EpochMs): RoomView {
@@ -73,7 +75,7 @@ export function roomView(record: RoomRecord, person: PersonId, now: EpochMs): Ro
   };
 }
 
-export function screenView({ room }: RoomRecord): ScreenView {
+export function screenView({ room, player }: RoomRecord): ScreenView {
   const { code, members, playback } = room;
   const vote = runningVote(room);
   return {
@@ -83,6 +85,8 @@ export function screenView({ room }: RoomRecord): ScreenView {
       .slice(0, SONGS_NEXT_ON_SCREEN)
       .map((entry) => songView(entry, members, null)),
     vote: vote && voteView(vote),
+    pausedBecause: playback.pausedBecause,
+    isSpeakerOnline: player !== null,
   };
 }
 

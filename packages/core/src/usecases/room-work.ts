@@ -27,7 +27,8 @@ export class RoomWork {
   readonly newId: () => string;
   readonly #loaded: RoomRecord;
   readonly #log: LogEntry[] = [];
-  readonly #outgoing: Outgoing[] = [];
+  readonly #toPeople: { readonly person: PersonId; readonly message: RoomMessage }[] = [];
+  readonly #toPlayer: Outgoing[] = [];
   readonly #viewsAsked = new Map<ConnectionId, PersonId>();
   #mustCommandPlayer = false;
 
@@ -48,12 +49,11 @@ export class RoomWork {
   }
 
   /**
-   * The message is dropped when the event finishes if its page has closed, or if it is for a player
-   * connection that is no longer current. So do not queue a player message and then change
-   * draft.player.
+   * Sends the message to every page the person has open, because the page that asked may have
+   * reconnected under a new ID. Sends nothing if they have none.
    */
-  tell(to: ConnectionId, message: RoomMessage): void {
-    this.#outgoing.push({ to, message });
+  tellPerson(person: PersonId, message: RoomMessage): void {
+    this.#toPeople.push({ person, message });
   }
 
   /** Sends the person's view of the final record, even if it did not change. */
@@ -61,9 +61,13 @@ export class RoomWork {
     this.#viewsAsked.set(to, person);
   }
 
-  /** Sends nothing if the speaker is offline. */
+  /**
+   * Sends nothing if the speaker is offline. The message is dropped if this connection is no longer
+   * current when the event finishes, so do not call this and then change draft.player.
+   */
   tellPlayer(message: RoomMessage): void {
-    if (this.draft.player !== null) this.tell(this.draft.player, message);
+    const { player } = this.draft;
+    if (player !== null) this.#toPlayer.push({ to: player, message });
   }
 
   /** Sends the wanted state even if it did not change. */
@@ -84,8 +88,8 @@ export class RoomWork {
     }
     for (const lookup of this.draft.lookups) {
       if (lookup.kind === "person" && lookup.due <= this.now) {
-        const { connection, id } = lookup;
-        this.tell(connection, { type: "lookup-failed", lookup: id, reason: "timed-out" });
+        const { person, id } = lookup;
+        this.tellPerson(person, { type: "lookup-failed", lookup: id, reason: "timed-out" });
       }
     }
     this.draft.lookups = this.draft.lookups.filter((lookup) => lookup.due > this.now);
@@ -117,7 +121,10 @@ export class RoomWork {
 
   #reachable(pages: readonly Connection[]): Outgoing[] {
     const { player } = this.draft;
-    return this.#outgoing.filter(({ to }) => to === player || pages.some(({ id }) => id === to));
+    const toPages = this.#toPeople.flatMap(({ person, message }) =>
+      pages.filter((page) => page.person === person).map(({ id }) => ({ to: id, message })),
+    );
+    return [...this.#toPlayer.filter(({ to }) => to === player), ...toPages];
   }
 
   /** The room decides whether a song is due. If none is, the new ID is stored nowhere. */

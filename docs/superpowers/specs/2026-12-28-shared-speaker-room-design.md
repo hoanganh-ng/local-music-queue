@@ -140,7 +140,7 @@ The room enforces these. Hiding a button is not enforcement.
 ### 7.5 Adding songs
 
 - Guests search inside the page or paste a YouTube or YouTube Music link.
-- The room passes the request to the player, which runs `yt-dlp` and returns results. Only the person who asked sees them.
+- The room passes the request to the player, which runs `yt-dlp` and returns results. Only the person who asked sees them. The answer, or its failure, goes to every page that person has open, so a page that reconnected by itself still gets it. A page shows only what it asked for.
 - A request without an answer after 15 seconds fails with a clear message. **(call)**
 - If the player is offline, searching is unavailable and the page says why.
 - Each person, including the owner, can make at most 10 searches and link requests together in any 60 seconds in a room, however many pages they have open.
@@ -229,7 +229,7 @@ There is one deciding moment: when the room tells the player to play a song. **(
 
 - **Home:** sign in, enter a room code, start a room, pair a player.
 - **Room (phone first):** current song, next songs with who added each, search and add, skip vote, activity log. The owner sees extra controls on the same page.
-- **Big screen:** for a TV or laptop. QR and code, current song, next few songs, active vote with countdown. Read-only.
+- **Big screen:** for a TV or laptop. QR and code, current song, next few songs, active vote with countdown, and whether the music is paused or the speaker is offline. Read-only.
 
 With a monitor attached, the player shows the big screen in its own browser window, with YouTube's player visible on it. In headless mode the same page runs without a window; everything else is identical. The big screen opens from the owner's signed-in browser, or from the player through a view-only link for that room. **(call)**
 

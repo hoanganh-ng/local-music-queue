@@ -270,11 +270,11 @@ test("dropping a mix leaves people's own lookups pending", async () => {
   const p = await asked();
   const ask = p.from(owner.id);
   await runRoomEvent(p.world.deps, p.room, ({ room, draft, now }) => {
-    const { person, connection, command: id } = ask;
+    const { person, command: id } = ask;
     const due = now + LOOKUP_TIMEOUT_MS;
     draft.lookups = [
       ...draft.lookups,
-      { kind: "person", videoId: null, id, person, connection, order: 9, due },
+      { kind: "person", videoId: null, id, person, order: 9, due },
     ];
     room.addSong({ entryId: entryId("two"), song: video("two"), by: owner.id });
     return { ok: true };

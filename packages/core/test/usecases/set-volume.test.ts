@@ -312,7 +312,6 @@ test("wakes for a lookup that is due, tells its asker and drops old results", as
     videoId: null,
     id: commandId("search"),
     person: ann.id,
-    connection: annTab,
     order: 1,
     due,
   };

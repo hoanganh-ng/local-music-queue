@@ -18,7 +18,7 @@ export function askPlayer(
   videoId: VideoId | null,
   message: RoomMessage,
 ): Promise<Outcome<LookupRefusal>> {
-  const { person, connection, command: id } = from;
+  const { person, command: id } = from;
   return runMemberAction(deps, from, (work): Outcome<LookupRefusal> => {
     const { room, draft, now } = work;
     const role = room.roleOf(person);
@@ -32,7 +32,7 @@ export function askPlayer(
     draft.lookupCount++;
     const order = draft.lookupCount;
     const due = now + LOOKUP_TIMEOUT_MS;
-    const lookup: PersonLookup = { kind: "person", videoId, id, person, connection, order, due };
+    const lookup: PersonLookup = { kind: "person", videoId, id, person, order, due };
     draft.lookups = [...draft.lookups, lookup];
     work.tellPlayer(message);
     return { ok: true };
