@@ -143,6 +143,9 @@ The room enforces these. Hiding a button is not enforcement.
 - The room passes the request to the player, which runs `yt-dlp` and returns results. Only the person who asked sees them.
 - A request without an answer after 15 seconds fails with a clear message. **(call)**
 - If the player is offline, searching is unavailable and the page says why.
+- Each person, including the owner, can make at most 10 searches and link requests together in any 60 seconds in a room, however many pages they have open.
+- A pasted link shows its song first; the person then adds it.
+- A search shows at most 10 results. A person can add only from the newest search they made that was answered, for 10 minutes. An older search answered later is still shown but does not replace it.
 - Each person, including the owner, can have at most **5 songs waiting**. The sixth is refused with "You have 5 waiting. A slot opens when one plays." The current song does not count (see 7.10).
 - People's songs play in the order added, unless the owner reorders them.
 - A song already waiting is refused as a duplicate, unless it is only waiting as an auto pick, which the person's song then replaces. Live streams are refused. There is no length limit on songs people add. **(call)**
@@ -157,6 +160,7 @@ The room enforces these. Hiding a button is not enforcement.
 - Never pick a song played in the last 50, or one skipped in this room. Avoid live streams and anything over 10 minutes. **(call)**
 - A waiting auto pick always gives way when a person adds a song. An auto song already playing is not interrupted. A pick that arrives after a person has added a song is discarded.
 - After 3 hours without any human activity, auto queue pauses, so a headless player does not play to an empty room all night. Any activity resumes it. **(call)**
+- A request for similar songs without an answer after 15 seconds counts as failed picking.
 - If picking fails, the room goes quiet until someone adds a song. Nothing else is affected.
 
 "Human activity" means a person opening or returning to the page, or doing anything on it. A page left open is not activity. **(call)**

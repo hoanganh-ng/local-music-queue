@@ -21,3 +21,14 @@ export const MAX_WRONG_PAIRING_CODES = 5;
 export const MAX_WRONG_ROOM_CODES = 10;
 export const ATTEMPT_WINDOW_MS = 600_000;
 export const DEFAULT_VOLUME = 100;
+
+export const LOOKUPS_PER_WINDOW = 10;
+export const LOOKUP_WINDOW_MS = 60_000;
+export const LOOKUP_TIMEOUT_MS = 15_000;
+export const RESULTS_PER_LOOKUP = 10;
+export const RESULTS_KEPT_MS = 600_000;
+export const COMMANDS_REMEMBERED = 200;
+export const LOG_ENTRIES_KEPT = 500;
+export const LOG_PAGE_SIZE = 50;
+export const CLEANUP_RETRY_MS = 30_000;
+export const CODE_ATTEMPTS = 5;

@@ -29,6 +29,10 @@ export function isAllowed(role: Role, action: Action): boolean {
   return permissions[action][role];
 }
 
+export function actionsOf(role: Role): readonly Action[] {
+  return (Object.keys(permissions) as Action[]).filter((action) => isAllowed(role, action));
+}
+
 export function mayRemove(role: Role, by: PersonId, entry: QueueEntry): boolean {
   return isAllowed(role, "remove-any-song") || (entry.addedBy !== "auto" && entry.addedBy === by);
 }

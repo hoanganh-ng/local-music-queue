@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { entryId, type PersonId, personId } from "../../src/domain/ids.ts";
-import { isAllowed, mayRemove } from "../../src/domain/permissions.ts";
+import { actionsOf, isAllowed, mayRemove } from "../../src/domain/permissions.ts";
 import type { QueueEntry } from "../../src/domain/queue.ts";
 import { aSong } from "./builders.ts";
 
@@ -25,6 +25,19 @@ test.each([
 ] as const)("%s: guest %s, owner %s", (action, guest, own) => {
   expect(isAllowed("guest", action)).toBe(guest);
   expect(isAllowed("owner", action)).toBe(own);
+});
+test("lists the actions each role may take", () => {
+  expect(actionsOf("guest")).toEqual(["search", "add-song", "vote"]);
+  expect(actionsOf("owner")).toEqual([
+    "search",
+    "add-song",
+    "remove-any-song",
+    "skip-directly",
+    "move-song",
+    "control-playback",
+    "switch-auto-queue",
+    "end-room",
+  ]);
 });
 test("guests remove only their own songs", () => {
   expect(mayRemove("guest", ben.id, entry("a", ben.id))).toBe(true);
