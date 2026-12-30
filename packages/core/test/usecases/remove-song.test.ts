@@ -1,10 +1,10 @@
 import { expect, test } from "vitest";
-import { type EntryId, entryId, type PersonId, playId } from "../../src/domain/ids.ts";
+import { type EntryId, entryId, type PersonId } from "../../src/domain/ids.ts";
 import { connectMember } from "../../src/usecases/connect-member.ts";
 import { moveSong } from "../../src/usecases/move-song.ts";
 import { removeSong } from "../../src/usecases/remove-song.ts";
-import { runPlayerReport } from "../../src/usecases/run-room-event.ts";
-import { ann, owner, type Party, PLAYER, party } from "./world.ts";
+import { reportEnded } from "../../src/usecases/report-ended.ts";
+import { ann, cur, owner, type Party, PLAYER, party } from "./world.ts";
 
 /** Olga's song plays, while one of Olga's and one of Ann's wait. */
 async function queued(): Promise<Party> {
@@ -23,8 +23,7 @@ function waitingId(p: Party, at: number): EntryId {
 const playingId = (p: Party) => p.current?.entry.id ?? entryId("none");
 
 async function end(p: Party): Promise<void> {
-  const id = p.current?.id ?? playId("none");
-  await runPlayerReport(p.world.deps, p.player(), (work) => work.log(work.room.reportEnded(id)));
+  await reportEnded(p.world.deps, p.player(), cur(p));
 }
 
 async function viewOf(p: Party, profile: typeof ann) {

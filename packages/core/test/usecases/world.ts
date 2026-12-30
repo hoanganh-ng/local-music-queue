@@ -7,8 +7,10 @@ import {
   type EpochMs,
   type PersonId,
   type PlayerId,
+  type PlayId,
   personId,
   playerId,
+  playId,
   type RoomId,
 } from "../../src/domain/ids.ts";
 import { LOG_ENTRIES_KEPT, PAIRING_CODE_LENGTH } from "../../src/domain/limits.ts";
@@ -296,6 +298,17 @@ export class Party {
     this.world.open.push({ id: connection, person: profile.id, room: this.room });
     return connectMember(this.world.deps, { room: this.room, profile, isDeliberate: false });
   }
+}
+
+/** The current play's ID, or one that no play has. */
+export function cur(p: Party): PlayId {
+  return p.current?.id ?? playId("none");
+}
+
+/** How many times the room's log says that a song started. */
+export function startedCount(p: Party): number {
+  const log = p.world.rooms.get(p.room)?.log ?? [];
+  return log.filter((entry) => entry.event.type === "song-started").length;
 }
 
 /** Different for every draw, and always enough for a code. */
