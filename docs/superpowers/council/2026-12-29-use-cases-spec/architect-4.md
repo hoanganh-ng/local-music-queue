@@ -1,0 +1,1 @@
+- **S10 ACCEPT.** One sentence in D1 now says the newest command that arrives wins, and a command that never arrives is recovered on reconnect or by the start deadline. Nothing else changed from r4 to r5.
