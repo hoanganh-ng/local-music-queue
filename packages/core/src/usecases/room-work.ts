@@ -47,6 +47,7 @@ export class RoomWork {
     }
   }
 
+  /** Sends nothing if the page has closed. */
   tell(to: ConnectionId, message: RoomMessage): void {
     this.#outgoing.push({ to, message });
   }
@@ -94,8 +95,13 @@ export class RoomWork {
       wakeAt: this.#wakeAt(),
       outgoing: record.isClosing
         ? roomEnded(record, pages)
-        : [...this.#outgoing, ...this.#pageMessages(record, pages)],
+        : [...this.#reachable(pages), ...this.#pageMessages(record, pages)],
     };
+  }
+
+  #reachable(pages: readonly Connection[]): Outgoing[] {
+    const { player } = this.draft;
+    return this.#outgoing.filter(({ to }) => to === player || pages.some(({ id }) => id === to));
   }
 
   #addPlaybackCommand(): void {
