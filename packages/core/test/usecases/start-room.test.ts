@@ -353,8 +353,9 @@ test("one start that cannot be settled does not hold up another, and is tried ag
 });
 test("a bug in a stopped run is not mistaken for the stop", async () => {
   const act = async ({ world }: { world: World }) => {
-    await startRoom(world.deps, owner).catch(() => undefined);
-    throw new Error("a bug");
+    await startRoom(world.deps, owner).catch(() => {
+      throw new Error("a bug");
+    });
   };
   const run = atEveryStop(
     async () => ({ world: await paired() }),

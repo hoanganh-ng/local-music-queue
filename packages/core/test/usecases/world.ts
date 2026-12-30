@@ -18,6 +18,7 @@ import type { Connection } from "../../src/ports/connections.ts";
 import type { PlayerNotice } from "../../src/ports/players.ts";
 import type { RegistryRecord, RegistryStore } from "../../src/ports/registry-store.ts";
 import type { LogEntry, RoomRecord, RoomStore } from "../../src/ports/room-store.ts";
+import { connectPlayer, type HeldPlay } from "../../src/usecases/connect-player.ts";
 import type {
   Deps,
   MemberRequest,
@@ -240,6 +241,10 @@ export class Party {
     return { room: this.room, pairing: this.world.record(this.room).pairing, connection };
   }
 
+  connect(held: HeldPlay | null = null, connection: ConnectionId = PLAYER) {
+    return connectPlayer(this.world.deps, this.player(connection), held);
+  }
+
   // Seed until Task 8.
   async join(profile: Profile): Promise<void> {
     await runRoomEvent(this.world.deps, this.room, (work) => {
@@ -279,19 +284,9 @@ export async function party(world: World = new World()): Promise<Party> {
   if (!started.ok) throw new Error(started.reason);
   const p = new Party(world, started.room);
   await p.join(owner);
-  await connectSpeaker(p);
+  const connected = await p.connect();
+  if (!connected.ok) throw new Error(connected.reason);
   return p;
-}
-
-// Seed until Task 6.
-async function connectSpeaker(p: Party): Promise<void> {
-  await runRoomEvent(p.world.deps, p.room, (work) => {
-    work.draft.player = PLAYER;
-    work.draft.hasHadPlayer = true;
-    work.room.playerReturned(null, work.now);
-    work.commandPlayer();
-    return { ok: true };
-  });
 }
 
 /** Whether the room still accepts this player, tried on a copy. */
