@@ -1,0 +1,173 @@
+import type { ConnectionId, EpochMs, PersonId } from "../domain/ids.ts";
+import { CLEANUP_RETRY_MS } from "../domain/limits.ts";
+import { Play } from "../domain/play.ts";
+import { Room } from "../domain/room.ts";
+import type { Events } from "../domain/room-event.ts";
+import type { Connection } from "../ports/connections.ts";
+import type { LogEntry, RoomRecord } from "../ports/room-store.ts";
+import { toLogLine } from "./log-line.ts";
+import type { RoomMessage } from "./messages.ts";
+import { roomView, screenView } from "./room-view.ts";
+
+export type Outgoing = { readonly to: ConnectionId; readonly message: RoomMessage };
+
+type Finished = {
+  readonly record: RoomRecord;
+  readonly log: readonly LogEntry[];
+  readonly isChanged: boolean;
+  readonly wakeAt: EpochMs;
+  readonly outgoing: readonly Outgoing[];
+};
+
+/** One event's working copy. Nothing leaves it before the save. */
+export class RoomWork {
+  readonly room: Room;
+  readonly draft: { -readonly [K in Exclude<keyof RoomRecord, "room">]: RoomRecord[K] };
+  readonly now: EpochMs;
+  readonly newId: () => string;
+  readonly #loaded: RoomRecord;
+  readonly #log: LogEntry[] = [];
+  readonly #outgoing: Outgoing[] = [];
+  readonly #viewsAsked = new Map<ConnectionId, PersonId>();
+  #mustCommandPlayer = false;
+
+  constructor(record: RoomRecord, now: EpochMs, newId: () => string) {
+    const { room, ...draft } = record;
+    this.room = Room.restore(room);
+    this.draft = draft;
+    this.now = now;
+    this.newId = newId;
+    this.#loaded = record;
+  }
+
+  log(result: Events): void {
+    for (const event of result.events) {
+      this.draft.logCount++;
+      this.#log.push({ cursor: this.draft.logCount, at: this.now, event });
+    }
+  }
+
+  tell(to: ConnectionId, message: RoomMessage): void {
+    this.#outgoing.push({ to, message });
+  }
+
+  /** Sends the person's view of the final record, even if it did not change. */
+  tellView(to: ConnectionId, person: PersonId): void {
+    this.#viewsAsked.set(to, person);
+  }
+
+  /** Sends nothing if the speaker is offline. */
+  tellPlayer(message: RoomMessage): void {
+    if (this.draft.player !== null) this.tell(this.draft.player, message);
+  }
+
+  /** Sends the wanted state even if it did not change. */
+  commandPlayer(): void {
+    this.#mustCommandPlayer = true;
+  }
+
+  /** Applies every deadline that has passed. The room may be closing afterwards. */
+  passTime(): void {
+    const result = this.room.tick(this.now);
+    this.log(result);
+    if (result.ended !== null) {
+      this.draft.isClosing = true;
+      return;
+    }
+    for (const lookup of this.draft.lookups) {
+      if (lookup.kind === "person" && lookup.due <= this.now) {
+        const { connection, id } = lookup;
+        this.tell(connection, { type: "lookup-failed", lookup: id, reason: "timed-out" });
+      }
+    }
+    this.draft.lookups = this.draft.lookups.filter((lookup) => lookup.due > this.now);
+    this.draft.results = this.draft.results.filter((result) => result.keptUntil > this.now);
+  }
+
+  finish(pages: readonly Connection[]): Finished {
+    if (!this.draft.isClosing) this.#addPlaybackCommand();
+    const record: RoomRecord = { room: this.room.toSnapshot(), ...this.draft };
+    return {
+      record,
+      log: this.#log,
+      isChanged: !isSame(record, this.#loaded),
+      wakeAt: this.#wakeAt(),
+      outgoing: record.isClosing
+        ? roomEnded(record, pages)
+        : [...this.#outgoing, ...this.#pageMessages(record, pages)],
+    };
+  }
+
+  #addPlaybackCommand(): void {
+    const { playback, volume } = this.room.toSnapshot();
+    const { current } = playback;
+    const isPaused = playback.pausedBecause !== null;
+    const before = this.#loaded.room;
+    const isDifferent =
+      current?.id !== before.playback.current?.id ||
+      isPaused !== (before.playback.pausedBecause !== null) ||
+      volume !== before.volume;
+    if (this.draft.player === null || !(isDifferent || this.#mustCommandPlayer)) return;
+    const play = current && {
+      id: current.id,
+      videoId: current.entry.song.videoId,
+      fromSeconds: Play.restore(current).positionSeconds(this.now),
+    };
+    this.draft.commandNumber++;
+    const number = this.draft.commandNumber;
+    this.tellPlayer({ type: "playback", number, play, isPaused, volume });
+  }
+
+  #wakeAt(): EpochMs {
+    if (this.draft.isClosing) return this.now + CLEANUP_RETRY_MS;
+    return Math.min(this.room.nextWakeAt, ...this.draft.lookups.map((lookup) => lookup.due));
+  }
+
+  #pageMessages(record: RoomRecord, pages: readonly Connection[]): Outgoing[] {
+    const views = new Map(this.#viewsAsked);
+    const messages: Outgoing[] = [];
+    for (const { id, person } of pages) {
+      if (person === "screen") {
+        const view = screenView(record);
+        if (!isSame(view, screenView(this.#loaded))) {
+          messages.push({ to: id, message: { type: "screen", view } });
+        }
+      } else if (this.#isViewChanged(record, person)) {
+        views.set(id, person);
+      }
+    }
+    for (const [to, person] of views) {
+      messages.push({ to, message: { type: "room", view: roomView(record, person, this.now) } });
+    }
+    return [...messages, ...this.#logMessages(record, pages)];
+  }
+
+  #isViewChanged(record: RoomRecord, person: PersonId): boolean {
+    if (!isMember(record, person)) return false;
+    if (!isMember(this.#loaded, person)) return true;
+    return !isSame(roomView(record, person, this.now), roomView(this.#loaded, person, this.now));
+  }
+
+  #logMessages(record: RoomRecord, pages: readonly Connection[]): Outgoing[] {
+    if (this.#log.length === 0) return [];
+    const lines = this.#log.map((entry) => toLogLine(entry, record.room.members));
+    return pages
+      .filter(({ person }) => person !== "screen" && isMember(record, person))
+      .map(({ id }) => ({ to: id, message: { type: "log", lines } }));
+  }
+}
+
+function roomEnded(record: RoomRecord, pages: readonly Connection[]): Outgoing[] {
+  const everyone = pages.map((page) => page.id);
+  if (record.player !== null) everyone.push(record.player);
+  return everyone.map((to) => ({ to, message: { type: "room-ended" } }));
+}
+
+function isMember(record: RoomRecord, person: PersonId): boolean {
+  return record.room.members.members.some((member) => member.id === person);
+}
+
+/** Compares plain saved data. A different key order only costs one extra save or message. */
+function isSame(a: object, b: object): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
