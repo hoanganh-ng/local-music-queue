@@ -245,6 +245,30 @@ test("three failures in a row pause the room and keep the waiting songs", async 
   expect(loggedTypes(p).slice(-2)).toEqual(["song-failed", "paused-after-failures"]);
   expect(w.playback(PLAYER).at(-1)).toMatchObject({ play: null, isPaused: true });
 });
+test("a play held as paused that was never seen to start is recorded once, where it is", async () => {
+  const p = await party();
+  const w = p.world;
+  await p.add(owner.id, "one");
+  const id = cur(p);
+  await disconnectPlayer(w.deps, p.player());
+  await p.connect({ play: id, state: "paused", atSeconds: 12 }, PLAYER_2);
+  expect(startedCount(p)).toBe(1);
+  expect(p.current).toMatchObject({ id, startDeadline: null, positionSeconds: 12 });
+});
+test("a third failure held on return pauses the room", async () => {
+  const p = await party();
+  const w = p.world;
+  for (const name of ["one", "two", "three", "four"]) await p.add(owner.id, name);
+  await reportFailed(w.deps, p.player(), cur(p), "broken");
+  await reportFailed(w.deps, p.player(), cur(p), "broken");
+  const held: HeldPlay = { play: cur(p), state: "failed", hadStarted: false, why: "broken" };
+  await disconnectPlayer(w.deps, p.player());
+  await p.connect(held, PLAYER_2);
+  expect(p.current).toBeNull();
+  expect(p.waiting).toEqual(["four"]);
+  expect(w.record(p.room).room.playback.pausedBecause).toBe("failures");
+  expect(w.playback(PLAYER_2)).toMatchObject([{ play: null, isPaused: true }]);
+});
 test("a song that starts ends the row of failures", async () => {
   const p = await party();
   const w = p.world;

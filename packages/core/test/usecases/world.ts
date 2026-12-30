@@ -344,6 +344,38 @@ export async function party(world: World = new World()): Promise<Party> {
   return p;
 }
 
+/**
+ * A stand-in player: it follows the highest command number it has seen and ignores the rest, leaves
+ * a play it already holds running, and never restarts one it has finished or dropped.
+ */
+export function follow(commands: readonly Extract<RoomMessage, { type: "playback" }>[]): {
+  started: PlayId[];
+  playing: PlayId | null;
+  isPaused: boolean;
+  volume: number;
+} {
+  const started: PlayId[] = [];
+  let playing: PlayId | null = null;
+  let isPaused = false;
+  let volume = 100;
+  let highest = 0;
+  for (const command of commands) {
+    if (command.number <= highest) continue;
+    highest = command.number;
+    ({ isPaused, volume } = command);
+    const wanted = command.play?.id ?? null;
+    if (wanted === playing) continue;
+    // A play it started before and no longer holds was finished or dropped.
+    if (wanted === null || started.includes(wanted)) {
+      playing = null;
+    } else {
+      playing = wanted;
+      started.push(wanted);
+    }
+  }
+  return { started, playing, isPaused, volume };
+}
+
 /** Whether the room still accepts this player, tried on a copy. */
 export async function isAccepted(world: World, from: PlayerSource): Promise<boolean> {
   return (await runPlayerReport(world.copy().deps, from, () => {})).ok;

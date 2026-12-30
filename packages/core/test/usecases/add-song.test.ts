@@ -4,7 +4,8 @@ import { RESULTS_KEPT_MS, START_TIMEOUT_MS } from "../../src/domain/limits.ts";
 import { addSong } from "../../src/usecases/add-song.ts";
 import { disconnectPlayer } from "../../src/usecases/disconnect-player.ts";
 import { receiveLookup } from "../../src/usecases/receive-lookup.ts";
-import { runPlayerReport, runRoomEvent } from "../../src/usecases/run-room-event.ts";
+import { reportEnded } from "../../src/usecases/report-ended.ts";
+import { runRoomEvent } from "../../src/usecases/run-room-event.ts";
 import { searchSongs } from "../../src/usecases/search-songs.ts";
 import { setVolume } from "../../src/usecases/set-volume.ts";
 import { startRoom } from "../../src/usecases/start-room.ts";
@@ -180,7 +181,7 @@ test("a player report that ends a song begins the next one", async () => {
   await p.add(owner.id, "b");
   const id = p.current?.id ?? playId("none");
   w.sent.length = 0;
-  await runPlayerReport(w.deps, p.player(), (work) => work.log(work.room.reportEnded(id)));
+  await reportEnded(w.deps, p.player(), id);
   expect(playing(p)).toBe("b");
   expect(w.playback(PLAYER)).toMatchObject([{ play: { id: p.current?.id } }]);
 });
