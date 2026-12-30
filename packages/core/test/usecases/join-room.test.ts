@@ -175,6 +175,14 @@ test("a person who joins without opening a page is a member but not here", async
   await tryCode(p.world, codeOf(p));
   expect(memberOf(p, ann.id)).toMatchObject({ role: "guest", isHere: false });
 });
+test("a page that closed before it connected does not leave the person here", async () => {
+  const p = await party();
+  await tryCode(p.world, codeOf(p));
+  await disconnectMember(p.world.deps, { room: p.room, person: ann.id, connection: annTab });
+  const request = { room: p.room, profile: ann, isDeliberate: false };
+  expect(await connectMember(p.world.deps, request)).toMatchObject({ ok: true });
+  expect(memberOf(p, ann.id)?.isHere).toBe(false);
+});
 test("joining again with a page open leaves the person here and is logged once", async () => {
   const p = await party();
   await p.join(ann);

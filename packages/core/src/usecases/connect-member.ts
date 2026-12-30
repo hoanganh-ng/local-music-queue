@@ -6,7 +6,7 @@ import type { Deps } from "./messages.ts";
 import { type RoomView, roomView } from "./room-view.ts";
 import { runRoomEvent } from "./run-room-event.ts";
 
-// The profile comes from the adapter's verified connection, which is already open in the room.
+// The profile comes from the adapter's verified connection. Its page may have closed again already.
 export type MemberConnection = {
   readonly room: RoomId;
   readonly profile: Profile;
@@ -34,6 +34,8 @@ export function connectMember(
       if (work.room.roleOf(profile.id) === null) return refuse("not-a-member");
       if (isDeliberate) work.log(work.room.noteActivity(at));
       work.log(work.room.arrive(profile, at));
+      const isHere = deps.connections.inRoom(id).some(({ person }) => person === profile.id);
+      if (!isHere) work.room.leave(profile.id, at); // its disconnect was handled before this
       return { ok: true };
     },
     (record) => ({
