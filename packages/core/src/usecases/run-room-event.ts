@@ -3,25 +3,29 @@ import { COMMANDS_REMEMBERED } from "../domain/limits.ts";
 import { type Outcome, refuse } from "../domain/outcome.ts";
 import type { Delivery } from "../ports/connections.ts";
 import type { RoomChange, RoomRecord } from "../ports/room-store.ts";
+import { finishClosing } from "./finish-closing.ts";
 import type { Deps, MemberRequest, PlayerSource, RoomMessage } from "./messages.ts";
 import { type Outgoing, RoomWork } from "./room-work.ts";
 
 type Reply<R extends string, V extends object> = {
   readonly outcome: Outcome<R | "room-ended", V>;
   readonly outgoing: readonly Outgoing[];
+  readonly isClosing: boolean;
 };
 
-/** The one path for every room event: load, pass time, act, save, and only then tell anyone. */
+/** The one path for every room event: load, pass time, act, save, and only then tell and clean up. */
 export async function runRoomEvent<R extends string, V extends object>(
   deps: Deps,
   id: RoomId,
   act: (work: RoomWork) => Outcome<R>,
   respond?: (record: RoomRecord) => V,
 ): Promise<Outcome<R | "room-ended", V>> {
-  const { outcome, outgoing } = await deps.rooms.change(id, (record) =>
+  const { outcome, outgoing, isClosing } = await deps.rooms.change(id, (record) =>
     applyEvent(deps, id, record, act, respond),
   );
   await sendAll(deps.delivery, outgoing);
+  // A failure is ignored because the room's saved wake-up repeats this.
+  if (isClosing) await finishClosing(deps, id).catch(() => undefined);
   return outcome;
 }
 
@@ -69,7 +73,10 @@ function applyEvent<R extends string, V extends object>(
   respond?: (record: RoomRecord) => V,
 ): RoomChange<Reply<R, V>> {
   const ended = refuse("room-ended");
-  if (loaded === null) return { save: null, wakeAt: null, reply: { outcome: ended, outgoing: [] } };
+  if (loaded === null) {
+    const reply = { outcome: ended, outgoing: [], isClosing: false };
+    return { save: null, wakeAt: null, reply };
+  }
   const pages = deps.connections.inRoom(id);
   const work = new RoomWork(loaded, deps.now(), deps.newId);
   // A room already closing changes nothing, but says again that it ended: the process may have
@@ -81,7 +88,8 @@ function applyEvent<R extends string, V extends object>(
   const outcome = result.ok
     ? ({ ok: true, ...respond?.(record) } as Outcome<never, V>)
     : refuse(result.reason);
-  return { save: isChanged ? { record, log } : null, wakeAt, reply: { outcome, outgoing } };
+  const reply = { outcome, outgoing, isClosing: record.isClosing };
+  return { save: isChanged ? { record, log } : null, wakeAt, reply };
 }
 
 async function sendAll(

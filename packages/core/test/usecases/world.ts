@@ -19,6 +19,7 @@ import { Room } from "../../src/domain/room.ts";
 import type { Connection } from "../../src/ports/connections.ts";
 import type { RegistryRecord, RegistryStore } from "../../src/ports/registry-store.ts";
 import type { LogEntry, RoomRecord, RoomStore } from "../../src/ports/room-store.ts";
+import { changeRegistry } from "../../src/usecases/change-registry.ts";
 import type {
   Deps,
   MemberRequest,
@@ -28,7 +29,8 @@ import type {
 import { offerPairingCode } from "../../src/usecases/offer-pairing-code.ts";
 import { pairPlayer } from "../../src/usecases/pair-player.ts";
 import { readPairing } from "../../src/usecases/read-pairing.ts";
-import { runRoomEvent } from "../../src/usecases/run-room-event.ts";
+import { runPlayerReport, runRoomEvent } from "../../src/usecases/run-room-event.ts";
+import { wakeRoom } from "../../src/usecases/wake-room.ts";
 import { roundTrip, T0 } from "../domain/builders.ts";
 
 export const owner: Profile = { id: personId("sub-owner"), name: "Olga", picture: null };
@@ -65,6 +67,10 @@ export class World {
     registryWrites: 0,
   };
   failNext: "room.change" | "room.remove" | "registry.change" | null = null;
+  /** Port calls that store, remove or send something, counting the first one refused by a stop. */
+  steps = 0;
+  /** Every step after this many rejects, like a stopped process. */
+  stopAfter: number = Number.POSITIVE_INFINITY;
   readonly deps: Deps;
   #ids = 0;
   #draws = 0;
@@ -76,6 +82,7 @@ export class World {
       connections: { inRoom: (room) => this.open.filter((page) => page.room === room) },
       delivery: {
         send: async (to, message) => {
+          this.#step();
           if (this.dead.has(to)) throw new Error(`Cannot reach ${to}`);
           this.sent.push({ to, message: roundTrip(message) });
         },
@@ -93,6 +100,8 @@ export class World {
         const saved = this.rooms.get(id);
         const change = apply(saved === undefined ? null : roundTrip(saved.record));
         this.#failIfAsked("room.change");
+        const isWakeUpMoved = saved !== undefined && saved.wakeAt !== change.wakeAt;
+        if (change.save !== null || isWakeUpMoved) this.#step();
         if (change.save !== null) {
           this.count.roomWrites++;
           const log = [...(saved?.log ?? []), ...roundTrip(change.save.log)];
@@ -108,6 +117,7 @@ export class World {
       },
       remove: async (id) => {
         this.#failIfAsked("room.remove");
+        this.#step();
         this.rooms.delete(id);
       },
       readLog: async (id, before, limit) => {
@@ -125,6 +135,7 @@ export class World {
         this.count.registryReads++;
         const change = apply(roundTrip(this.registry));
         this.#failIfAsked("registry.change");
+        if (change.save !== null || this.registryWakeAt !== change.wakeAt) this.#step();
         if (change.save !== null) {
           this.count.registryWrites++;
           this.registry = roundTrip(change.save);
@@ -139,6 +150,45 @@ export class World {
     if (this.failNext !== call) return;
     this.failNext = null;
     throw new Error(`Failed ${call}`);
+  }
+
+  #step(): void {
+    this.steps++;
+    if (this.steps > this.stopAfter) throw new Error("The process has stopped");
+  }
+
+  /** The saved data, time and open pages only, for trying something without disturbing this one. */
+  copy(): World {
+    const copy = new World();
+    copy.now = this.now;
+    copy.registry = roundTrip(this.registry);
+    copy.registryWakeAt = this.registryWakeAt;
+    for (const [id, saved] of this.rooms) copy.rooms.set(id, roundTrip(saved));
+    copy.open.push(...this.open);
+    // Otherwise the copy would hand out IDs and codes that the saved data already holds.
+    copy.#ids = this.#ids;
+    copy.#draws = this.#draws;
+    return copy;
+  }
+
+  /** Moves time on, waking each room at its saved time, in order. */
+  async advance(ms: number): Promise<void> {
+    const until = this.now + ms;
+    for (let next = this.#nextWakeUp(); next.at <= until; next = this.#nextWakeUp()) {
+      this.now = Math.max(this.now, next.at);
+      await next.wake();
+    }
+    this.now = until;
+  }
+
+  #nextWakeUp(): { at: EpochMs; wake: () => Promise<void> } {
+    let next = { at: Number.POSITIVE_INFINITY, wake: async () => {} };
+    for (const [id, { wakeAt }] of this.rooms) {
+      if (wakeAt !== null && wakeAt < next.at) {
+        next = { at: wakeAt, wake: () => wakeRoom(this.deps, id) };
+      }
+    }
+    return next;
   }
 
   record(id: RoomId): RoomRecord {
@@ -221,7 +271,12 @@ export async function party(world: World = new World()): Promise<Party> {
 async function startRoom(world: World, id: RoomId): Promise<void> {
   const confirmed = await readPairing(world.deps, owner.id);
   if (confirmed === null) throw new Error("The owner has no player");
-  const room = Room.open({ id, code: typed("ABC234"), ownerId: owner.id, now: world.now });
+  const place = { id, code: typed("ABC234"), ownerId: owner.id };
+  const reserved = await changeRegistry(world.deps, ({ registry }) =>
+    registry.startRoom(place, true),
+  );
+  if (!reserved.ok) throw new Error(reserved.reason);
+  const room = Room.open({ ...place, now: world.now });
   const record: RoomRecord = {
     room: room.toSnapshot(),
     pairing: confirmed.pairing,
@@ -253,4 +308,32 @@ async function connectSpeaker(p: Party): Promise<void> {
     work.commandPlayer();
     return { ok: true };
   });
+}
+
+/** Whether the room still accepts this player, tried on a copy. */
+export async function isAccepted(world: World, from: PlayerSource): Promise<boolean> {
+  return (await runPlayerReport(world.copy().deps, from, () => {})).ok;
+}
+
+/**
+ * Repeats setUp and act, stopping the process after 0, 1, 2... steps until a run is not stopped.
+ * Every run is checked, with the process running again. Answers how many runs were stopped.
+ */
+export async function atEveryStop<S extends { readonly world: World }>(
+  setUp: () => Promise<S>,
+  act: (state: S) => Promise<unknown>,
+  check: (state: S) => Promise<void>,
+): Promise<number> {
+  for (let stop = 0; ; stop++) {
+    const state = await setUp();
+    const { world } = state;
+    world.steps = 0;
+    world.stopAfter = stop;
+    const [result] = await Promise.allSettled([act(state)]);
+    const isStopped = world.steps > stop;
+    world.stopAfter = Number.POSITIVE_INFINITY;
+    if (!isStopped && result.status === "rejected") throw result.reason;
+    await check(state);
+    if (!isStopped) return stop;
+  }
 }

@@ -184,6 +184,7 @@ test("an expired room is saved as closing and only says that it ended", async ()
   openScreen(p);
   w.sent.length = 0;
   w.now += 12 * HOUR;
+  w.failNext = "registry.change"; // so that the closing room is still there to look at
   await wakeRoom(w.deps, p.room);
   expect(w.record(p.room).isClosing).toBe(true);
   expect(w.rooms.get(p.room)?.wakeAt).toBe(w.now + CLEANUP_RETRY_MS);
@@ -196,6 +197,7 @@ test("an expired room is saved as closing and only says that it ended", async ()
 test("a closing room refuses, saves nothing and says again that it ended", async () => {
   const p = await party();
   const w = p.world;
+  w.failNext = "registry.change";
   await runRoomEvent(w.deps, p.room, ({ draft }) => {
     draft.isClosing = true;
     return { ok: true };
@@ -203,6 +205,7 @@ test("a closing room refuses, saves nothing and says again that it ended", async
   const { roomWrites } = w.count;
   w.sent.length = 0;
   w.now += 3 * HOUR; // the auto queue would rest now if the room were still live
+  w.failNext = "registry.change";
   expect(await setVolume(w.deps, p.from(owner.id), 10)).toEqual({
     ok: false,
     reason: "room-ended",
