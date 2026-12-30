@@ -1,6 +1,6 @@
 import type { EpochMs, PersonId } from "../domain/ids.ts";
-import { LOOKUP_TIMEOUT_MS, LOOKUP_WINDOW_MS } from "../domain/limits.ts";
-import { takeLookupSlot } from "../domain/lookup-limit.ts";
+import { LOOKUP_TIMEOUT_MS } from "../domain/limits.ts";
+import { lookupsInWindow, takeLookupSlot } from "../domain/lookup-limit.ts";
 import { type Outcome, refuse } from "../domain/outcome.ts";
 import { isAllowed } from "../domain/permissions.ts";
 import type { VideoId } from "../domain/song.ts";
@@ -46,6 +46,6 @@ function othersStillCounted(
   now: EpochMs,
 ): RoomRecord["askedAt"] {
   return askedAt.filter(
-    ([asker, times]) => asker !== person && times.some((time) => time > now - LOOKUP_WINDOW_MS),
+    ([asker, times]) => asker !== person && lookupsInWindow(times, now).length > 0,
   );
 }

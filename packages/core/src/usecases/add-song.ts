@@ -6,7 +6,7 @@ import type { RoomRecord } from "../ports/room-store.ts";
 import type { Deps, MemberRequest } from "./messages.ts";
 import { runMemberAction } from "./run-room-event.ts";
 
-type Pick = { readonly lookup: CommandId; readonly videoId: VideoId };
+type Chosen = { readonly lookup: CommandId; readonly videoId: VideoId };
 type AddRefusal =
   "forbidden" | "search-again" | "live-stream" | "limit-reached" | "already-waiting";
 
@@ -14,7 +14,7 @@ type AddRefusal =
 export function addSong(
   deps: Deps,
   from: MemberRequest,
-  pick: Pick,
+  pick: Chosen,
 ): Promise<Outcome<AddRefusal | "room-ended" | "not-a-member">> {
   const { person } = from;
   return runMemberAction(deps, from, (work): Outcome<AddRefusal> => {
@@ -36,7 +36,7 @@ export function addSong(
 function foundFor(
   results: RoomRecord["results"],
   person: PersonId,
-  { lookup, videoId }: Pick,
+  { lookup, videoId }: Chosen,
 ): FoundVideo | undefined {
   const kept = results.find((result) => result.person === person && result.lookup === lookup);
   return kept?.videos.find((video) => video.videoId === videoId);

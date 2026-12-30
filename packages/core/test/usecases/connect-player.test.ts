@@ -85,6 +85,26 @@ test("a speaker is told to wait when an ended room cannot be cleared away", asyn
   w.rooms.clear();
   expect(await routePlayer(w.deps, speaker)).toBe("wait");
 });
+test("a speaker is sent to the room the owner started while an ended one was cleared", async () => {
+  const p = await party();
+  const w = p.world;
+  w.now += 12 * HOUR;
+  const { registry } = w.deps;
+  let next: string | null = null;
+  // Between the cleanup and the second look: the first Registry call that finds the room gone.
+  const change: typeof registry.change = async (apply) => {
+    if (next === null && w.rooms.size === 0) {
+      const started = await startRoom(w.deps, owner);
+      if (!started.ok) throw new Error(started.reason);
+      next = started.room;
+    }
+    return registry.change(apply);
+  };
+  const route = await routePlayer({ ...w.deps, registry: { change } }, speaker);
+  expect(next).not.toBeNull();
+  expect(next).not.toBe(p.room);
+  expect(route).toMatchObject({ room: next });
+});
 test("a speaker that missed go-to-room finds its room by asking", async () => {
   const w = await paired();
   const send = () => Promise.reject(new Error("Cannot reach the speaker"));

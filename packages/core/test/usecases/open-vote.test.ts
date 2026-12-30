@@ -246,6 +246,31 @@ test("a vote that skips on time with nothing waiting stops the speaker", async (
   expect(p.world.playback(PLAYER).at(-1)).toMatchObject({ play: null });
 });
 
+test("a vote that skips with a song waiting commands the speaker to play it", async () => {
+  const p = await listening([ann, ben], "one", "two");
+  const first = cur(p);
+  await open(p, ann);
+  expect(await cast(p, ben, "skip")).toEqual(ok);
+  const next = cur(p);
+  expect(next).not.toBe(first);
+  expect(p.current?.entry.song.title).toBe("two");
+  expect(p.world.playback(PLAYER).at(-1)).toMatchObject({ play: { id: next } });
+});
+
+test("a vote is open until its deadline, then settles by the wake-up alone", async () => {
+  const p = await listening([ann, ben, cat, dan], "one", "two");
+  const w = p.world;
+  await open(p, ann);
+  await cast(p, ben, "skip");
+  await w.advance(VOTE_LENGTH_MS - 1);
+  expect(await cast(p, cat, "keep")).toEqual(ok);
+  expect(p.current?.entry.song.title).toBe("one");
+  await w.advance(1);
+  expect(w.record(p.room).room.voting.current).toBeNull();
+  expect(p.current?.entry.song.title).toBe("two");
+  expect(w.playback(PLAYER).at(-1)).toMatchObject({ play: { id: cur(p) } });
+});
+
 test("a member returning to an overdue vote that passes sees the next song at once", async () => {
   const p = await listening([ann, ben, cat, dan], "one", "two");
   const w = p.world;

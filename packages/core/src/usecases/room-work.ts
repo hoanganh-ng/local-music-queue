@@ -47,7 +47,11 @@ export class RoomWork {
     }
   }
 
-  /** Sends nothing if the page has closed. */
+  /**
+   * The message is dropped when the event finishes if its page has closed, or if it is for a player
+   * connection that is no longer current. So do not queue a player message and then change
+   * draft.player.
+   */
   tell(to: ConnectionId, message: RoomMessage): void {
     this.#outgoing.push({ to, message });
   }
@@ -67,7 +71,10 @@ export class RoomWork {
     this.#mustCommandPlayer = true;
   }
 
-  /** Applies every deadline that has passed. The room may be closing afterwards. */
+  /**
+   * Applies every deadline that has passed. The room may be closing afterwards. Only the shared path
+   * calls this (run-room-event.ts).
+   */
   passTime(): void {
     const result = this.room.tick(this.now);
     this.log(result);
@@ -85,6 +92,10 @@ export class RoomWork {
     this.draft.results = this.draft.results.filter((result) => result.keptUntil > this.now);
   }
 
+  /**
+   * Completes the event. Only the shared path calls this (run-room-event.ts), and start-room.ts to
+   * create a record.
+   */
   finish(pages: readonly Connection[]): Finished {
     if (!this.draft.isClosing) {
       this.#startNextSong();

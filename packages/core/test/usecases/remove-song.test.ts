@@ -89,8 +89,8 @@ test("removing and moving leave the playing song alone and command nothing", asy
   const w = p.world;
   const current = p.current;
   const commands = w.playback(PLAYER);
-  await moveSong(w.deps, p.from(owner.id), waitingId(p, 1), 0);
-  await removeSong(w.deps, p.from(owner.id), waitingId(p, 0));
+  expect(await moveSong(w.deps, p.from(owner.id), waitingId(p, 1), 0)).toEqual({ ok: true });
+  expect(await removeSong(w.deps, p.from(owner.id), waitingId(p, 0))).toEqual({ ok: true });
   expect(await moveSong(w.deps, p.from(owner.id), playingId(p), 0)).toEqual({
     ok: false,
     reason: "not-waiting",
