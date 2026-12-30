@@ -6,7 +6,7 @@ import {
   PAIRING_CODE_LIFETIME_MS,
 } from "../../src/domain/limits.ts";
 import { connectPlayer } from "../../src/usecases/connect-player.ts";
-import type { Deps } from "../../src/usecases/messages.ts";
+import type { Deps, PlayerSource } from "../../src/usecases/messages.ts";
 import { offerPairingCode } from "../../src/usecases/offer-pairing-code.ts";
 import { pairPlayer } from "../../src/usecases/pair-player.ts";
 import { readPairing } from "../../src/usecases/read-pairing.ts";
@@ -34,8 +34,8 @@ const second = playerId("speaker-2");
 const stale = { ok: false, reason: "stale-confirmation" };
 const wrongCode = { ok: false, reason: "wrong-code" };
 
-async function confirmed() {
-  const p = await party();
+async function confirmed(given?: Party) {
+  const p = given ?? (await party());
   const seen = await readPairing(p.world.deps, owner.id);
   const offer = await offerPairingCode(p.world.deps, second);
   if (seen === null || !offer.ok) throw new Error("not ready");
@@ -86,20 +86,24 @@ test.each(changes)(
   "$name, stopped anywhere, never leaves a former speaker with a room",
   async ({ run }) => {
     const act = (s: Ready) => run(s);
-    await atEveryStop(confirmed, act, async (s) => {
-      const { world: w, p, former } = s;
-      const isFormer = async () => (await routePlayer(w.deps, speaker)) === "unpaired";
-      const wasLive = w.rooms.get(p.room)?.record.isClosing === false;
-      expect(await isAccepted(w, former)).toBe(wasLive);
-      if (await isFormer()) expect(wasLive).toBe(false);
-      await w.advance(CLEANUP_RETRY_MS);
-      expect(w.rooms.has(p.room)).toBe(wasLive);
-      expect(w.registry.registry.openRooms.rooms).toHaveLength(wasLive ? 1 : 0);
-      if (!(await isFormer())) expect(await run(s)).toEqual({ ok: true });
-      expect(await isFormer()).toBe(true);
-      expect(await isAccepted(w, former)).toBe(false);
-      expect(await unpairPlayer(w.deps, owner.id, s.seen)).toEqual(stale);
-    });
+    await atEveryStop(
+      () => confirmed(),
+      act,
+      async (s) => {
+        const { world: w, p, former } = s;
+        const isFormer = async () => (await routePlayer(w.deps, speaker)) === "unpaired";
+        const wasLive = w.rooms.get(p.room)?.record.isClosing === false;
+        expect(await isAccepted(w, former)).toBe(wasLive);
+        if (await isFormer()) expect(wasLive).toBe(false);
+        await w.advance(CLEANUP_RETRY_MS);
+        expect(w.rooms.has(p.room)).toBe(wasLive);
+        expect(w.registry.registry.openRooms.rooms).toHaveLength(wasLive ? 1 : 0);
+        if (!(await isFormer())) expect(await run(s)).toEqual({ ok: true });
+        expect(await isFormer()).toBe(true);
+        expect(await isAccepted(w, former)).toBe(false);
+        expect(await unpairPlayer(w.deps, owner.id, s.seen)).toEqual(stale);
+      },
+    );
   },
 );
 
@@ -183,6 +187,54 @@ test.each(changes)(
     expect(await run(s)).toEqual(stale);
     expect(await routePlayer(w.deps, speaker)).toBe("wait");
     expect(await readPairing(w.deps, owner.id)).toEqual(again);
+  },
+);
+
+test.each(changes)(
+  "$name cannot be undone by an overlapping start that creates its room late",
+  async ({ run }) => {
+    const w = await paired();
+    const formers: PlayerSource[] = [];
+    // Collected, because startRoom would swallow an expectation failing inside its create call.
+    const accepted: string[] = [];
+    const tryFormer = async (when: string) => {
+      for (const former of formers) {
+        if ((await connectPlayer(w.deps, former, null)).ok) accepted.push(`connect ${when}`);
+        if ((await runPlayerReport(w.deps, former, () => {})).ok) accepted.push(`report ${when}`);
+      }
+    };
+    const playThenChange = async () => {
+      const started = await startRoom(w.deps, owner);
+      if (!started.ok) throw new Error(started.reason);
+      const p = new Party(w, started.room);
+      expect(await p.connect()).toEqual({ ok: true });
+      const s = await confirmed(p);
+      expect(await run(s)).toEqual({ ok: true });
+      formers.push(s.former);
+      await tryFormer("at once");
+    };
+    const { rooms } = w.deps;
+    let calls = 0;
+    const deps: Deps = {
+      ...w.deps,
+      rooms: {
+        ...rooms,
+        change: async (id, apply) => {
+          const isLateCreate = ++calls === 1;
+          if (isLateCreate) await playThenChange();
+          const reply = await rooms.change(id, apply);
+          if (isLateCreate) await tryFormer("after the late create");
+          return reply;
+        },
+      },
+    };
+    expect(await startRoom(deps, owner)).toMatchObject({ ok: false });
+    expect(formers).toHaveLength(1);
+    await w.advance(CLEANUP_RETRY_MS);
+    expect(w.rooms.size).toBe(0);
+    expect(places(w)).toEqual([]);
+    await tryFormer("in the end");
+    expect(accepted).toEqual([]);
   },
 );
 

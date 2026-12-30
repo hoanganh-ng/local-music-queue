@@ -16,10 +16,14 @@ import { settleStart } from "./settle-start.ts";
 type Reserved = {
   readonly place: OpenRoom;
   readonly pairing: PairingId;
-  readonly isStarting: boolean;
+  readonly state: "new" | "starting" | "published";
 };
 
-/** Answers the owner's room, starting one if there is none. The adapter has verified the owner. */
+/**
+ * Answers the owner's room, starting one if there is none. The adapter has verified the owner.
+ * Only the attempt that reserved a room ID creates that room, so an ID that was ever published
+ * cannot be created again, however late a call arrives.
+ */
 export async function startRoom(
   deps: Deps,
   owner: Profile,
@@ -37,19 +41,28 @@ export async function startRoom(
     }
     const room = reserved.place.id;
     try {
-      if (reserved.isStarting) {
-        // Settled even if creating failed: the room may have been stored, or its place must go back.
-        await createRoom(deps, owner, reserved).catch(() => undefined);
-        return (await settleStart(deps, room)) ? { ok: true, room } : refuse("start-failed");
-      }
-      const live = await runRoomEvent(deps, room, () => ({ ok: true }));
-      if (live.ok) return { ok: true, room };
-      await closeRoom(deps, room);
+      if (await isUsable(deps, owner, reserved)) return { ok: true, room };
     } catch {
       return refuse("start-failed"); // saved wake-ups finish the work
     }
   }
   return refuse("start-failed");
+}
+
+/** If not, this room is gone or another attempt settled it, so the owner may begin again. */
+async function isUsable(deps: Deps, owner: Profile, reserved: Reserved): Promise<boolean> {
+  const { id } = reserved.place;
+  if (reserved.state === "published") {
+    const live = await runRoomEvent(deps, id, () => ({ ok: true }));
+    if (!live.ok) await closeRoom(deps, id);
+    return live.ok;
+  }
+  if (reserved.state === "starting") return settleStart(deps, id);
+  const [created] = await Promise.allSettled([createRoom(deps, owner, reserved)]);
+  // Settled even if creating failed: the room may have been stored, or its place must go back.
+  const isSettled = await settleStart(deps, id);
+  if (!isSettled && created.status === "rejected") throw created.reason;
+  return isSettled;
 }
 
 function reserve(
@@ -67,24 +80,22 @@ function reserve(
     if (isNew) starting.set(place.id, now + CLEANUP_RETRY_MS);
     const pairing = pairingIds.get(ownerId);
     if (pairing === undefined) throw new Error("An owner with a room has no pairing ID");
-    return { ok: true, place, pairing, isStarting: starting.has(place.id) };
+    const existing = starting.has(place.id) ? "starting" : "published";
+    return { ok: true, place, pairing, state: isNew ? "new" : existing };
   });
 }
 
-/** Leaves a room that already has a record as it is. */
 function createRoom(deps: Deps, owner: Profile, { place, pairing }: Reserved): Promise<void> {
   return deps.rooms.change(place.id, (saved) => {
+    if (saved !== null) throw new Error("Room ID is already used");
     const now = deps.now();
-    const room = Room.open({ ...place, now });
-    const work = new RoomWork(saved ?? emptyRecord(room, pairing), now, deps.newId);
-    if (saved === null) {
-      work.log(work.room.arrive(owner, now));
-      // Here only once a page connects. The speaker's absence is no loss, so it is not logged.
-      work.room.leave(owner.id, now);
-      work.room.playerLost(now);
-    }
+    const work = new RoomWork(emptyRecord(Room.open({ ...place, now }), pairing), now, deps.newId);
+    work.log(work.room.arrive(owner, now));
+    // Here only once a page connects. The speaker's absence is no loss, so it is not logged.
+    work.room.leave(owner.id, now);
+    work.room.playerLost(now);
     const { record, log, wakeAt } = work.finish([]);
-    return { save: saved === null ? { record, log } : null, wakeAt, reply: undefined };
+    return { save: { record, log }, wakeAt, reply: undefined };
   });
 }
 

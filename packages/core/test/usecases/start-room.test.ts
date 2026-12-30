@@ -1,5 +1,12 @@
 import { expect, test } from "vitest";
-import { attemptKey, type PlayerId, personId, playerId, roomId } from "../../src/domain/ids.ts";
+import {
+  attemptKey,
+  type PlayerId,
+  personId,
+  playerId,
+  type RoomId,
+  roomId,
+} from "../../src/domain/ids.ts";
 import {
   CLEANUP_RETRY_MS,
   CODE_ATTEMPTS,
@@ -210,28 +217,63 @@ test("gives up after five codes that are all taken, writing nothing", async () =
   expect(taken.draws()).toBe(CODE_ATTEMPTS);
   expect(w.count.registryWrites).toBe(registryWrites);
 });
-test("a place released while the room was being created ends that room", async () => {
+test("a place released while the room was being created ends that room, and the owner gets another", async () => {
   const w = await paired();
-  let created = 0;
+  const released: RoomId[] = [];
   const deps = overtaken(w.deps, "rooms", async () => {
-    for (const { id } of places(w)) await finishClosing(w.deps, id);
-    created = w.count.roomWrites;
+    for (const { id } of places(w)) {
+      await finishClosing(w.deps, id);
+      released.push(id);
+    }
   });
-  expect(await startRoom(deps, owner)).toEqual(startFailed);
-  expect(w.count.roomWrites).toBeGreaterThan(created);
-  expect(w.rooms.size).toBe(0);
-  expect(places(w)).toEqual([]);
-  expect(w.notices).toEqual([]);
+  const started = await startRoom(deps, owner);
+  if (!started.ok) throw new Error(started.reason);
+  expect(released).toHaveLength(1);
+  expect(released).not.toContain(started.room);
+  expect(w.count.roomWrites).toBeGreaterThan(2); // the lost room really was created, then ended
+  expect([...w.rooms.keys()]).toEqual([started.room]);
+  expect(places(w).map((place) => place.id)).toEqual([started.room]);
+  expect(w.notices).toEqual([
+    { player: speaker, notice: { type: "go-to-room", room: started.room } },
+  ]);
 });
 test("settling on an old reading leaves a room published meanwhile its place", async () => {
-  const { w, room } = await reserved();
-  const deps = overtaken(w.deps, "registry", async () => {
-    expect(await startRoom(w.deps, owner)).toEqual({ ok: true, room });
+  const w = await paired();
+  let settling: Promise<boolean> | null = null;
+  // The settling reads "no room" just before the room is created, and goes on once it is published.
+  const readFirst = () =>
+    new Promise<void>((hasRead) => {
+      const late = overtaken(w.deps, "registry", () => {
+        hasRead();
+        return starting;
+      });
+      settling = settleStart(late, places(w)[0]?.id ?? roomId("none"));
+    });
+  const starting: ReturnType<typeof startRoom> = startRoom(
+    overtaken(w.deps, "rooms", readFirst),
+    owner,
+  );
+  const started = await starting;
+  if (!started.ok) throw new Error(started.reason);
+  expect(await settling).toBe(false); // it did read "no room"
+  expect(places(w).map((place) => place.id)).toEqual([started.room]);
+  expect(w.record(started.room).isClosing).toBe(false);
+  expect(await startRoom(w.deps, owner)).toEqual(started);
+});
+test("two overlapping starts lead to one room even if the first creates its room late", async () => {
+  const w = await paired();
+  const second: Awaited<ReturnType<typeof startRoom>>[] = [];
+  const deps = overtaken(w.deps, "rooms", async () => {
+    second.push(await startRoom(w.deps, owner));
   });
-  await settleStart(deps, room);
-  expect(places(w).map((place) => place.id)).toEqual([room]);
-  expect(w.record(room).isClosing).toBe(false);
-  expect(await startRoom(w.deps, owner)).toEqual({ ok: true, room });
+  const first = await startRoom(deps, owner);
+  if (!first.ok) throw new Error(first.reason);
+  expect(second).toEqual([first]);
+  await w.advance(CLEANUP_RETRY_MS);
+  expect([...w.rooms.keys()]).toEqual([first.room]);
+  expect(places(w).map((place) => place.id)).toEqual([first.room]);
+  expect(w.registry.starting).toEqual([]);
+  expect(await startRoom(w.deps, owner)).toEqual(first);
 });
 test("a speaker that cannot be told still leaves the owner a room", async () => {
   const w = await paired();
@@ -271,9 +313,12 @@ test("a room that cannot be created gives its place back at once", async () => {
   expect(w.registry.starting).toEqual([]);
   expect(w.registryWakeAt).toBeNull();
 });
-test("starting again continues a start that was stopped, with the same room", async () => {
+test("starting again after a stop before the room was created takes a new room", async () => {
   const { w, room } = await reserved();
-  expect(await startRoom(w.deps, owner)).toEqual({ ok: true, room });
+  const again = await startRoom(w.deps, owner);
+  if (!again.ok) throw new Error(again.reason);
+  expect(again.room).not.toBe(room);
+  expect(places(w).map((place) => place.id)).toEqual([again.room]);
   expect(w.registry.starting).toEqual([]);
 });
 test("continuing a start leaves a room already created, and its wake-up, as they are", async () => {
