@@ -142,6 +142,14 @@ export class Registry {
     limit.recordFailure(attemptKey, now);
   }
 
+  playerOf(owner: PersonId): PlayerId | null {
+    return this.#pairings.playerOf(owner);
+  }
+
+  roomOf(owner: PersonId): OpenRoom | null {
+    return this.#openRooms.ofOwner(owner);
+  }
+
   whereToGo(playerId: PlayerId): "unpaired" | "wait" | OpenRoom {
     const ownerId = this.#pairings.ownerOf(playerId);
     return ownerId === null ? "unpaired" : (this.#openRooms.ofOwner(ownerId) ?? "wait");

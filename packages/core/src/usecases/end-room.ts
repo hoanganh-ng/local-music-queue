@@ -1,0 +1,16 @@
+import { type Outcome, refuse } from "../domain/outcome.ts";
+import { isAllowed } from "../domain/permissions.ts";
+import type { Deps, MemberRequest } from "./messages.ts";
+import { runMemberAction } from "./run-room-event.ts";
+
+export function endRoom(
+  deps: Deps,
+  from: MemberRequest,
+): Promise<Outcome<"forbidden" | "room-ended" | "not-a-member">> {
+  return runMemberAction(deps, from, ({ room, draft }) => {
+    const role = room.roleOf(from.person);
+    if (role === null || !isAllowed(role, "end-room")) return refuse("forbidden");
+    draft.isClosing = true;
+    return { ok: true };
+  });
+}

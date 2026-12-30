@@ -9,6 +9,7 @@ Use these names everywhere: code, messages, docs.
 | Member | A person in a room, owner or guest |
 | Song | A YouTube video, as something to listen to |
 | Queue | Songs waiting. Never includes the current one |
+| Lookup | One request to the player to find songs: a search, a link or a mix |
 | Play | One attempt to play one song |
 | Auto pick | A song chosen by the app |
 | Skip vote | One timed Skip or Keep vote on one play |

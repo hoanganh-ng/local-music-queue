@@ -7,6 +7,9 @@ export type PlayId = BrandedId<"PlayId">;
 export type EntryId = BrandedId<"EntryId">;
 export type PlayerId = BrandedId<"PlayerId">;
 export type AttemptKey = BrandedId<"AttemptKey">;
+export type ConnectionId = BrandedId<"ConnectionId">;
+export type PairingId = BrandedId<"PairingId">;
+export type CommandId = BrandedId<"CommandId">;
 export type EpochMs = number;
 
 export function personId(value: string): PersonId {
@@ -31,4 +34,16 @@ export function playerId(value: string): PlayerId {
 
 export function attemptKey(value: string): AttemptKey {
   return value as AttemptKey;
+}
+
+export function connectionId(value: string): ConnectionId {
+  return value as ConnectionId;
+}
+
+export function pairingId(value: string): PairingId {
+  return value as PairingId;
+}
+
+export function commandId(value: string): CommandId {
+  return value as CommandId;
 }

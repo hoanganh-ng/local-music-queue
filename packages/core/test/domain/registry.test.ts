@@ -103,6 +103,18 @@ test("replacing or unpairing a player ends the owner's room", () => {
   reg.startRoom(room1, true);
   expect(reg.unpair(ana)).toEqual({ unpaired: player2, endedRoom: room1 });
 });
+test("tells an owner's player and open room", () => {
+  expect(reg.playerOf(ana)).toBeNull();
+  expect(reg.roomOf(ana)).toBeNull();
+  pairUp(ana, player1);
+  expect(reg.playerOf(ana)).toBe(player1);
+  expect(reg.roomOf(ana)).toBeNull();
+  reg.startRoom(room1, true);
+  expect(reg.roomOf(ana)).toEqual(room1);
+  reg.closeRoom(room1.id);
+  expect(reg.roomOf(ana)).toBeNull();
+  expect(reg.playerOf(ana)).toBe(player1);
+});
 test("closing a room keeps the pairing and frees the code", () => {
   pairUp(ana, player1);
   reg.startRoom(room1, true);
