@@ -16,7 +16,6 @@ export type PersonLookup = {
   readonly videoId: VideoId | null; // the one video a link asked for; null for a search
   readonly id: CommandId; // the command that asked for it
   readonly person: PersonId;
-  readonly connection: ConnectionId;
   readonly order: number; // from lookupCount, because two requests can share a clock reading
   readonly due: EpochMs;
 };

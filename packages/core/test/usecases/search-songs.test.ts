@@ -320,6 +320,41 @@ test("an answer whose page has closed is sent to nobody and waits for that perso
   expect(await p.openTab(ann, connectionId("tab-3"))).toMatchObject({ results });
   expect(await p.openTab(owner)).toMatchObject({ results: null });
 });
+test("an answer or a failure reaches a page that reconnected by itself, once and only for that person", async () => {
+  const p = await party();
+  const w = p.world;
+  await p.join(ann);
+  await p.join(ben);
+  const [found, failed, late] = [p.from(ann.id), p.from(ann.id), p.from(ann.id)];
+  for (const ask of [found, failed, late]) await searchSongs(w.deps, ask, "a");
+  closeTab(w, annTab);
+  const again = connectionId("tab-again");
+  await p.openTab(ann, again);
+  w.sent.length = 0;
+  await answer(p, found, [video("a")]);
+  await answer(p, failed, null);
+  await w.advance(15 * SECOND);
+  expect(w.sent).toEqual([
+    { to: again, message: { type: "results", lookup: found.command, videos: [video("a")] } },
+    {
+      to: again,
+      message: { type: "lookup-failed", lookup: failed.command, reason: "player-failed" },
+    },
+    { to: again, message: { type: "lookup-failed", lookup: late.command, reason: "timed-out" } },
+  ]);
+});
+test("an answer reaches the new page while the lost one still looks open", async () => {
+  const p = await party();
+  const w = p.world;
+  await p.join(ann);
+  const ask = p.from(ann.id);
+  await searchSongs(w.deps, ask, "a");
+  w.dead.add(annTab);
+  const again = connectionId("tab-again");
+  await p.openTab(ann, again);
+  await answer(p, ask, [video("a")]);
+  expect(told(w, again)).toEqual([{ type: "results", lookup: ask.command, videos: [video("a")] }]);
+});
 test("a timeout whose page has closed is sent to nobody", async () => {
   const p = await party();
   const w = p.world;

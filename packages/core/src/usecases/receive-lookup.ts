@@ -29,14 +29,14 @@ export function receiveLookup(
       if (picked.ok) work.log(picked);
       return;
     }
-    const { id, connection } = lookup;
+    const { id, person } = lookup;
     if (answer.videos === null) {
-      work.tell(connection, { type: "lookup-failed", lookup: id, reason: "player-failed" });
+      work.tellPerson(person, { type: "lookup-failed", lookup: id, reason: "player-failed" });
       return;
     }
     const videos = wantedVideos(lookup, answer.videos);
     keepResults(work, lookup, videos);
-    work.tell(connection, { type: "results", lookup: id, videos });
+    work.tellPerson(person, { type: "results", lookup: id, videos });
   });
 }
 

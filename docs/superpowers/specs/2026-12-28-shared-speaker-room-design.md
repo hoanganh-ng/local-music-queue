@@ -140,7 +140,7 @@ The room enforces these. Hiding a button is not enforcement.
 ### 7.5 Adding songs
 
 - Guests search inside the page or paste a YouTube or YouTube Music link.
-- The room passes the request to the player, which runs `yt-dlp` and returns results. Only the person who asked sees them.
+- The room passes the request to the player, which runs `yt-dlp` and returns results. Only the person who asked sees them. The answer, or its failure, goes to every page that person has open, so a page that reconnected by itself still gets it. A page shows only what it asked for.
 - A request without an answer after 15 seconds fails with a clear message. **(call)**
 - If the player is offline, searching is unavailable and the page says why.
 - Each person, including the owner, can make at most 10 searches and link requests together in any 60 seconds in a room, however many pages they have open.

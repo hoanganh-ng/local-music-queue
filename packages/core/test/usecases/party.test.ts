@@ -98,7 +98,13 @@ const wholeStory: Story = {
   ],
   commanded: [null, "A", "A", "B", "C"], // nothing on arrival, and A once more on return
   heard: { started: ["A", "B", "C"], playing: "C", isPaused: false, volume: DEFAULT_VOLUME },
-  private: [`results to ${ANN_TAB}`, `results to ${ANN_TAB}`, `lookup-failed to ${OWNER_TAB}`],
+  private: [
+    `results to ${ANN_TAB}`,
+    `results to ${ANN_LAPTOP}`,
+    `results to ${ANN_TAB}`,
+    `results to ${ANN_LAPTOP}`,
+    `lookup-failed to ${OWNER_TAB}`,
+  ],
 };
 
 function titleOf({ play }: Playback): string | null {
