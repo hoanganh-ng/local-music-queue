@@ -10,16 +10,14 @@ import {
   personId,
   playerId,
   type RoomId,
-  roomId,
 } from "../../src/domain/ids.ts";
 import { LOG_ENTRIES_KEPT, PAIRING_CODE_LENGTH } from "../../src/domain/limits.ts";
 import type { Profile } from "../../src/domain/members.ts";
 import { Registry } from "../../src/domain/registry.ts";
-import { Room } from "../../src/domain/room.ts";
 import type { Connection } from "../../src/ports/connections.ts";
+import type { PlayerNotice } from "../../src/ports/players.ts";
 import type { RegistryRecord, RegistryStore } from "../../src/ports/registry-store.ts";
 import type { LogEntry, RoomRecord, RoomStore } from "../../src/ports/room-store.ts";
-import { changeRegistry } from "../../src/usecases/change-registry.ts";
 import type {
   Deps,
   MemberRequest,
@@ -28,8 +26,9 @@ import type {
 } from "../../src/usecases/messages.ts";
 import { offerPairingCode } from "../../src/usecases/offer-pairing-code.ts";
 import { pairPlayer } from "../../src/usecases/pair-player.ts";
-import { readPairing } from "../../src/usecases/read-pairing.ts";
 import { runPlayerReport, runRoomEvent } from "../../src/usecases/run-room-event.ts";
+import { startRoom } from "../../src/usecases/start-room.ts";
+import { wakeRegistry } from "../../src/usecases/wake-registry.ts";
 import { wakeRoom } from "../../src/usecases/wake-room.ts";
 import { roundTrip, T0 } from "../domain/builders.ts";
 
@@ -45,6 +44,9 @@ export function typed(text: string): Code {
   return code;
 }
 
+/** How a stopped process looks from inside, so that a real bug is not mistaken for it. */
+class ProcessStopped extends Error {}
+
 type SavedRoom = { record: RoomRecord; log: LogEntry[]; wakeAt: EpochMs | null };
 
 export class World {
@@ -59,6 +61,9 @@ export class World {
   readonly open: (Connection & { room: RoomId })[] = [];
   readonly dead: Set<ConnectionId> = new Set();
   readonly sent: { to: ConnectionId; message: RoomMessage }[] = [];
+  /** Players connected to the Registry. */
+  readonly online: Set<PlayerId> = new Set([speaker]);
+  readonly notices: { player: PlayerId; notice: PlayerNotice }[] = [];
   readonly count = {
     roomReads: 0,
     roomWrites: 0,
@@ -85,6 +90,13 @@ export class World {
           this.#step();
           if (this.dead.has(to)) throw new Error(`Cannot reach ${to}`);
           this.sent.push({ to, message: roundTrip(message) });
+        },
+      },
+      players: {
+        isOnline: (player) => this.online.has(player),
+        send: async (player, notice) => {
+          this.#step();
+          this.notices.push({ player, notice: roundTrip(notice) });
         },
       },
       now: () => this.now,
@@ -154,7 +166,7 @@ export class World {
 
   #step(): void {
     this.steps++;
-    if (this.steps > this.stopAfter) throw new Error("The process has stopped");
+    if (this.steps > this.stopAfter) throw new ProcessStopped("The process has stopped");
   }
 
   /** The saved data, time and open pages only, for trying something without disturbing this one. */
@@ -171,7 +183,7 @@ export class World {
     return copy;
   }
 
-  /** Moves time on, waking each room at its saved time, in order. */
+  /** Moves time on, waking the Registry and each room at their saved times, in order. */
   async advance(ms: number): Promise<void> {
     const until = this.now + ms;
     for (let next = this.#nextWakeUp(); next.at <= until; next = this.#nextWakeUp()) {
@@ -182,7 +194,10 @@ export class World {
   }
 
   #nextWakeUp(): { at: EpochMs; wake: () => Promise<void> } {
-    let next = { at: Number.POSITIVE_INFINITY, wake: async () => {} };
+    let next = {
+      at: this.registryWakeAt ?? Number.POSITIVE_INFINITY,
+      wake: () => wakeRegistry(this.deps),
+    };
     for (const [id, { wakeAt }] of this.rooms) {
       if (wakeAt !== null && wakeAt < next.at) {
         next = { at: wakeAt, wake: () => wakeRoom(this.deps, id) };
@@ -260,43 +275,12 @@ export async function paired(world: World = new World()): Promise<World> {
 
 export async function party(world: World = new World()): Promise<Party> {
   await paired(world);
-  const p = new Party(world, roomId("room-1"));
-  await startRoom(world, p.room);
+  const started = await startRoom(world.deps, owner);
+  if (!started.ok) throw new Error(started.reason);
+  const p = new Party(world, started.room);
   await p.join(owner);
   await connectSpeaker(p);
   return p;
-}
-
-// Seed until Task 5.
-async function startRoom(world: World, id: RoomId): Promise<void> {
-  const confirmed = await readPairing(world.deps, owner.id);
-  if (confirmed === null) throw new Error("The owner has no player");
-  const place = { id, code: typed("ABC234"), ownerId: owner.id };
-  const reserved = await changeRegistry(world.deps, ({ registry }) =>
-    registry.startRoom(place, true),
-  );
-  if (!reserved.ok) throw new Error(reserved.reason);
-  const room = Room.open({ ...place, now: world.now });
-  const record: RoomRecord = {
-    room: room.toSnapshot(),
-    pairing: confirmed.pairing,
-    player: null,
-    hasHadPlayer: false,
-    commandNumber: 0,
-    lookupCount: 0,
-    positionReport: 0,
-    logCount: 0,
-    lookups: [],
-    results: [],
-    askedAt: [],
-    commands: [],
-    isClosing: false,
-  };
-  await world.deps.rooms.change(id, () => ({
-    save: { record, log: [] },
-    wakeAt: room.nextWakeAt,
-    reply: null,
-  }));
 }
 
 // Seed until Task 6.
@@ -332,7 +316,9 @@ export async function atEveryStop<S extends { readonly world: World }>(
     const [result] = await Promise.allSettled([act(state)]);
     const isStopped = world.steps > stop;
     world.stopAfter = Number.POSITIVE_INFINITY;
-    if (!isStopped && result.status === "rejected") throw result.reason;
+    if (result.status === "rejected" && !(result.reason instanceof ProcessStopped)) {
+      throw result.reason;
+    }
     await check(state);
     if (!isStopped) return stop;
   }

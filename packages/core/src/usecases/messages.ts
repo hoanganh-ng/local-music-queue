@@ -10,6 +10,7 @@ import type {
 } from "../domain/ids.ts";
 import type { FoundVideo, VideoId } from "../domain/song.ts";
 import type { Connections, Delivery } from "../ports/connections.ts";
+import type { Players } from "../ports/players.ts";
 import type { RegistryStore } from "../ports/registry-store.ts";
 import type { RoomStore } from "../ports/room-store.ts";
 import type { LogLine } from "./log-line.ts";
@@ -53,6 +54,7 @@ export type Deps = {
   readonly registry: RegistryStore;
   readonly connections: Connections;
   readonly delivery: Delivery<RoomMessage>;
+  readonly players: Players;
   readonly now: () => EpochMs;
   readonly newId: () => string;
   readonly randomBytes: () => Uint8Array;
