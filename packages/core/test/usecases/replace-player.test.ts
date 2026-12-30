@@ -34,17 +34,23 @@ const second = playerId("speaker-2");
 const stale = { ok: false, reason: "stale-confirmation" };
 const wrongCode = { ok: false, reason: "wrong-code" };
 
-async function confirmed(given?: Party) {
-  const p = given ?? (await party());
-  const seen = await readPairing(p.world.deps, owner.id);
-  const offer = await offerPairingCode(p.world.deps, second);
+/** What the owner needs for either change: a confirmation, and another speaker's code. */
+async function confirm(world: World) {
+  const seen = await readPairing(world.deps, owner.id);
+  const offer = await offerPairingCode(world.deps, second);
   if (seen === null || !offer.ok) throw new Error("not ready");
   const claim = { by: owner.id, code: offer.code, attemptKey: attemptKey("k") };
-  return { world: p.world, p, former: p.player(), seen, claim };
+  return { world, seen, claim };
+}
+type Confirmation = Awaited<ReturnType<typeof confirm>>;
+async function confirmed(given?: Party) {
+  const p = given ?? (await party());
+  return { ...(await confirm(p.world)), p, former: p.player() };
 }
 type Ready = Awaited<ReturnType<typeof confirmed>>;
-const replace = (s: Ready, deps: Deps = s.world.deps) => replacePlayer(deps, s.claim, s.seen);
-const unpair = (s: Ready, deps: Deps = s.world.deps) => unpairPlayer(deps, owner.id, s.seen);
+const replace = (s: Confirmation, deps: Deps = s.world.deps) =>
+  replacePlayer(deps, s.claim, s.seen);
+const unpair = (s: Confirmation, deps: Deps = s.world.deps) => unpairPlayer(deps, owner.id, s.seen);
 const changes = [
   { name: "replacing", run: replace },
   { name: "unpairing", run: unpair },
@@ -235,6 +241,102 @@ test.each(changes)(
     expect(places(w)).toEqual([]);
     await tryFormer("in the end");
     expect(accepted).toEqual([]);
+  },
+);
+
+const published = [
+  ...changes.map((change) => ({
+    ...change,
+    how: "even if stopped before removing it",
+    stops: true,
+  })),
+  ...changes.map((change) => ({ ...change, how: "even if asked twice at once", stops: false })),
+];
+test.each(published)(
+  "$name ends a room published while it was being closed, $how",
+  async ({ run, stops }) => {
+    const w = await paired();
+    const { rooms, registry } = w.deps;
+    const formers: PlayerSource[] = [];
+    const answers: unknown[] = [];
+    const accepted: string[] = [];
+    const tryFormer = async (when: string) => {
+      for (const former of formers) {
+        if ((await connectPlayer(w.deps, former, null)).ok) accepted.push(`connect ${when}`);
+        if ((await runPlayerReport(w.deps, former, () => {})).ok) accepted.push(`report ${when}`);
+      }
+    };
+    let isAsked = false;
+    const askAgain = async (s: Confirmation) => {
+      if (isAsked) return;
+      isAsked = true;
+      answers.push(await run(s));
+      await tryFormer("after the change");
+    };
+
+    let changing: Promise<unknown> = Promise.resolve();
+    /** Asks for the change, and goes on once the closing has seen that there is no room yet. */
+    const changeMeanwhile = async () => {
+      const s = await confirm(w);
+      await new Promise<void>((hasLooked) => {
+        let uses = 0;
+        const deps: Deps = {
+          ...w.deps,
+          registry: {
+            change: async (apply) => {
+              if (++uses === 2) {
+                hasLooked();
+                const started = await starting;
+                if (!started.ok) throw new Error(started.reason);
+                const p = new Party(w, started.room);
+                answers.push(await p.connect());
+                formers.push(p.player());
+              }
+              return registry.change(apply);
+            },
+          },
+          rooms: {
+            ...rooms,
+            remove: async (id) => {
+              if (stops) throw new Error("Stopped before removing");
+              await askAgain(s);
+              return rooms.remove(id);
+            },
+          },
+        };
+        changing = run(s, deps).catch(async (error: unknown) => {
+          answers.push(String(error));
+          await askAgain(s);
+        });
+      });
+    };
+    let isFirst = true;
+    const slow: Deps = {
+      ...w.deps,
+      rooms: {
+        ...rooms,
+        change: async (id, apply) => {
+          if (isFirst) {
+            isFirst = false;
+            await changeMeanwhile();
+          }
+          return rooms.change(id, apply);
+        },
+      },
+    };
+    const starting: ReturnType<typeof startRoom> = startRoom(slow, owner);
+    expect(await starting).toMatchObject({ ok: true });
+    await changing;
+    expect(answers).toEqual([
+      { ok: true }, // the speaker connects
+      ...(stops ? ["Error: Stopped before removing"] : []),
+      { ok: true }, // the change asked for again
+    ]);
+    await w.advance(CLEANUP_RETRY_MS);
+    await tryFormer("in the end");
+    expect(accepted).toEqual([]);
+    expect(w.rooms.size).toBe(0);
+    expect(places(w)).toEqual([]);
   },
 );
 
