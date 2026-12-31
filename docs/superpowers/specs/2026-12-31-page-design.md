@@ -56,7 +56,7 @@ Each part, and each group in part 2, gets its own plan and its own pull request,
 
 ## 5. Shared look
 
-**Name and logo.** The product is called **Mueue** on its pages. In the logo the middle "e" is a music note, drawn to the same height and stroke width as the letters. The letters use the text colour; the note uses the song's colour. Screen readers hear "Mueue". The logo leads to Home, except on the Big screen. **(call)** The browser tab icon is the note alone, in a simpler and bolder version that stays clear at 16 pixels. It is not drawn yet: the logo mockup shows the full note. It is drawn in part 1 and the Product Owner sees it before that part is merged. **(call)**
+**Name and logo.** The product is called **Mueue** on its pages. In the logo the middle "e" is a music note, drawn to the same height and stroke width as the letters. The letters use the text colour; the note uses the song's colour. Screen readers hear "Mueue". The logo leads to Home, except on the Big screen. **(call)** The browser tab icon is the note alone, in a simpler and bolder version that stays clear at 16 pixels. It is [drawn here](2026-12-31-page-design/icon.svg), white on teal; the logo mockup still shows the full note. The Product Owner sees it with the plan for part 1. **(call)**
 
 mueue.com is an existing film and TV watchlist app. The Product Owner chose the name knowing this. It must be looked at again before any public launch.
 
