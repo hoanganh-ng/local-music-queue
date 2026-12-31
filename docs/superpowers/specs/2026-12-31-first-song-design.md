@@ -1,7 +1,7 @@
 # First song on real Cloudflare: Design
 
 **Date:** 2026-12-31
-**Status:** Proposed, waiting for Product Owner approval
+**Status:** Approved by the Product Owner on 2026-12-31, now under Architecture Council review
 
 Round 1 of build step 4 in the [room design](2026-12-28-shared-speaker-room-design.md#11-build-order). That design stays the only source of product behaviour. This document says what round 1 connects and how. Items marked **(call)** were chosen by the designer and may be changed at review.
 
@@ -9,7 +9,9 @@ Round 1 of build step 4 in the [room design](2026-12-28-shared-speaker-room-desi
 
 The room rules exist and are tested, but nothing runs. The largest remaining risk is the connections between parts: Cloudflare, Google sign-in, Brave, `yt-dlp` and a real speaker. Round 1 joins them with the least that lets one person hear a song another person added.
 
-**Done when** the Product Owner opens a room on the real address, a second person joins on a phone with mobile data, pastes a YouTube link, and hears it on the speaker. The early usage check in section 9 has also been run and its numbers recorded.
+**Done when** the Product Owner opens a room on the real address, a second person joins on a phone with mobile data, pastes a YouTube link, and hears it on the speaker. Someone at an office computer can join the same way from a link shared in chat.
+
+Most listeners are expected to sit at office computers in one room, so the link matters more than the QR code. The early usage check in section 9 has also been run and its numbers recorded.
 
 ## 2. Scope
 
@@ -17,7 +19,7 @@ The room rules exist and are tested, but nothing runs. The largest remaining ris
 |---|---|
 | Google sign-in and sign-out | Warning inside chat apps' built-in browsers (round 2) |
 | Pair a player with a code | Replace or unpair a player (round 2) |
-| Start a room, join by typing its code or opening its link, end the room | QR code (round 2) |
+| Start a room, copy its link, join by opening the link or typing the code, end the room | QR code (round 2) |
 | Paste a link, confirm the song, add it | Search, remove, reorder (round 2) |
 | See the current song, waiting songs and whether the speaker is offline | Activity log, votes, skip, pause, volume (round 2) |
 | Play songs one after another | Auto queue, resuming mid-song after a restart, restarting a crashed browser (round 2) |
