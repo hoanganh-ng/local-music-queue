@@ -10,6 +10,7 @@ export function RoomContents({ connection, view, copy }: Props) {
   const state = connection.state;
   return (
     <main>
+      <a href="/">Home</a>
       <h1>Room {view.code}</h1>
       <CopyLink code={view.code} copy={copy} />
       <Messages state={state} view={view} />

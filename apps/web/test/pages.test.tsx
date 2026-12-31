@@ -334,3 +334,10 @@ test("pairing again after a lost answer finds the player paired", async () => {
   await until(() => page.text().includes("Player paired."));
   expect(page.text()).not.toContain("That code is not right.");
 });
+
+test("an open room has a way to the Home page, where people sign out", async () => {
+  const page = tab("/r/ABCDEF", joined);
+  (await page.socket()).accept();
+  await until(() => page.button("Copy link") !== undefined);
+  expect(page.root.querySelector('a[href="/"]')?.textContent).toBe("Home");
+});

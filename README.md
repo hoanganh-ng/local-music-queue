@@ -20,7 +20,7 @@ The first version is for the Product Owner and people they know. It plays sound 
 
 ## Status
 
-The first round is built and tested: a guest adds a song by its link and the speaker plays it. It is not deployed yet.
+The first round is built and tested: a guest adds a song by its link and the speaker plays it. It runs at https://music-queue.somestuffs.workers.dev, for the Product Owner and people they know.
 
 The speaker computer needs Brave and the package `xvfb`.
 
