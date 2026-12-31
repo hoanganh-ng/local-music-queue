@@ -1,0 +1,19 @@
+{
+  "name": "@lmq/web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@lmq/core": "workspace:*",
+    "@lmq/protocol": "workspace:*",
+    "preact": "11.3.0",
+    "valibot": "1.6.0"
+  },
+  "devDependencies": {
+    "happy-dom": "21.0.4",
+    "vite": "8.4.6"
+  }
+}
