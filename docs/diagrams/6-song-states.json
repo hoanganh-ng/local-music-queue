@@ -1,0 +1,323 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "States of a song",
+    "locale": "en",
+    "output": ".archify/diagrams/6-song-states.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/hoanganh-ng/local-music-queue",
+      "revision": "568066ef2e836b2541fa3637b1c9e5267518a0fc"
+    }
+  },
+  "mainPath": [
+    "waiting",
+    "starting",
+    "playing",
+    "ended"
+  ],
+  "states": [
+    {
+      "id": "waiting",
+      "type": "start",
+      "label": "Waiting",
+      "sublabel": "in the queue",
+      "detail": "One entry in the queue.",
+      "sources": [
+        {
+          "path": "packages/core/src/domain/queue.ts",
+          "line": 14
+        }
+      ]
+    },
+    {
+      "id": "starting",
+      "type": "waiting",
+      "label": "Starting",
+      "sublabel": "60 s to make sound",
+      "detail": "The speaker has been asked to play it. The time limit does not run out while the speaker is offline.",
+      "sources": [
+        {
+          "path": "packages/core/src/domain/play.ts",
+          "line": 23
+        },
+        {
+          "path": "packages/core/src/domain/room-schedule.ts",
+          "line": 27
+        }
+      ]
+    },
+    {
+      "id": "playing",
+      "type": "active",
+      "label": "Playing",
+      "sublabel": "position moves",
+      "detail": "The speaker confirmed that it started.",
+      "sources": [
+        {
+          "path": "packages/core/src/domain/play.ts",
+          "line": 63
+        }
+      ]
+    },
+    {
+      "id": "paused",
+      "type": "waiting",
+      "label": "Paused",
+      "sublabel": "position stands still",
+      "detail": "Paused by the owner. If the speaker reports an error now, the song still fails. If the speaker loses the song, it is asked to load it again and stays paused.",
+      "sources": [
+        {
+          "path": "packages/core/src/domain/play.ts",
+          "line": 90
+        }
+      ]
+    },
+    {
+      "id": "ended",
+      "type": "success",
+      "label": "Ended",
+      "sublabel": "played to the end",
+      "detail": "The next waiting song may start.",
+      "sources": [
+        {
+          "path": "packages/core/src/domain/room.ts",
+          "line": 266
+        }
+      ]
+    },
+    {
+      "id": "skipped",
+      "type": "neutral",
+      "label": "Skipped",
+      "sublabel": "by owner or vote",
+      "detail": "Not chosen by auto queue again in this room.",
+      "sources": [
+        {
+          "path": "packages/core/src/domain/room.ts",
+          "line": 249
+        }
+      ]
+    },
+    {
+      "id": "failed",
+      "type": "failure",
+      "label": "Failed",
+      "sublabel": "could not be played",
+      "detail": "Not chosen by auto queue again in this room.",
+      "sources": [
+        {
+          "path": "packages/core/src/domain/room.ts",
+          "line": 271
+        }
+      ]
+    },
+    {
+      "id": "removed",
+      "type": "neutral",
+      "label": "Removed",
+      "sublabel": "never played",
+      "detail": "Taken out of the queue before its turn.",
+      "sources": [
+        {
+          "path": "packages/core/src/domain/room.ts",
+          "line": 159
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "waiting-starting",
+      "from": "waiting",
+      "to": "starting",
+      "label": "its turn, speaker online",
+      "detail": "Only when no other song is current and the room is not paused.",
+      "citations": [
+        {
+          "path": "packages/core/src/domain/room.ts",
+          "line": 254
+        },
+        {
+          "path": "packages/core/src/domain/playback.ts",
+          "line": 60
+        }
+      ]
+    },
+    {
+      "id": "waiting-removed",
+      "from": "waiting",
+      "to": "removed",
+      "label": "taken out",
+      "detail": "A person removes it. A waiting auto pick also goes when auto queue rests or is switched off.",
+      "citations": [
+        {
+          "path": "packages/core/src/domain/room.ts",
+          "line": 159
+        },
+        {
+          "path": "packages/core/src/domain/queue.ts",
+          "line": 67
+        }
+      ]
+    },
+    {
+      "id": "starting-playing",
+      "from": "starting",
+      "to": "playing",
+      "label": "speaker says started",
+      "detail": "A report about another play changes nothing.",
+      "citations": [
+        {
+          "path": "packages/core/src/domain/playback.ts",
+          "line": 72
+        }
+      ]
+    },
+    {
+      "id": "starting-failed",
+      "from": "starting",
+      "to": "failed",
+      "label": "error or 60 s pass",
+      "detail": "The speaker reports a failure, or does not confirm in time while online.",
+      "citations": [
+        {
+          "path": "packages/core/src/domain/room.ts",
+          "line": 105
+        }
+      ]
+    },
+    {
+      "id": "starting-skipped",
+      "from": "starting",
+      "to": "skipped",
+      "label": "skip",
+      "detail": "By the owner or a vote.",
+      "citations": [
+        {
+          "path": "packages/core/src/domain/room.ts",
+          "line": 178
+        }
+      ]
+    },
+    {
+      "id": "playing-starting",
+      "from": "playing",
+      "to": "starting",
+      "label": "speaker lost the song",
+      "detail": "The speaker reconnects without this song. The same play starts again from its last position.",
+      "citations": [
+        {
+          "path": "packages/core/src/domain/playback.ts",
+          "line": 83
+        },
+        {
+          "path": "packages/core/src/domain/play.ts",
+          "line": 80
+        }
+      ]
+    },
+    {
+      "id": "playing-paused",
+      "from": "playing",
+      "to": "paused",
+      "label": "owner pauses",
+      "detail": "Pausing while the song is still starting takes effect as soon as it starts.",
+      "citations": [
+        {
+          "path": "packages/core/src/domain/playback.ts",
+          "line": 113
+        }
+      ]
+    },
+    {
+      "id": "paused-playing",
+      "from": "paused",
+      "to": "playing",
+      "label": "owner resumes",
+      "detail": "Continues from the same position.",
+      "citations": [
+        {
+          "path": "packages/core/src/domain/playback.ts",
+          "line": 122
+        }
+      ]
+    },
+    {
+      "id": "playing-ended",
+      "from": "playing",
+      "to": "ended",
+      "label": "song finishes",
+      "detail": "The speaker reports the end.",
+      "citations": [
+        {
+          "path": "packages/core/src/domain/room.ts",
+          "line": 266
+        }
+      ]
+    },
+    {
+      "id": "playing-skipped",
+      "from": "playing",
+      "to": "skipped",
+      "label": "skip",
+      "detail": "By the owner or a vote.",
+      "citations": [
+        {
+          "path": "packages/core/src/domain/room.ts",
+          "line": 238
+        }
+      ]
+    },
+    {
+      "id": "playing-failed",
+      "from": "playing",
+      "to": "failed",
+      "label": "speaker reports error",
+      "detail": "Playing stopped with an error.",
+      "citations": [
+        {
+          "path": "packages/core/src/domain/room.ts",
+          "line": 271
+        }
+      ]
+    },
+    {
+      "id": "paused-skipped",
+      "from": "paused",
+      "to": "skipped",
+      "label": "skip",
+      "detail": "By the owner or a vote. The next song waits until the owner resumes.",
+      "citations": [
+        {
+          "path": "packages/core/src/domain/room.ts",
+          "line": 178
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "If the speaker goes offline",
+      "items": [
+        "The song keeps its state. The speaker may still be playing it."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Three failures in a row",
+      "items": [
+        "The room pauses. No song starts until the owner resumes it."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "In round 1",
+      "items": [
+        "These rules are built. Pause, resume, skip and remove get their buttons in round 2."
+      ]
+    }
+  ]
+}

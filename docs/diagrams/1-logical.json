@@ -1,0 +1,495 @@
+{
+  "schema_version": 1,
+  "diagram_type": "class",
+  "meta": {
+    "title": "Logical view: the rules of a music room",
+    "locale": "en",
+    "output": ".archify/diagrams/1-logical.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/hoanganh-ng/local-music-queue",
+      "revision": "568066ef2e836b2541fa3637b1c9e5267518a0fc"
+    }
+  },
+  "types": [
+    {
+      "id": "Registry",
+      "label": "Registry",
+      "kind": "class",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "pair",
+          "parameters": "claim",
+          "returns": "Outcome",
+          "visibility": "public"
+        },
+        {
+          "name": "startRoom",
+          "parameters": "room, isPlayerOnline",
+          "returns": "Outcome",
+          "visibility": "public"
+        },
+        {
+          "name": "whereToGo",
+          "parameters": "playerId",
+          "returns": "unpaired | wait | OpenRoom",
+          "visibility": "public"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/domain/registry.ts",
+          "line": 16
+        }
+      ],
+      "sublabel": "What exists outside any one room"
+    },
+    {
+      "id": "Pairings",
+      "label": "Pairings",
+      "kind": "class",
+      "attributes": [
+        {
+          "name": "paired",
+          "type": "Map<PersonId, PlayerId>",
+          "visibility": "private"
+        }
+      ],
+      "methods": [
+        {
+          "name": "claim",
+          "parameters": "claim",
+          "returns": "Outcome",
+          "visibility": "public"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/domain/pairings.ts",
+          "line": 17
+        }
+      ],
+      "sublabel": "Which player belongs to whom"
+    },
+    {
+      "id": "OpenRooms",
+      "label": "OpenRooms",
+      "kind": "class",
+      "attributes": [
+        {
+          "name": "rooms",
+          "type": "Map<RoomId, OpenRoom>",
+          "visibility": "private"
+        }
+      ],
+      "methods": [
+        {
+          "name": "open",
+          "parameters": "room",
+          "returns": "Outcome",
+          "visibility": "public"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/domain/open-rooms.ts",
+          "line": 9
+        }
+      ],
+      "sublabel": "20 in total, one per owner"
+    },
+    {
+      "id": "AttemptLimit",
+      "label": "AttemptLimit",
+      "kind": "class",
+      "attributes": [
+        {
+          "name": "max",
+          "type": "number",
+          "visibility": "private"
+        }
+      ],
+      "methods": [
+        {
+          "name": "isBlocked",
+          "parameters": "key, now",
+          "returns": "boolean",
+          "visibility": "public"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/domain/attempt-limit.ts",
+          "line": 8
+        }
+      ],
+      "sublabel": "Wrong codes, never whose"
+    },
+    {
+      "id": "Room",
+      "label": "Room",
+      "kind": "class",
+      "attributes": [
+        {
+          "name": "id",
+          "type": "RoomId",
+          "visibility": "private"
+        },
+        {
+          "name": "volume",
+          "type": "number",
+          "visibility": "private"
+        }
+      ],
+      "methods": [
+        {
+          "name": "tick",
+          "parameters": "now",
+          "returns": "Events",
+          "visibility": "public"
+        },
+        {
+          "name": "addSong",
+          "parameters": "add",
+          "returns": "Outcome",
+          "visibility": "public"
+        },
+        {
+          "name": "startNext",
+          "parameters": "id, now",
+          "returns": "PlaySnapshot | null",
+          "visibility": "public"
+        },
+        {
+          "name": "playerLost",
+          "parameters": "now",
+          "returns": "Events",
+          "visibility": "public"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/domain/room.ts",
+          "line": 29
+        }
+      ],
+      "sublabel": "One group and one speaker"
+    },
+    {
+      "id": "Members",
+      "label": "Members",
+      "kind": "class",
+      "attributes": [
+        {
+          "name": "ownerId",
+          "type": "PersonId",
+          "visibility": "private"
+        }
+      ],
+      "methods": [
+        {
+          "name": "roleOf",
+          "parameters": "id",
+          "returns": "Role | null",
+          "visibility": "public"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/domain/members.ts",
+          "line": 17
+        }
+      ],
+      "sublabel": "Who is here, and their role"
+    },
+    {
+      "id": "Playback",
+      "label": "Playback",
+      "kind": "class",
+      "attributes": [
+        {
+          "name": "pausedBecause",
+          "type": "PauseReason | null",
+          "visibility": "private"
+        }
+      ],
+      "methods": [
+        {
+          "name": "startNext",
+          "parameters": "id, now",
+          "returns": "Play | null",
+          "visibility": "public"
+        },
+        {
+          "name": "pause",
+          "parameters": "now",
+          "returns": "Outcome",
+          "visibility": "public"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/domain/playback.ts",
+          "line": 18
+        }
+      ],
+      "sublabel": "From waiting to playing"
+    },
+    {
+      "id": "Queue",
+      "label": "Queue",
+      "kind": "class",
+      "attributes": [
+        {
+          "name": "entries",
+          "type": "QueueEntry[]",
+          "visibility": "private"
+        }
+      ],
+      "methods": [
+        {
+          "name": "add",
+          "parameters": "entry",
+          "returns": "Outcome",
+          "visibility": "public"
+        },
+        {
+          "name": "takeNext",
+          "parameters": "",
+          "returns": "QueueEntry | null",
+          "visibility": "public"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/domain/queue.ts",
+          "line": 14
+        }
+      ],
+      "sublabel": "5 per person, no duplicates"
+    },
+    {
+      "id": "Play",
+      "label": "Play",
+      "kind": "class",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "confirmStarted",
+          "parameters": "now",
+          "returns": "void",
+          "visibility": "public"
+        },
+        {
+          "name": "positionSeconds",
+          "parameters": "now",
+          "returns": "number",
+          "visibility": "public"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/domain/play.ts",
+          "line": 16
+        }
+      ],
+      "sublabel": "One attempt to play one song"
+    },
+    {
+      "id": "PlayHistory",
+      "label": "PlayHistory",
+      "kind": "class",
+      "attributes": [
+        {
+          "name": "recent",
+          "type": "VideoId[]",
+          "visibility": "private"
+        }
+      ],
+      "methods": [
+        {
+          "name": "takeSeed",
+          "parameters": "",
+          "returns": "VideoId | null",
+          "visibility": "public"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/domain/play-history.ts",
+          "line": 12
+        }
+      ],
+      "sublabel": "Played, skipped, seeds"
+    },
+    {
+      "id": "Voting",
+      "label": "Voting",
+      "kind": "class",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "open",
+          "parameters": "vote",
+          "returns": "Outcome",
+          "visibility": "public"
+        },
+        {
+          "name": "cancel",
+          "parameters": "",
+          "returns": "void",
+          "visibility": "public"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/domain/voting.ts",
+          "line": 12
+        }
+      ],
+      "sublabel": "At most one vote at a time"
+    },
+    {
+      "id": "SkipVote",
+      "label": "SkipVote",
+      "kind": "class",
+      "attributes": [
+        {
+          "name": "closesAt",
+          "type": "EpochMs",
+          "visibility": "private"
+        }
+      ],
+      "methods": [
+        {
+          "name": "cast",
+          "parameters": "id, choice, now",
+          "returns": "Outcome",
+          "visibility": "public"
+        },
+        {
+          "name": "result",
+          "parameters": "now",
+          "returns": "open | Choice",
+          "visibility": "public"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/domain/skip-vote.ts",
+          "line": 14
+        }
+      ],
+      "sublabel": "One vote on one play"
+    },
+    {
+      "id": "AutoQueue",
+      "label": "AutoQueue",
+      "kind": "class",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "accepts",
+          "parameters": "id",
+          "returns": "boolean",
+          "visibility": "public"
+        },
+        {
+          "name": "rest",
+          "parameters": "",
+          "returns": "void",
+          "visibility": "public"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/domain/auto-queue.ts",
+          "line": 9
+        }
+      ],
+      "sublabel": "On, off or resting"
+    }
+  ],
+  "relationships": [
+    {
+      "from": "Registry",
+      "to": "Pairings",
+      "kind": "composition"
+    },
+    {
+      "from": "Registry",
+      "to": "OpenRooms",
+      "kind": "composition"
+    },
+    {
+      "from": "Registry",
+      "to": "AttemptLimit",
+      "kind": "composition"
+    },
+    {
+      "from": "Room",
+      "to": "Members",
+      "kind": "composition"
+    },
+    {
+      "from": "Room",
+      "to": "Playback",
+      "kind": "composition"
+    },
+    {
+      "from": "Room",
+      "to": "Voting",
+      "kind": "composition"
+    },
+    {
+      "from": "Room",
+      "to": "AutoQueue",
+      "kind": "composition"
+    },
+    {
+      "from": "Playback",
+      "to": "Queue",
+      "kind": "composition"
+    },
+    {
+      "from": "Playback",
+      "to": "Play",
+      "kind": "composition"
+    },
+    {
+      "from": "Playback",
+      "to": "PlayHistory",
+      "kind": "composition"
+    },
+    {
+      "from": "Voting",
+      "to": "SkipVote",
+      "kind": "composition"
+    },
+    {
+      "from": "OpenRooms",
+      "to": "Room",
+      "kind": "association",
+      "label": "knows by ID"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Two authorities",
+      "items": [
+        "Room decides members, queue, playback and votes.",
+        "Registry decides pairings, places and codes. It knows nothing about songs."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "How to read it",
+      "items": [
+        "Built and tested today. Selected members only.",
+        "Votes and auto queue exist here, but round 1 has no buttons for them."
+      ]
+    }
+  ]
+}

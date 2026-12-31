@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Process view: who runs when, and who waits for whom",
+    "locale": "en",
+    "output": ".archify/diagrams/2-process.html",
+    "quality_profile": "showcase"
+  },
+  "participants": [
+    {
+      "id": "page",
+      "type": "frontend",
+      "label": "Owner's page",
+      "sublabel": "Browser tab"
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "Worker",
+      "sublabel": "Checks identity"
+    },
+    {
+      "id": "registry",
+      "type": "backend",
+      "label": "Registry",
+      "sublabel": "One object, own record"
+    },
+    {
+      "id": "room",
+      "type": "backend",
+      "label": "Room",
+      "sublabel": "One object, own record"
+    },
+    {
+      "id": "player",
+      "type": "backend",
+      "label": "Player",
+      "sublabel": "Program by the speaker"
+    }
+  ],
+  "messages": [
+    {
+      "from": "page",
+      "to": "worker",
+      "y": 180,
+      "label": "Start room"
+    },
+    {
+      "from": "worker",
+      "to": "registry",
+      "y": 214,
+      "label": "start(owner)",
+      "variant": "emphasis"
+    },
+    {
+      "from": "registry",
+      "to": "room",
+      "y": 248,
+      "label": "create(room)",
+      "variant": "emphasis",
+      "note": "Place reserved and saved first"
+    },
+    {
+      "from": "room",
+      "to": "registry",
+      "y": 310,
+      "label": "Created",
+      "variant": "return"
+    },
+    {
+      "from": "registry",
+      "to": "room",
+      "y": 344,
+      "label": "isLive(room)"
+    },
+    {
+      "from": "room",
+      "to": "registry",
+      "y": 378,
+      "label": "Yes, now usable",
+      "variant": "return"
+    },
+    {
+      "from": "registry",
+      "to": "player",
+      "y": 412,
+      "label": "reconnect",
+      "variant": "dashed"
+    },
+    {
+      "from": "registry",
+      "to": "worker",
+      "y": 446,
+      "label": "Room ID",
+      "variant": "return"
+    },
+    {
+      "from": "worker",
+      "to": "page",
+      "y": 480,
+      "label": "Room ID",
+      "variant": "return"
+    },
+    {
+      "from": "player",
+      "to": "worker",
+      "y": 548,
+      "label": "Connect again",
+      "variant": "dashed"
+    },
+    {
+      "from": "worker",
+      "to": "registry",
+      "y": 582,
+      "label": "route(player)"
+    },
+    {
+      "from": "registry",
+      "to": "worker",
+      "y": 616,
+      "label": "Room and pairing",
+      "variant": "return"
+    },
+    {
+      "from": "worker",
+      "to": "room",
+      "y": 650,
+      "label": "Verified socket",
+      "variant": "security"
+    },
+    {
+      "from": "room",
+      "to": "player",
+      "y": 684,
+      "label": "in-room",
+      "variant": "dashed"
+    },
+    {
+      "from": "player",
+      "to": "room",
+      "y": 718,
+      "label": "hello with held play",
+      "variant": "dashed"
+    },
+    {
+      "from": "room",
+      "to": "player",
+      "y": 752,
+      "label": "playback command",
+      "variant": "emphasis",
+      "note": "Saved first, then sent, one event at a time"
+    },
+    {
+      "from": "page",
+      "to": "room",
+      "y": 848,
+      "label": "end-room",
+      "variant": "emphasis",
+      "note": "Save closing and a wake-up, then tell everyone"
+    },
+    {
+      "from": "room",
+      "to": "page",
+      "y": 910,
+      "label": "room-ended",
+      "variant": "dashed"
+    },
+    {
+      "from": "room",
+      "to": "player",
+      "y": 944,
+      "label": "room-ended: stop music",
+      "variant": "dashed"
+    },
+    {
+      "from": "room",
+      "to": "registry",
+      "y": 978,
+      "label": "releasePlace(room)"
+    },
+    {
+      "from": "registry",
+      "to": "room",
+      "y": 1012,
+      "label": "Released",
+      "variant": "return",
+      "note": "Only now the Room deletes its data"
+    }
+  ],
+  "segments": [
+    {
+      "from": 154,
+      "to": 494,
+      "label": "Start a room"
+    },
+    {
+      "from": 522,
+      "to": 802,
+      "label": "Player moves in"
+    },
+    {
+      "from": 822,
+      "to": 1062,
+      "label": "End the room"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "No shared locks",
+      "items": [
+        "Each object handles its own events one at a time.",
+        "A Room may call back while the Registry waits, so neither blocks other events."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "If something stops halfway",
+      "items": [
+        "Registry wakes itself to finish a start. Room wakes itself to finish an ending.",
+        "Alarms replace timers, so both can sleep between events."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Simplified",
+      "items": [
+        "Page messages reach the Room over a socket the Worker checked when it opened."
+      ]
+    }
+  ]
+}

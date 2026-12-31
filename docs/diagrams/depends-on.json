@@ -1,0 +1,28 @@
+{
+  "1-logical": ["packages/core/src/domain/"],
+  "2-process": ["docs/superpowers/specs/", "packages/core/src/ports/", "packages/protocol/src/"],
+  "3-development": ["docs/ARCHITECTURE.md", ".dependency-cruiser.cjs", "pnpm-workspace.yaml"],
+  "4-physical": ["docs/superpowers/specs/", "docs/ARCHITECTURE.md", "apps/cloud/wrangler.jsonc"],
+  "5-scenarios": ["docs/superpowers/specs/", "packages/protocol/src/"],
+  "6-song-states": [
+    "packages/core/src/domain/play.ts",
+    "packages/core/src/domain/playback.ts",
+    "packages/core/src/domain/room.ts",
+    "packages/core/src/domain/room-schedule.ts",
+    "packages/core/src/domain/limits.ts",
+    "packages/core/src/usecases/connect-player.ts"
+  ],
+  "7-room-states": [
+    "packages/core/src/domain/room-schedule.ts",
+    "packages/core/src/domain/limits.ts",
+    "packages/core/src/usecases/start-room.ts",
+    "packages/core/src/usecases/create-room.ts",
+    "packages/core/src/usecases/settle-start.ts",
+    "packages/core/src/usecases/connect-player.ts",
+    "packages/core/src/usecases/disconnect-player.ts",
+    "packages/core/src/usecases/end-room.ts",
+    "packages/core/src/usecases/close-room.ts",
+    "packages/core/src/usecases/close-own-room.ts",
+    "packages/core/src/usecases/finish-closing.ts"
+  ]
+}
