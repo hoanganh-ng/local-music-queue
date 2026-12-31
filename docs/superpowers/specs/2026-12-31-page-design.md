@@ -179,6 +179,10 @@ The room rules for all of these exist. What is missing is their messages, their 
 - After a vote that kept the song, the page says so with the totals. With too few guests, a note says to ask the owner.
 - A vote can also be started while the music is paused, as the room's rules already allow. **(call)**
 - The volume is sent when the slider is let go, not while it moves. **(call)**
+- A skip while the music is paused leaves it paused, as the room's rules say: the next song waits. The page then says "The music is paused" and offers the owner **Resume**. In the mockup, a skip also resumes; this text wins. **(call)**
+- After 3 failures the owner has **Resume** on the page, and no longer needs to end the room.
+- If the room refuses, one line on the music side says why. **(call)**
+- When the room closes if the speaker stays away is shown from group 4 on. **(call)**
 
 **3. Music without people**
 - A line at the end of the queue says what comes after it: auto queue picks, or the music stops. The owner's switch is on that line.
