@@ -5,6 +5,7 @@ const PLAYING = 1;
 const PAUSED = 2;
 const CUED = 5;
 const POSITION_MS = 5_000;
+const START_SLACK_SECONDS = 2;
 
 /**
  * @typedef {{
@@ -14,6 +15,7 @@ const POSITION_MS = 5_000;
  *   pauseVideo: () => void;
  *   stopVideo: () => void;
  *   setVolume: (percent: number) => void;
+ *   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
  *   getCurrentTime: () => number;
  * }} YoutubePlayer
  *
@@ -36,6 +38,7 @@ export class SoundPage {
   #play = null;
   #wantsPaused = false;
   #hasStarted = false;
+  #fromSeconds = 0;
   #lastState = -1;
   /** Set once an event has come that can belong to this play and not to the one before it. */
   #isArmed = false;
@@ -71,6 +74,7 @@ export class SoundPage {
     this.#isArmed = true;
     this.#lastState = state;
     if (state === PLAYING) {
+      this.#correctStart();
       this.#markStarted();
       // YouTube ignores a pause while it is still loading.
       if (this.#wantsPaused) this.#player.pauseVideo();
@@ -99,6 +103,7 @@ export class SoundPage {
     }
     this.#clear(call.play);
     this.#wantsPaused = call.isPaused;
+    this.#fromSeconds = call.fromSeconds;
     if (call.isPaused) this.#player.cueVideoById(call.videoId, call.fromSeconds);
     else this.#player.loadVideoById(call.videoId, call.fromSeconds);
   }
@@ -127,6 +132,13 @@ export class SoundPage {
     this.#isArmed = false;
     this.#lastState = -1;
     this.#outcome = null;
+  }
+
+  /** With a profile it knows, YouTube starts the first song at 0, whatever it was told. */
+  #correctStart() {
+    const from = this.#fromSeconds;
+    this.#fromSeconds = 0;
+    if (this.#player.getCurrentTime() < from - START_SLACK_SECONDS) this.#player.seekTo(from, true);
   }
 
   #markStarted() {

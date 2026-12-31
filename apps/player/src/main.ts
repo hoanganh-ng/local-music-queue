@@ -7,7 +7,6 @@ import {
   chooseProfile,
   endBrowser,
   findBrowser,
-  hasDisplay,
   hasExited,
   type OpenedBrowser,
   openWhenProfileFree,
@@ -153,7 +152,7 @@ class Session {
       program: found.program,
       profile,
       address: this.#options.address,
-      openScreen: async () => (hasDisplay() ? null : startScreen()),
+      openScreen: () => startScreen(),
       ...this.#options.limits,
       onOpen: (opened) => {
         this.#browser = opened;

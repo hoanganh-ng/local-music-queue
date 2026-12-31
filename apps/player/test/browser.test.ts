@@ -28,6 +28,7 @@ import {
 import { writeStandInBrowser } from "./stand-in-browser.ts";
 import { until } from "./stand-in-server.ts";
 
+const SCREEN: Screen = { display: ":7", close: () => undefined };
 const children: { close: () => unknown }[] = [];
 
 afterEach(() => {
@@ -121,7 +122,7 @@ test("the argument list opens the address with its own profile and nothing that 
     program,
     profile,
     address: "http://127.0.0.1:9/secret-part/",
-    screen: null,
+    screen: SCREEN,
   });
   children.push({ close: () => child.kill("SIGKILL") });
   await until(() => {
@@ -141,6 +142,7 @@ test("the argument list opens the address with its own profile and nothing that 
     `--user-data-dir=${profile}`,
     "--no-first-run",
     "--autoplay-policy=no-user-gesture-required",
+    "--ozone-platform=x11",
     "http://127.0.0.1:9/secret-part/",
   ]);
 });
@@ -154,7 +156,7 @@ test("a browser that never writes its profile is refused", async () => {
     program,
     profile,
     address: "http://127.0.0.1:9/page/",
-    screen: null,
+    screen: SCREEN,
   });
   children.push({ close: () => child.kill("SIGKILL") });
   await expect(waitForProfile(profile, child, 200)).rejects.toThrow(/profile/i);
@@ -172,7 +174,7 @@ test("a stand-in that refuses a profile in use is opened again once the older co
     program,
     profile,
     address: "http://127.0.0.1:9/page/",
-    openScreen: async () => null,
+    openScreen: async () => SCREEN,
     earlyExitMs: 300,
     retryForMs: 5_000,
     profileMs: 300,
@@ -209,7 +211,7 @@ test("openBrowser starts the found path, not the snap binary the links end at", 
     program: found,
     profile,
     address: "http://127.0.0.1:9/page/",
-    screen: null,
+    screen: SCREEN,
   });
   children.push({ close: () => child.kill("SIGKILL") });
   await waitForProfile(profile, child, 1_000);
@@ -240,7 +242,7 @@ test("leftover Local State from an earlier run is not taken as this browser's pr
     program,
     profile,
     address: "http://127.0.0.1:9/page/",
-    screen: null,
+    screen: SCREEN,
   });
   children.push({ close: () => child.kill("SIGKILL") });
   await expect(waitForProfile(profile, child, 200)).rejects.toThrow(/profile/i);
@@ -282,26 +284,25 @@ test("a browser that cannot be started counts as stopped", async () => {
     program: "/nowhere/brave",
     profile: "/unused",
     address: "http://127.0.0.1:9/page/",
-    screen: null,
+    screen: SCREEN,
   });
   expect(hasExited(browser.child)).toBe(true);
   await endBrowser(browser, () => undefined, 200);
 });
 
-test("on a screen in memory the browser is told to use that screen and no other", async () => {
+test("the browser is told to use the screen in memory and no other", async () => {
   const dir = await folder();
   const argsFile = join(dir, "args.json");
   const program = await writeStandInBrowser(dir, { argsFile });
   const profile = join(dir, "profile");
   vi.stubEnv("WAYLAND_DISPLAY", "wayland-0");
-  const screen: Screen = { display: ":7", close: () => undefined };
-  const { child } = openBrowser({ program, profile, address: "http://127.0.0.1:9/p/", screen });
+  const address = "http://127.0.0.1:9/page/";
+  const { child } = openBrowser({ program, profile, address, screen: SCREEN });
   children.push({ close: () => child.kill("SIGKILL") });
   await waitForProfile(profile, child, 1_000);
   const seen = JSON.parse(await readFile(argsFile, "utf8")) as Record<string, unknown>;
   expect(seen).toMatchObject({ display: ":7" });
   expect(seen.wayland).toBeUndefined();
-  expect(seen.argv).toContain("--ozone-platform=x11");
 });
 
 test("startScreen gives the number Xvfb chose, and closes it", async () => {
@@ -367,7 +368,7 @@ test("no browser is opened while an older copy holds the profile", async () => {
     program,
     profile,
     address: "http://127.0.0.1:9/page/",
-    openScreen: async () => null,
+    openScreen: async () => SCREEN,
     earlyExitMs: 100,
     retryForMs: 5_000,
     profileMs: 1_000,

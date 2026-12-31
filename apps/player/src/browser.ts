@@ -30,13 +30,14 @@ export function chooseProfile(isSnap: boolean, home: string): string {
     : join(home, ".local/share/local-music-queue/browser");
 }
 
-/** A browser and, on a machine without a monitor, the screen it is shown on. */
-export type OpenedBrowser = { readonly child: ChildProcess; readonly screen: Screen | null };
+/** A browser and the screen it is shown on. */
+export type OpenedBrowser = { readonly child: ChildProcess; readonly screen: Screen };
 export type Screen = { readonly display: string; readonly close: () => void };
 
 /**
  * A screen in memory. YouTube stops a song within a minute in a browser that runs headless or
- * under remote control, so the browser is always an ordinary one with a window.
+ * under remote control, so the browser is always an ordinary one with a window. On a monitor
+ * somebody could minimise that window, and the music would stop.
  */
 export async function startScreen(program = "Xvfb"): Promise<Screen> {
   // It ends by itself when the browser on it has gone, even if this program died before that.
@@ -58,7 +59,7 @@ export async function startScreen(program = "Xvfb"): Promise<Screen> {
   });
   if (number === null || !/^\d+$/.test(number)) {
     child.kill();
-    throw new Error("No monitor was found, and Xvfb did not start. Install the package xvfb.");
+    throw new Error("Xvfb did not start. Install the package xvfb.");
   }
   return { display: `:${number}`, close: () => void child.kill() };
 }
@@ -67,21 +68,18 @@ export function openBrowser(options: {
   program: string;
   profile: string;
   address: string;
-  screen: Screen | null;
+  screen: Screen;
 }): OpenedBrowser {
   const { screen } = options;
   const args = [
     `--user-data-dir=${options.profile}`,
     "--no-first-run",
     "--autoplay-policy=no-user-gesture-required",
+    "--ozone-platform=x11",
+    options.address,
   ];
-  const env = { ...process.env };
-  if (screen !== null) {
-    args.push("--ozone-platform=x11");
-    env.DISPLAY = screen.display;
-    delete env.WAYLAND_DISPLAY;
-  }
-  args.push(options.address);
+  const env: NodeJS.ProcessEnv = { ...process.env, DISPLAY: screen.display };
+  delete env.WAYLAND_DISPLAY;
   // Start the path that was found: a snap decides by the name it was called with.
   const child = spawn(options.program, args, {
     shell: false,
@@ -118,8 +116,8 @@ export async function endBrowser(
 ): Promise<void> {
   closePage();
   const hasClosed = await waitForExit(child, limitMs);
-  screen?.close();
-  if (hasClosed || (screen !== null && (await waitForExit(child, limitMs)))) return;
+  screen.close();
+  if (hasClosed || (await waitForExit(child, limitMs))) return;
   child.kill("SIGKILL");
   await waitForExit(child, limitMs);
 }
@@ -146,7 +144,7 @@ export async function openWhenProfileFree(options: {
   program: string;
   profile: string;
   address: string;
-  openScreen: () => Promise<Screen | null>;
+  openScreen: () => Promise<Screen>;
   earlyExitMs: number;
   retryForMs: number;
   profileMs: number;
@@ -158,9 +156,10 @@ export async function openWhenProfileFree(options: {
     while (isProfileInUse(options.profile) && Date.now() < deadline && !options.isEnding()) {
       await delay(REOPEN_MS);
     }
-    const screen = options.isEnding() ? null : await options.openScreen();
+    if (options.isEnding()) throw new Error("The player is stopping.");
+    const screen = await options.openScreen();
     if (options.isEnding()) {
-      screen?.close();
+      screen.close();
       throw new Error("The player is stopping.");
     }
     const opened = Date.now();
@@ -170,7 +169,7 @@ export async function openWhenProfileFree(options: {
       await waitForProfile(options.profile, browser.child, options.profileMs, opened);
       return browser;
     }
-    screen?.close();
+    screen.close();
     if (Date.now() >= deadline) throw new Error("The browser stopped as soon as it opened.");
     await delay(REOPEN_MS);
   }
@@ -185,10 +184,6 @@ export function isProfileInUse(profile: string): boolean {
   } catch {
     return false;
   }
-}
-
-export function hasDisplay(env: NodeJS.Dict<string> = process.env): boolean {
-  return Boolean(env.DISPLAY || env.WAYLAND_DISPLAY);
 }
 
 function locate(name: string, path: string, canRun: (file: string) => boolean): string | null {

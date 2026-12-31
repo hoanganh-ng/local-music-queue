@@ -10,6 +10,7 @@ import { SoundPage } from "./sound-page-rules.js";
  *     pauseVideo: () => void;
  *     stopVideo: () => void;
  *     setVolume: (percent: number) => void;
+ *     seekTo: (seconds: number, allowSeekAhead: boolean) => void;
  *     getCurrentTime: () => number;
  *   };
  * }} YoutubeApi

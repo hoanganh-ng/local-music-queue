@@ -28,6 +28,9 @@ function standIn() {
     setVolume: (percent: number) => {
       calls.push(["volume", percent]);
     },
+    seekTo: (seconds: number) => {
+      calls.push(["seek", seconds]);
+    },
     getCurrentTime: () => time,
   };
   const page = new SoundPage(player, clock, (event) => {
@@ -214,4 +217,22 @@ test("a finished song that arrives again is reported again, not played again", (
     { type: "ended", play: "play-1" },
     { type: "ended", play: "play-1" },
   ]);
+});
+
+test("a song that starts at the beginning instead of its position is moved there once", () => {
+  const { page, calls, setTime } = standIn();
+  page.obey({ ...PLAY, fromSeconds: 238 });
+  setTime(0);
+  page.stateChanged(1);
+  page.stateChanged(3);
+  page.stateChanged(1);
+  expect(calls.filter(([name]) => name === "seek")).toEqual([["seek", 238]]);
+});
+
+test("a song that starts where it should is not moved", () => {
+  const { page, calls, setTime } = standIn();
+  page.obey({ ...PLAY, fromSeconds: 238 });
+  setTime(237.4);
+  page.stateChanged(1);
+  expect(calls.some(([name]) => name === "seek")).toBe(false);
 });

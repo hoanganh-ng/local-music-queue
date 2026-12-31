@@ -12,9 +12,13 @@ import { type StandIn, startStandIn, until } from "./stand-in-server.ts";
 let server: StandIn | undefined;
 const stops: (() => Promise<void>)[] = [];
 
-// The stand-in browser needs no screen, and the machine may have neither a monitor nor Xvfb.
-beforeEach(() => {
-  vi.stubEnv("DISPLAY", ":stand-in");
+// The machine that runs the tests may not have Xvfb.
+beforeEach(async () => {
+  const folder = await mkdtemp(join(tmpdir(), "lmq-screen-"));
+  const screen =
+    '#!/usr/bin/env node\nrequire("node:fs").writeSync(3, "7\\n");\nsetInterval(() => {}, 1000);\n';
+  await writeFile(join(folder, "Xvfb"), screen, { mode: 0o755 });
+  vi.stubEnv("PATH", `${folder}:${process.env.PATH}`);
 });
 
 afterEach(async () => {
