@@ -23,11 +23,16 @@ export type Reason =
   | "link-too-long" // found by the page, which must not send it
   | "try-again";
 
+/** The number is the room's, which the pages do not know by themselves. */
+export function limitWords(limit: number): string {
+  return `You have ${limit} waiting. A slot opens when one plays.`;
+}
+
 const words: Record<Reason, string> = {
   "already-waiting": "That song is already waiting.",
   forbidden: "You are not allowed to do that.",
   "has-player": "A player is already paired with your account.",
-  "limit-reached": "You have 5 waiting. A slot opens when one plays.",
+  "limit-reached": limitWords(5),
   "link-too-long": "That link is too long.",
   "live-stream": "Live streams cannot be added.",
   "no-player": "Pair a player first.",

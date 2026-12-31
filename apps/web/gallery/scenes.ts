@@ -1,4 +1,6 @@
 import { CLOSED } from "@lmq/protocol/connection.ts";
+import type { FromPage } from "@lmq/protocol/from-page.ts";
+import { roomScenes } from "./room-scenes.ts";
 
 /** One state of a page: what the stand-in cloud answers, and what a person did to get there. */
 export type Scene = {
@@ -11,6 +13,12 @@ export type Scene = {
   /** Typed into the field with this label, before pressing. */
   readonly typed?: readonly [label: string, text: string];
   readonly press?: string; // a button's words
+  readonly after?: readonly string[]; // buttons pressed after that one
+  /** The room shows this as soon as the page connects, and its song pictures are real. */
+  readonly view?: object;
+  /** What the room answers to each message from the page. */
+  readonly heard?: (sent: FromPage) => readonly object[];
+  readonly drops?: boolean; // the connection is lost after the view
   readonly path?: string; // the address opened, "/" if none
   readonly userAgent?: string; // an ordinary desktop browser if none
   /** The room closes every connection with this code. Without it, none ever opens. */
@@ -106,4 +114,5 @@ export const scenes: readonly Scene[] = [
     cloud: joining(503, { refused: "try-again" }),
     path: invite,
   },
+  ...roomScenes,
 ];

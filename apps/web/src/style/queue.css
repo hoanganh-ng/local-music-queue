@@ -1,0 +1,175 @@
+/* The queue, the way out of the room, and what its dialogs hold. */
+.list {
+  min-width: 0;
+  padding: 4px 24px 40px 20px;
+  transition: opacity 0.2s;
+}
+
+.list[inert] {
+  opacity: 0.22;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+}
+
+.head h2 {
+  font-size: 24px;
+  letter-spacing: -0.01em;
+}
+
+.count,
+.none {
+  color: var(--soft);
+}
+
+/* Places in the list are measured from it, for songs to slide between them. */
+.queue {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin-top: 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.queue li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px 10px 10px;
+  border-radius: 8px;
+  background: var(--card);
+}
+
+.queue li:first-child {
+  padding: 12px 16px 12px 12px;
+  border-top-left-radius: 26px;
+  border-top-right-radius: 26px;
+  background: var(--next);
+}
+
+.queue li:last-child {
+  border-bottom-right-radius: 26px;
+  border-bottom-left-radius: 26px;
+}
+
+.queue li:last-child .song-picture {
+  border-bottom-left-radius: 18px;
+}
+
+.queue li:first-child .song-picture {
+  width: 148px;
+  border-top-left-radius: 18px;
+}
+
+/* On the next song's darker card, the empty box needs to differ from it. */
+.queue li:first-child span.song-picture {
+  background: var(--card);
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
+}
+
+.words strong,
+.words span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.words strong {
+  line-height: 1.3;
+}
+
+.words span {
+  color: var(--soft);
+  font-size: 15px;
+}
+
+.queue li:first-child strong {
+  display: -webkit-box;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.queue li:first-child .words span {
+  color: var(--ink);
+}
+
+.leave {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 56px;
+  padding-top: 16px;
+  border-top: 2px solid var(--card);
+  color: var(--soft);
+}
+
+.room-code {
+  margin: 16px 0;
+  font-family: "Bricolage Grotesque Variable", "Nunito Sans Variable", system-ui, sans-serif;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-align: center;
+}
+
+dialog .copy-link {
+  text-align: center;
+}
+
+.refused {
+  margin-top: 12px;
+  color: var(--bad);
+  font-weight: 700;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+@media (max-width: 860px) {
+  .list {
+    padding: 8px 8px 32px;
+  }
+
+  .head {
+    padding-inline: 8px;
+  }
+
+  .results .head {
+    padding-right: 0;
+  }
+
+  .queue li:first-child .song-picture {
+    width: 104px;
+  }
+
+  /* So that both of a dialog's choices fit on one line. */
+  dialog {
+    padding: 22px;
+  }
+
+  .leave {
+    margin-top: 32px;
+    padding-inline: 8px;
+  }
+}

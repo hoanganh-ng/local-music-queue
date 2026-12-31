@@ -25,7 +25,12 @@ export type Lookup =
   | null;
 
 /** What the room would not do, and why, so that a page can say it in the right place. */
-export type Refusal = { readonly action: FromPage["type"]; readonly reason: string };
+export type Refusal = {
+  readonly action: FromPage["type"];
+  readonly reason: string;
+  /** For add-song: the answer may arrive when other results are open. */
+  readonly videoId?: string;
+};
 
 type Deps = {
   later: (ms: number, run: () => void) => () => void;
@@ -33,6 +38,11 @@ type Deps = {
   changed: () => void;
 };
 type Heard = Extract<ToPage, { type: "answer" | "results" | "lookup-failed" }>;
+
+function refusal(message: FromPage, reason: string): Refusal {
+  const about = message.type === "add-song" ? { videoId: message.videoId } : {};
+  return { action: message.type, reason, ...about };
+}
 
 /** What this page asked for and has had no answer to. It outlives a lost connection. */
 export class PageActions {
@@ -128,7 +138,7 @@ export class PageActions {
   /** A message the room cannot accept closes the connection, so it is checked here first. */
   #start(message: FromPage, otherwise: string): FromPage | null {
     const isAcceptable = parseMessage(FromPage, JSON.stringify(message)) !== null;
-    this.#refused = isAcceptable ? null : { action: message.type, reason: otherwise };
+    this.#refused = isAcceptable ? null : refusal(message, otherwise);
     if (!isAcceptable) return null;
     this.#pending = [...this.#pending, message];
     return message;
@@ -138,7 +148,7 @@ export class PageActions {
     const sent = this.#pending.find((message) => message.command === command);
     if (sent === undefined) return;
     this.#forget(command);
-    this.#refused = refused === null ? null : { action: sent.type, reason: refused };
+    this.#refused = refused === null ? null : refusal(sent, refused);
     if (sent.type === "add-song" && refused === null) this.#remember(sent);
     if (sent.type !== "ask-link" || refused === null || this.#lookup?.command !== command) return;
     this.#stopTimeout();

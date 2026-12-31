@@ -11,8 +11,8 @@ export function CopyLink({ link, copy }: { link: string; copy: Environment["copy
     );
   return (
     <div class="copy-link">
-      {/* Google's button look, because its edge shows on a dark panel and on a light one. */}
-      <button type="button" class="btn google" onClick={onClick}>
+      {/* White with an edge, which shows on a dark panel and on a light one. */}
+      <button type="button" class="btn white" onClick={onClick}>
         Copy link
       </button>
       <p role="status">

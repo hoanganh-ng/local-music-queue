@@ -2,8 +2,11 @@
 import { render } from "preact";
 import { App } from "../src/app.tsx";
 import type { Environment } from "../src/environment.ts";
+import { readPicture } from "../src/read-picture.ts";
+import type { SocketEvents } from "../src/room-connection.ts";
 import "../src/style/main.css";
 import "./switches.css";
+import { sceneNow } from "./room-scenes.ts";
 import { type Scene, scenes } from "./scenes.ts";
 import { Switches } from "./switches.tsx";
 
@@ -27,28 +30,49 @@ function storageWith(rooms: NonNullable<Scene["remembered"]>): Storage {
   };
 }
 
+/** The other end of the page's connection, as far as the scene says. */
+function openRoom(shown: Scene, events: SocketEvents) {
+  const { closes, view, heard, drops } = shown;
+  const tell = (message: object) => events.received(JSON.stringify(message));
+  if (closes !== undefined) window.setTimeout(() => events.closed(closes), 50);
+  if (view !== undefined) {
+    window.setTimeout(() => {
+      events.opened();
+      tell({ type: "welcome", who: "person-1", expiresAt: 1, now: sceneNow });
+      tell({ type: "room", view });
+      if (drops) events.closed(1006);
+    }, 50);
+  }
+  const send = (text: string) => {
+    for (const message of heard?.(JSON.parse(text)) ?? []) {
+      window.setTimeout(() => tell(message), 10);
+    }
+  };
+  return { send, close: () => {} };
+}
+
 function environmentFor(shown: Scene): Environment {
   return {
     fetch: async (path, init) => {
       const [status, body] = shown.cloud[`${init?.method ?? "GET"} ${path}`] ?? [404];
       return new Response(body === undefined ? null : JSON.stringify(body), { status });
     },
-    openSocket: (_room, _deliberate, events) => {
-      const { closes } = shown;
-      if (closes !== undefined) window.setTimeout(() => events.closed(closes), 50);
-      return { send: () => {}, close: () => {} };
-    },
+    openSocket: (_room, _deliberate, events) => openRoom(shown, events),
     copy: async () => {},
-    readPicture: async () => {
-      throw new Error("The gallery loads no pictures");
-    },
+    // Room scenes show real songs, or their colours could not be judged.
+    readPicture:
+      shown.view === undefined
+        ? async () => {
+            throw new Error("This scene loads no pictures");
+          }
+        : readPicture,
     // At once, so that nobody waits three seconds to see a speaker found offline.
     later: (_ms, run) => {
       if (shown.isHeld) return () => {};
       const timer = window.setTimeout(run, 50);
       return () => window.clearTimeout(timer);
     },
-    now: Date.now,
+    now: shown.view === undefined ? Date.now : () => sceneNow,
     random: Math.random,
     storage: storageWith(shown.remembered ?? []),
     channel: { announceSignOut: () => {}, onSignedOut: () => () => {}, close: () => {} },
@@ -57,23 +81,24 @@ function environmentFor(shown: Scene): Environment {
 }
 
 /** Does what a person would, once the page offers it. */
-function act(shown: Scene, tries = 50): void {
-  const { typed, press } = shown;
+function act(shown: Scene, presses: readonly string[], tries = 50): void {
+  const [press, ...rest] = presses;
   if (press === undefined) return;
   const button = [...document.querySelectorAll("button")].find(
     (each) => each.textContent === press,
   );
   if (button === undefined || button.disabled) {
-    if (tries > 0) window.setTimeout(() => act(shown, tries - 1), 40);
+    if (tries > 0) window.setTimeout(() => act(shown, presses, tries - 1), 40);
     return;
   }
   const label = [...document.querySelectorAll("label")].find(
-    (each) => each.textContent === typed?.[0],
+    (each) => each.textContent === shown.typed?.[0],
   );
-  if (typed !== undefined && label?.control instanceof HTMLInputElement) {
-    label.control.value = typed[1];
+  if (shown.typed !== undefined && label?.control instanceof HTMLInputElement) {
+    label.control.value = shown.typed[1];
   }
   button.click();
+  window.setTimeout(() => act(shown, rest), 40);
 }
 
 const root = document.getElementById("app");
@@ -87,5 +112,5 @@ if (root !== null && scene !== undefined) {
     </>,
     root,
   );
-  act(scene);
+  act(scene, [...(scene.press === undefined ? [] : [scene.press]), ...(scene.after ?? [])]);
 }

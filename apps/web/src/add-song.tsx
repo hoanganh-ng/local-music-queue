@@ -1,42 +1,92 @@
 import type { RoomView } from "@lmq/core/usecases/room-view.ts";
+import { useId, useLayoutEffect, useRef } from "preact/hooks";
+import { Icon } from "./icon.tsx";
+import { isPanelOpen } from "./panel-words.ts";
+import { ResultsPanel } from "./results-panel.tsx";
 import type { RoomConnection } from "./room-connection.ts";
 import { submitted } from "./submitted.ts";
 
-export function AddSong({ connection, view }: { connection: RoomConnection; view: RoomView }) {
-  const { lookup, unanswered } = connection.state;
-  if (!view.actions.includes("search")) return null;
+type Props = {
+  connection: RoomConnection;
+  view: RoomView;
+  field: preact.RefObject<HTMLInputElement | null>;
+};
+
+/** The field for a link, with the results under it. */
+export function AddSong({ connection, view, field }: Props) {
+  const id = useId();
+  const { status, unanswered } = connection.state;
+  const isAway = !view.isSpeakerOnline || status === "connecting";
+  const { area, close } = useClosing(connection, field);
   return (
-    <section>
-      <h2>Add a song</h2>
+    <div class="field" ref={area}>
       <form
+        class="find pill is-edged"
         onSubmit={(event) => {
           const link = submitted(event);
           if (link !== "") connection.ask(link);
         }}
       >
-        <label>
-          YouTube link <input type="url" autocomplete="off" required />
-        </label>{" "}
-        <button type="submit" disabled={!view.isSpeakerOnline || unanswered.includes("ask-link")}>
-          Look up
+        <div>
+          <label for={id}>Add a song</label>
+          <input
+            id={id}
+            ref={field}
+            type="text"
+            inputmode="url"
+            autocomplete="off"
+            placeholder={isAway ? "Not available right now" : "Paste a YouTube link"}
+            disabled={isAway}
+          />
+        </div>
+        {/* Not `disabled` while looking up, which would drop the focus. */}
+        <button
+          type="submit"
+          class="btn main"
+          aria-label="Find"
+          disabled={isAway}
+          aria-disabled={unanswered.includes("ask-link") || undefined}
+        >
+          <Icon name="search" />
+          <span class="wide">Find</span>
         </button>
       </form>
-      {lookup?.status === "found" && view.actions.includes("add-song") && (
-        <ul>
-          {lookup.videos.map((video) => (
-            <li key={video.videoId}>
-              {video.title} ({video.channel}){" "}
-              <button
-                type="button"
-                disabled={unanswered.includes("add-song")}
-                onClick={() => connection.add(video.videoId)}
-              >
-                Add
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+      <ResultsPanel connection={connection} view={view} close={close} />
+    </div>
   );
+}
+
+/** Close, Escape and a press outside put the results away and empty the field. */
+function useClosing(connection: RoomConnection, field: preact.RefObject<HTMLInputElement | null>) {
+  const area = useRef<HTMLDivElement>(null);
+  const isOpen = isPanelOpen(connection.state);
+  const close = (isFocusWanted: boolean) => {
+    connection.dismiss();
+    if (field.current !== null) field.current.value = "";
+    if (isFocusWanted) field.current?.focus();
+  };
+
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    const onClick = (event: Event) => {
+      // The path as it was when pressed: what was pressed may be gone by now.
+      const isInside = event
+        .composedPath()
+        .some((each) => each === area.current || each instanceof HTMLDialogElement);
+      if (!isInside) close(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      // In a dialog, Escape is the dialog's.
+      if (event.key === "Escape" && document.querySelector("dialog[open]") === null) close(true);
+    };
+    // On the way down, so that the results are gone before the pressed control acts.
+    document.addEventListener("click", onClick, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [isOpen, connection]);
+
+  return { area, close };
 }

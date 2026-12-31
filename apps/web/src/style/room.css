@@ -1,0 +1,283 @@
+/* Room: a bar that is always in reach, the current song on the left, the queue on the right. */
+.top,
+.page {
+  display: grid;
+  grid-template-columns: minmax(340px, 43%) minmax(0, 1fr);
+}
+
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  align-items: center;
+  padding: 12px 0 8px;
+  background: var(--bg);
+  transition: background-color 0.6s;
+}
+
+.top .id {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-left: 32px;
+  color: var(--soft);
+}
+
+.top .word {
+  color: var(--ink);
+  font-size: 30px;
+}
+
+.top .home-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.top .id strong {
+  color: var(--ink);
+  letter-spacing: 0.06em;
+}
+
+.adding {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 24px 0 20px;
+}
+
+.adding > .btn {
+  margin-left: auto;
+}
+
+.strip .notice {
+  margin: 4px 24px 8px 12px;
+}
+
+.strip .icon {
+  width: 48px;
+  height: 48px;
+  padding: 11px;
+  border-radius: 24px;
+  background: var(--ink);
+  color: var(--bg);
+}
+
+/* The music side: one rounded panel that stays put while the list scrolls. */
+.now {
+  position: sticky;
+  top: 90px;
+  align-self: start;
+  min-width: 0;
+  min-height: calc(100vh - 102px);
+  margin: 4px 0 12px 12px;
+  padding: 28px 32px 32px;
+  overflow: hidden;
+  border-radius: 36px;
+  background: var(--side);
+  color: var(--white-field);
+  transition:
+    background-color 0.6s,
+    opacity 0.2s;
+}
+
+.room:has(.notice) .now {
+  min-height: calc(100vh - 200px);
+}
+
+.now > :not(.haze) {
+  position: relative;
+  max-width: 600px;
+  margin-inline: auto;
+}
+
+.haze {
+  position: absolute;
+  inset: -70px;
+  width: calc(100% + 140px);
+  height: calc(100% + 140px);
+  object-fit: cover;
+  filter: blur(44px) saturate(1.6) brightness(0.5);
+  opacity: 0.62;
+}
+
+.now .song-picture.is-large {
+  height: auto;
+  max-height: 44vh;
+  background: var(--side-raised);
+  box-shadow: 0 14px 40px var(--lift);
+}
+
+.room:has(.notice) .now .song-picture.is-large {
+  max-height: 30vh;
+}
+
+.what {
+  margin-block: 22px 18px;
+}
+
+.now h1 {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: clamp(30px, 3.6vw, 48px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.now p {
+  margin-top: 6px;
+  color: var(--on-side-soft);
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.bar {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--track);
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: var(--white-field);
+}
+
+.time {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  color: var(--on-side-soft);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.first {
+  padding-top: 9vh;
+}
+
+.now .first h1 {
+  font-size: clamp(40px, 5vw, 68px);
+}
+
+.now .first p {
+  margin-top: 14px;
+  font-size: 19px;
+}
+
+.first .sleeves {
+  height: 170px;
+  margin-bottom: 34px;
+}
+
+.first .sleeves i {
+  top: 14px;
+  width: 240px;
+  height: 136px;
+  border-radius: 26px;
+}
+
+.first .sleeves i:nth-child(2) {
+  left: 66px;
+}
+
+.first .sleeves i:nth-child(3) {
+  left: 136px;
+}
+
+@media (max-width: 860px) {
+  .top,
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .top {
+    gap: 8px;
+    padding-top: 10px;
+  }
+
+  .top .id {
+    justify-content: space-between;
+    padding: 0 16px;
+  }
+
+  .adding {
+    padding: 0 8px;
+  }
+
+  .strip .notice {
+    margin: 4px 8px 8px;
+  }
+
+  .now,
+  .room:has(.notice) .now {
+    position: relative;
+    top: 0;
+    min-height: 0;
+    margin: 4px 8px 0;
+    padding: 16px;
+    border-radius: 28px;
+  }
+
+  .is-finding .now {
+    opacity: 0.22;
+  }
+
+  .song-top {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 14px;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+
+  .what {
+    margin-block: 0;
+  }
+
+  .now .song-picture.is-large {
+    border-radius: 16px;
+  }
+
+  .now h1 {
+    font-size: 23px;
+  }
+
+  .now p {
+    margin-top: 2px;
+    font-size: 15px;
+  }
+
+  .first {
+    padding: 12px 0;
+  }
+
+  /* The covers in their usual size, which fit a phone. */
+  .first .sleeves {
+    height: 120px;
+    margin-bottom: 20px;
+  }
+
+  .first .sleeves i {
+    top: 10px;
+    width: 160px;
+    height: 92px;
+    border-radius: 20px;
+  }
+
+  .first .sleeves i:nth-child(2) {
+    left: 46px;
+  }
+
+  .first .sleeves i:nth-child(3) {
+    left: 96px;
+  }
+}

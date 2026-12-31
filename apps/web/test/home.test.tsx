@@ -3,7 +3,7 @@ import { render } from "preact";
 import { afterEach, expect, test } from "vitest";
 import type { Environment } from "../src/environment.ts";
 import { HomePage } from "../src/home-page.tsx";
-import { roomView, song, until } from "./stand-ins.ts";
+import { play, roomView, until } from "./stand-ins.ts";
 import { type Answer, tab } from "./tab.tsx";
 
 afterEach(() => {
@@ -285,6 +285,7 @@ test("starting a room opens it by ID, then shows its code in the address", async
   await until(() => window.location.pathname === "/r/ABCDEF");
   expect(localStorage.getItem("rooms")).toContain("room-9");
   expect(page.sockets).toHaveLength(1);
+  await page.click("Invite");
   await page.click("Copy link");
   expect(page.copied).toEqual([`${window.location.origin}/r/ABCDEF`]);
 });
@@ -355,7 +356,7 @@ test("signing out in one tab closes the other", async () => {
   const room = tab("/r/ABCDEF", { "POST /api/join": [200, { room: "room-1" }] });
   const socket = await room.socket();
   socket.accept();
-  await until(() => room.button("Look up") !== undefined);
+  await until(() => room.button("Find") !== undefined);
   const home = tab("/", { "GET /api/speaker": unpaired, "POST /auth/sign-out": [204] });
   await home.click("Sign out");
   await until(() => socket.isClosed);
@@ -408,12 +409,9 @@ test("going back from a room takes Home's own colour again", async () => {
   );
   await page.click("Start room");
   const socket = await page.socket();
-  const playing = { play: "play-1", isStarting: false, positionSeconds: 0, measuredAt: 1 };
-  const current = { ...song("Red Song", "Anh"), ...playing };
-  socket.accept("person-1", roomView({ current }));
+  socket.accept("person-1", roomView({ current: play({ title: "Red Song" }) }));
   await until(() => window.location.pathname === "/r/ABCDEF");
-  // Task 6 makes the Room page take this colour. Until then it is set here.
-  document.documentElement.style.setProperty("--h", "28");
+  await until(() => document.documentElement.style.getPropertyValue("--h") === "28");
   // The app starts listening for Back only after its first paint.
   await new Promise((resolve) => setTimeout(resolve, 50));
   window.history.replaceState(null, "", "/");

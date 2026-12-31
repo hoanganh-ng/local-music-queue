@@ -47,7 +47,7 @@ export function SignIn({ returnPath, isHeldBack, insist, link, code, copy }: Pro
   return (
     <form action="/auth/google/start">
       <input type="hidden" name="return" value={returnPath} />
-      <button type="submit" class="btn google" ref={button}>
+      <button type="submit" class="btn white" ref={button}>
         <Icon name="google" />
         Continue with Google
       </button>

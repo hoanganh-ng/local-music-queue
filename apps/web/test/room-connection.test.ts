@@ -1,9 +1,8 @@
-import type { PlayView } from "@lmq/core/usecases/room-view.ts";
 import { expect, test } from "vitest";
 import { elapsedSeconds } from "../src/progress.ts";
 import { RoomConnection } from "../src/room-connection.ts";
 import { Clock } from "./clock.ts";
-import { roomView, StandInSocket, song, until, video } from "./stand-ins.ts";
+import { play, roomView, StandInSocket, until, video } from "./stand-ins.ts";
 
 const LINK = "https://youtu.be/A1b2C3d4E_5";
 
@@ -139,7 +138,8 @@ test("a refused action is shown and never repeated", () => {
   connection.add(video().videoId);
   const [add] = adds(socket());
   socket().tell({ type: "answer", command: add?.command ?? "", refused: "limit-reached" });
-  expect(connection.state.refused).toEqual({ action: "add-song", reason: "limit-reached" });
+  const full = { action: "add-song", reason: "limit-reached", videoId: video().videoId };
+  expect(connection.state.refused).toEqual(full);
   expect(connection.state.lookup?.status).toBe("found");
   socket(1).drop();
   clock.advance(1_000);
@@ -227,7 +227,7 @@ test.each([null, "limit-reached"])(
     socket(2).tell({ type: "answer", command: adds(socket(2))[0]?.command ?? "", refused });
     expect(connection.state.lookup).toBeNull();
     expect(connection.state.refused).toEqual(
-      refused === null ? null : { action: "add-song", reason: refused },
+      refused === null ? null : { action: "add-song", reason: refused, videoId: video().videoId },
     );
   },
 );
@@ -237,7 +237,8 @@ test("a refusal says which action it was about", () => {
   connection.add(video().videoId);
   const command = adds(socket())[0]?.command ?? "";
   socket().tell({ type: "answer", command, refused: "limit-reached" });
-  expect(connection.state.refused).toEqual({ action: "add-song", reason: "limit-reached" });
+  const full = { action: "add-song", reason: "limit-reached", videoId: video().videoId };
+  expect(connection.state.refused).toEqual(full);
   connection.dismiss();
   expect(connection.state.refused).toBeNull();
 });
@@ -261,10 +262,9 @@ test("a computer whose clock is wrong still knows the cloud's time", () => {
   socket().tell({ type: "welcome", who: "person-1", expiresAt: 1, now: cloudNow });
   socket().tell({ type: "room", view: roomView() as never });
   expect(connection.state.cloudAheadMs).toBe(120_000);
-  const play = { ...song("Song", null), play: "play-1", isStarting: false };
-  const view = { ...play, positionSeconds: 0, measuredAt: cloudNow - 30_000 };
+  const current = play({ measuredAt: cloudNow - 30_000 });
   const now = clock.now() + connection.state.cloudAheadMs;
-  expect(elapsedSeconds(view as unknown as PlayView, false, now)).toBe(30);
+  expect(elapsedSeconds(current, false, now)).toBe(30);
   socket(1).drop();
   expect(connection.state.cloudAheadMs).toBe(120_000);
   clock.advance(1_000);

@@ -78,9 +78,16 @@ export function tab(path: string, routes: Record<string, Route> = {}, browser: B
   const field = (label: string) =>
     [...root.querySelectorAll("label")].find((each) => each.textContent?.startsWith(label))
       ?.control as HTMLInputElement | null | undefined;
-  const click = async (name: string) => {
-    await until(() => button(name)?.disabled === false);
-    button(name)?.click();
+  /** "dialog" presses the one in the open dialog, where a button's words are used twice. */
+  const click = async (name: string, inside?: "dialog") => {
+    const found = () =>
+      inside === undefined
+        ? button(name)
+        : [...root.querySelectorAll<HTMLButtonElement>("dialog[open] button")].find(
+            (each) => each.textContent === name,
+          );
+    await until(() => found()?.disabled === false);
+    found()?.click();
   };
   const submit = async (label: string, value: string, name: string) => {
     await until(() => field(label) != null);

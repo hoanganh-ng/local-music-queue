@@ -51,7 +51,7 @@ export function RoomPage({ environment, target, showCode, onRefused }: Props) {
     return <Panel environment={environment} heading="Connecting…" />;
   }
   return (
-    <RoomContents connection={connection} view={connection.state.view} copy={environment.copy} />
+    <RoomContents connection={connection} view={connection.state.view} environment={environment} />
   );
 }
 

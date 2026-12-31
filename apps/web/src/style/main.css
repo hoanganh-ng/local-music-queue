@@ -2,6 +2,9 @@
 @import "./controls.css";
 @import "./home.css";
 @import "./one-panel.css";
+@import "./room.css";
+@import "./results.css";
+@import "./queue.css";
 
 *,
 *::before,
