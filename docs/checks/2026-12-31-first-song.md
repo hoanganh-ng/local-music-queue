@@ -9,6 +9,7 @@
 | Step | Result |
 |---|---|
 | Sign in with Google, two personal accounts | Works, after the client secret on Cloudflare was corrected |
+| Sign in with a work Google account, tried later the same day | Works, as reported by the Product Owner |
 | Pair the player and start a room | Works |
 | Send the link through chat, join on the phone, add a song, hear it | Works |
 | A second song follows | By itself, with almost no silence. Judged by ear, not measured |
@@ -20,7 +21,7 @@
 
 ## Not checked
 
-- A work Google account, and an office computer or the office network.
+- An office computer or the office network.
 - The silence between two songs, in seconds.
 - A laptop that sleeps while the page is open.
 - The usage of Cloudflare's daily allowance: Task 12.
