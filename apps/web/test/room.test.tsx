@@ -971,16 +971,22 @@ test("the queue cannot be arranged while the connection is lost", async () => {
   expect(sent(next)).toEqual([]);
 });
 
-let clickedAt = 0;
+let clickedMs = 0;
 
 /**
  * A click as a browser reports it: `detail` counts a quick series, and is 0 for a key. A touch
  * screen may count every tap 1, so only the time since the last one tells a quick second tap.
  */
-function clicked(page: Tab, name: string, detail: number, afterMs = detail > 1 ? 100 : 1_000) {
-  clickedAt += afterMs;
-  const event = new MouseEvent("click", { bubbles: true, detail });
-  Object.defineProperty(event, "timeStamp", { value: clickedAt });
+function clicked(
+  page: Tab,
+  name: string,
+  detail: number,
+  afterMs = detail > 1 ? 100 : 1_000,
+  clientX = 0,
+) {
+  clickedMs += afterMs;
+  const event = new MouseEvent("click", { bubbles: true, detail, clientX });
+  Object.defineProperty(event, "timeStamp", { value: clickedMs });
   named(page, name)?.dispatchEvent(event);
 }
 
@@ -1578,6 +1584,22 @@ test("a series that the browser starts counting anew is still one press", async 
   expect(socket.actions).toHaveLength(1);
 });
 
+test("a slow double click that the browser counts is one press too", async () => {
+  const { page, socket } = await room({ ...dj, current: first });
+  clicked(page, "Skip", 1);
+  reply(socket, socket.actions[0]?.command ?? "");
+  await until(() => off(page, "Skip") === null);
+  clicked(page, "Skip", 2, 700); // some systems wait longer than the page does
+  expect(socket.actions).toHaveLength(1);
+});
+
+test("two buttons pressed quickly one after the other both count", async () => {
+  const { page, socket } = await room({ ...dj, current: first });
+  clicked(page, "Pause", 1);
+  clicked(page, "Skip", 1, 200, 90);
+  expect(socket.actions.map((each) => each.type)).toEqual(["pause-room", "skip-song"]);
+});
+
 test("a quick double tap on Remove removes one song, though another has moved there", async () => {
   const { page, socket } = await room({ ...arranging, waiting: three });
   clicked(page, "Remove Beta", 1);
@@ -1734,6 +1756,24 @@ test.each([
     const focus = vi.spyOn(title, "focus");
     show(socket, { current: first });
     await until(() => block(page, "Keep") === null);
+    expect(focus.mock.calls).toEqual([[{ preventScroll: stays }]]);
+  },
+);
+
+test.each([
+  ["a ring", true, false],
+  ["no ring, as after a tap", false, true],
+])(
+  "the focus of a removed song's button with %s scrolls only for the keyboard",
+  async (_, isRinged, stays) => {
+    const { page, socket } = await room({ ...arranging, waiting: [alpha] });
+    const remove = named(page, "Remove Alpha") as HTMLElement;
+    remove.focus();
+    vi.spyOn(remove, "matches").mockImplementation((s) => s === ":focus-visible" && isRinged);
+    const title = one(page, ".list h2") as HTMLElement;
+    const focus = vi.spyOn(title, "focus");
+    show(socket, arranging);
+    await until(() => queue(page).length === 0);
     expect(focus.mock.calls).toEqual([[{ preventScroll: stays }]]);
   },
 );

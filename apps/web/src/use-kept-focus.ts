@@ -1,6 +1,9 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 
-type Held = { button: Element; kind: string; key: string; place: number };
+type Held = { button: Element; isRinged: boolean; kind: string; key: string; place: number };
+
+/** A keyboard user is followed to where the focus goes. After a tap the page stays put. */
+const isRinged = (held: Element) => held.matches(":focus-visible");
 
 /**
  * Keeps the keyboard's focus in the list while rows move and go. A browser drops the focus of an
@@ -23,7 +26,7 @@ export function useKeptFocus() {
     // Else the nearest row with such a button: from the same place on, then back from there.
     const near = [same, ...rows.slice(held.place), ...rows.slice(0, held.place).reverse()];
     const target = near.map(button).find(Boolean) ?? section.current?.querySelector("h2");
-    if (target !== document.activeElement) target?.focus();
+    if (target !== document.activeElement) target?.focus({ preventScroll: !held.isRinged });
   });
 
   return section;
@@ -35,7 +38,8 @@ function heldIn(section: HTMLElement | null): Held | null {
   const kind = button?.getAttribute("data-kind");
   if (!section || !button || !row || !kind || !section.contains(row)) return null;
   const place = [...(row.parentElement?.children ?? [])].indexOf(row);
-  return { button, kind, key: row.getAttribute("data-key") ?? "", place };
+  const key = row.getAttribute("data-key") ?? "";
+  return { button, isRinged: isRinged(button), kind, key, place };
 }
 
 /**
@@ -47,8 +51,7 @@ export function useMusicFocus() {
   // Read while drawing, when the control is still there.
   const active = document.activeElement;
   const held = active && side.current?.contains(active) ? active : null;
-  // A keyboard user is followed to where the focus goes. After a tap the page stays put.
-  const isRinged = held?.matches(":focus-visible") ?? false;
+  const preventScroll = held !== null && !isRinged(held);
 
   useLayoutEffect(() => {
     const now = document.activeElement;
@@ -56,7 +59,7 @@ export function useMusicFocus() {
     if (held === null || held.isConnected || (now && now !== document.body && now !== held)) return;
     const own = side.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
     const target = own ?? side.current?.querySelector<HTMLElement>("h1");
-    target?.focus({ preventScroll: !isRinged });
+    target?.focus({ preventScroll });
   });
 
   return side;
