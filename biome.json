@@ -5,6 +5,7 @@
       "packages/**/*.ts",
       "apps/**/*.ts",
       "apps/**/*.tsx",
+      "apps/player/src/*.js",
       "!apps/cloud/worker-configuration.d.ts"
     ]
   },

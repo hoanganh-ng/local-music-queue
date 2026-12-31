@@ -28,132 +28,135 @@ const POSITION_MS = 5_000;
  *   | { call: "setVolume"; percent: number }} SoundCall
  */
 
-/**
- * @param {YoutubePlayer} player
- * @param {Clock} clock
- * @param {(event: Record<string, unknown>) => void} report
- */
-export function createSoundPage(player, clock, report) {
+export class SoundPage {
+  #player;
+  #clock;
+  #report;
   /** @type {string | null} */
-  let play = null;
-  let wantsPaused = false;
-  let started = false;
-  let finished = false;
-  let armed = false;
-  let lastState = -1;
+  #play = null;
+  #wantsPaused = false;
+  #hasStarted = false;
+  #lastState = -1;
+  /** Set once an event has come that can belong to this play and not to the one before it. */
+  #isArmed = false;
   /** @type {Record<string, unknown> | null} */
-  let outcome = null;
+  #outcome = null;
   /** @type {(() => void) | null} */
-  let cancelPosition = null;
+  #cancelPosition = null;
 
-  return {
-    /** @param {SoundCall} call */
-    obey(call) {
-      if (call.call === "setVolume") player.setVolume(call.percent);
-      else if (call.call === "play") start(call);
-      else if (call.call === "pause") pause();
-      else if (call.call === "resume") resume();
-      else if (call.call === "stop") stop();
-    },
-    /** @param {number} state */
-    stateChanged(state) {
-      if (play === null || finished) return;
-      if (!armed) {
-        if (state === ENDED) return;
-        armed = true;
-      }
-      lastState = state;
-      if (state === PLAYING) {
-        markStarted();
-        // YouTube ignores a pause while it is still loading.
-        if (wantsPaused) player.pauseVideo();
-      }
-      else if (state === PAUSED || state === CUED) held();
-      else if (state === ENDED && started) finish({ type: "ended", play });
-    },
-    /** @param {number} code */
-    failed(code) {
-      if (play === null || finished) return;
-      finish({ type: "failed", play, why: reasonFor(code) });
-    },
-  };
+  /**
+   * @param {YoutubePlayer} player
+   * @param {Clock} clock
+   * @param {(event: Record<string, unknown>) => void} report
+   */
+  constructor(player, clock, report) {
+    this.#player = player;
+    this.#clock = clock;
+    this.#report = report;
+  }
+
+  /** @param {SoundCall} call */
+  obey(call) {
+    if (call.call === "setVolume") this.#player.setVolume(call.percent);
+    else if (call.call === "play") this.#start(call);
+    else if (call.call === "pause") this.#pause();
+    else if (call.call === "resume") this.#resume();
+    else if (call.call === "stop") this.#stop();
+  }
+
+  /** @param {number} state */
+  stateChanged(state) {
+    if (this.#play === null || this.#outcome !== null) return;
+    if (!this.#isArmed && state === ENDED) return;
+    this.#isArmed = true;
+    this.#lastState = state;
+    if (state === PLAYING) {
+      this.#markStarted();
+      // YouTube ignores a pause while it is still loading.
+      if (this.#wantsPaused) this.#player.pauseVideo();
+    } else if (state === PAUSED || state === CUED) {
+      if (this.#wantsPaused) this.#markStarted();
+      else this.#player.playVideo();
+    } else if (state === ENDED && this.#hasStarted) {
+      this.#finish({ type: "ended", play: this.#play });
+    }
+  }
+
+  /** @param {number} code */
+  failed(code) {
+    if (this.#play === null || this.#outcome !== null) return;
+    this.#finish({ type: "failed", play: this.#play, why: reasonFor(code) });
+  }
 
   /** @param {Extract<SoundCall, { call: "play" }>} call */
-  function start(call) {
-    if (play === call.play && finished) {
-      // It arrives again only if the player missed how it finished.
-      if (outcome !== null) report(outcome);
+  #start(call) {
+    if (this.#play === call.play) {
+      // It arrives again after the stream broke. If it has finished, the player missed that.
+      if (this.#outcome !== null) this.#report(this.#outcome);
+      else if (call.isPaused) this.#pause();
+      else this.#resume();
       return;
     }
-    if (play === call.play) {
-      wantsPaused = call.isPaused;
-      if (call.isPaused) pause();
-      else resume();
-      return;
-    }
-    stopPosition();
-    play = call.play;
-    wantsPaused = call.isPaused;
-    started = false;
-    finished = false;
-    armed = false;
-    lastState = -1;
-    if (call.isPaused) player.cueVideoById(call.videoId, call.fromSeconds);
-    else player.loadVideoById(call.videoId, call.fromSeconds);
+    this.#clear(call.play);
+    this.#wantsPaused = call.isPaused;
+    if (call.isPaused) this.#player.cueVideoById(call.videoId, call.fromSeconds);
+    else this.#player.loadVideoById(call.videoId, call.fromSeconds);
   }
 
-  function pause() {
-    wantsPaused = true;
-    player.pauseVideo();
-    if (!started && (lastState === PAUSED || lastState === CUED)) markStarted();
+  #pause() {
+    this.#wantsPaused = true;
+    this.#player.pauseVideo();
+    if (this.#lastState === PAUSED || this.#lastState === CUED) this.#markStarted();
   }
 
-  function resume() {
-    wantsPaused = false;
-    player.playVideo();
+  #resume() {
+    this.#wantsPaused = false;
+    this.#player.playVideo();
   }
 
-  function stop() {
-    stopPosition();
-    play = null;
-    started = false;
-    finished = false;
-    armed = false;
-    player.stopVideo();
+  #stop() {
+    this.#clear(null);
+    this.#player.stopVideo();
   }
 
-  function held() {
-    if (wantsPaused) markStarted();
-    else player.playVideo();
+  /** @param {string | null} play */
+  #clear(play) {
+    this.#stopPosition();
+    this.#play = play;
+    this.#hasStarted = false;
+    this.#isArmed = false;
+    this.#lastState = -1;
+    this.#outcome = null;
   }
 
-  /** @param {Record<string, unknown>} event */
-  function finish(event) {
-    finished = true;
-    outcome = event;
-    stopPosition();
-    report(event);
+  #markStarted() {
+    if (this.#hasStarted || this.#play === null) return;
+    this.#hasStarted = true;
+    this.#report({ type: "started", play: this.#play });
+    this.#schedulePosition();
   }
 
-  function markStarted() {
-    if (started || play === null) return;
-    started = true;
-    report({ type: "started", play });
-    schedulePosition();
+  /** @param {Record<string, unknown>} outcome */
+  #finish(outcome) {
+    this.#outcome = outcome;
+    this.#stopPosition();
+    this.#report(outcome);
   }
 
-  function schedulePosition() {
-    stopPosition();
-    cancelPosition = clock.later(POSITION_MS, () => {
-      if (play === null || !started || finished) return;
-      report({ type: "position", play, seconds: player.getCurrentTime() });
-      schedulePosition();
+  #schedulePosition() {
+    this.#cancelPosition = this.#clock.later(POSITION_MS, () => {
+      this.#report({
+        type: "position",
+        play: this.#play,
+        seconds: this.#player.getCurrentTime(),
+      });
+      this.#schedulePosition();
     });
   }
 
-  function stopPosition() {
-    cancelPosition?.();
-    cancelPosition = null;
+  #stopPosition() {
+    this.#cancelPosition?.();
+    this.#cancelPosition = null;
   }
 }
 

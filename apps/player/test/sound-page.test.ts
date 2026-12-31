@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { createSoundPage } from "../src/sound-page-rules.js";
+import { SoundPage } from "../src/sound-page-rules.js";
 import { Clock } from "./clock.ts";
 
 type Call = [string, ...unknown[]];
@@ -30,7 +30,7 @@ function standIn() {
     },
     getCurrentTime: () => time,
   };
-  const page = createSoundPage(player, clock, (event) => {
+  const page = new SoundPage(player, clock, (event) => {
     reports.push(event);
   });
   return {

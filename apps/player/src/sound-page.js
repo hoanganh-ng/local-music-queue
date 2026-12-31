@@ -1,5 +1,5 @@
 // Types are checked by tsconfig.page.json, which has the DOM library.
-import { createSoundPage } from "./sound-page-rules.js";
+import { SoundPage } from "./sound-page-rules.js";
 
 /**
  * @typedef {{
@@ -20,7 +20,7 @@ const later = (/** @type {number} */ ms, /** @type {() => void} */ run) => {
   return () => clearTimeout(timer);
 };
 
-/** @type {ReturnType<typeof createSoundPage> | null} */
+/** @type {SoundPage | null} */
 let page = null;
 /** @type {unknown[]} */
 const pending = [];
@@ -47,7 +47,7 @@ function ready() {
     playerVars: { autoplay: 1, origin: location.origin },
     events: {
       onReady: () => {
-        page = createSoundPage(player, { later }, send);
+        page = new SoundPage(player, { later }, send);
         for (const call of pending.splice(0)) page.obey(/** @type {never} */ (call));
       },
       onStateChange: (/** @type {{ data: number }} */ event) => page?.stateChanged(event.data),
@@ -56,7 +56,8 @@ function ready() {
   });
 }
 
-/** @type {{ onYouTubeIframeAPIReady?: () => void }} */ (globalThis).onYouTubeIframeAPIReady = ready;
+/** @type {{ onYouTubeIframeAPIReady?: () => void }} */ (globalThis).onYouTubeIframeAPIReady =
+  ready;
 
 // Added here, because it must not be ready before the line above, and may fail to load.
 const youtube = document.createElement("script");
