@@ -1,0 +1,17 @@
+/* Out of the way of what is being looked at. */
+.switches {
+  position: fixed;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: 0 2px 8px var(--shade);
+}
+
+.switches select {
+  min-height: 44px;
+  background: var(--bg);
+}

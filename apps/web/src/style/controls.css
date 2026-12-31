@@ -76,6 +76,16 @@
   border-radius: 30px;
 }
 
+/* The white field is white in dark mode too, so its button must not turn pale there. */
+.pill:not(.is-edged) .btn.main {
+  background: var(--white-field-act);
+  color: var(--on-white-act);
+}
+
+.pill:not(.is-edged) .btn.main:hover:not(:disabled, [aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--white-field-act) 88%, var(--white-field-ink));
+}
+
 .pill:has(input:focus-visible) {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
@@ -99,12 +109,31 @@
 }
 
 .pill input::placeholder {
-  color: color-mix(in srgb, currentColor 55%, transparent);
+  color: var(--white-field-hint);
   opacity: 1;
 }
 
 .pill.is-edged input::placeholder {
   color: var(--soft);
+}
+
+/* The white field sits on the dark side, where the usual focus ring is faint. */
+.pill:not(.is-edged):has(input:focus-visible) {
+  outline-color: var(--white-field-focus);
+}
+
+/* Google's own button, on Home and on an invite. */
+.btn.google {
+  min-height: 60px;
+  border-radius: 30px;
+  background: var(--google);
+  color: var(--google-ink);
+  box-shadow: inset 0 0 0 1px var(--google-edge);
+  font-size: 18px;
+}
+
+.btn.google:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--google-hover);
 }
 
 dialog {

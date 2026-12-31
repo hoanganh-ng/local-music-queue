@@ -48,7 +48,21 @@
   --shade: light-dark(#0009, #0009);
   --white-field: light-dark(#fff, #fff);
   --white-field-ink: light-dark(#1b1b22, #1b1b22);
+  --white-field-hint: light-dark(#73737e, #73737e);
   --white-field-wrong: light-dark(#ffb4b0, #ffb4b0);
+  --white-field-focus: light-dark(#9fc0ff, #9fc0ff);
+  --white-field-act: light-dark(oklch(0.42 0.084 195), oklch(0.42 0.084 195));
+  --on-white-act: light-dark(#fff, #fff);
+  /* On the music side, beside white. */
+  --on-side-soft: light-dark(#eef6f6, #eef6f6);
+  --side-raised: light-dark(#ffffff29, #ffffff29);
+  --side-raised-hover: light-dark(#ffffff3b, #ffffff3b);
+  /* Google's button keeps the colours Google asks for. */
+  --google: light-dark(#fff, #fff);
+  --google-hover: light-dark(#f3f6f6, #f3f6f6);
+  --google-ink: light-dark(#1f1f1f, #1f1f1f);
+  --google-edge: light-dark(#747775, #747775);
+  --ready: light-dark(oklch(0.62 0.15 150), oklch(0.62 0.15 150));
   --sleeve-first: light-dark(oklch(0.86 0.09 195), oklch(0.86 0.09 195));
   --sleeve-second: light-dark(oklch(0.86 0.09 75), oklch(0.86 0.09 75));
   --sleeve-third: light-dark(oklch(0.86 0.09 20), oklch(0.86 0.09 20));

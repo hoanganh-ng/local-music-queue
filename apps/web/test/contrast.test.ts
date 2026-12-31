@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import theme from "../src/theme.css?raw";
+import theme from "../src/style/theme.css?raw";
 
 /** Red, green and blue from 0 to 1, as a screen gets them. */
 type Rgb = readonly [number, number, number];
@@ -43,17 +43,16 @@ function colour(name: string, mode: Mode, hue: number, strength: number): Rgb {
   }
   const half = (mode === "light" ? value.slice(0, comma) : value.slice(comma + 1)).trim();
   if (half.startsWith("#")) return fromHex(half);
-  const oklch = /^oklch\(\s*([\d.]+)\s+(calc\(.*\)|var\(--c\)|[\d.]+)\s+var\(--h\)\s*\)$/.exec(
-    half,
-  );
+  const oklch =
+    /^oklch\(\s*([\d.]+)\s+(calc\(.*\)|var\(--c\)|[\d.]+)\s+(var\(--h\)|[\d.]+)\s*\)$/.exec(half);
   if (oklch === null) throw new Error(`Cannot read --${name}: ${half}`);
-  const [, lightness = "", chroma = ""] = oklch;
+  const [, lightness = "", chroma = "", turn = ""] = oklch;
   const times = /^calc\(var\(--c\) \* ([\d.]+)\)$/.exec(chroma)?.[1];
   let amount = Number(chroma);
   if (chroma === "var(--c)") amount = strength;
   else if (times !== undefined) amount = strength * Number(times);
   if (Number.isNaN(amount)) throw new Error(`Cannot read --${name}: ${half}`);
-  return fromOklch(Number(lightness), amount, hue);
+  return fromOklch(Number(lightness), amount, turn === "var(--h)" ? hue : Number(turn));
 }
 
 const luminance = ([r, g, b]: Rgb) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
@@ -89,6 +88,10 @@ function pairs(mode: Mode, hue: number, strength: number): Pair[] {
     ["pale on side", pale, of("side"), 4.5],
     ["pale on hazed side", pale, hazed(of("side")), 4.5],
     ["bad on card", of("bad"), of("card"), 4.5],
+    // The white field of the dark side is the same in light and dark, and so is what is on it.
+    ["button on the white field", of("on-white-act"), of("white-field-act"), 4.5],
+    ["hint on the white field", of("white-field-hint"), of("white-field"), 4.5],
+    ["ring around the white field", of("white-field-focus"), of("side"), 3],
   ];
 }
 

@@ -26,7 +26,7 @@ export function App({ environment }: { environment: Environment }) {
     else window.history.replaceState(null, "", path);
   };
 
-  if (target === null) return <HomePage environment={environment} open={open} />;
+  if (target === null) return <HomePage environment={environment} open={open} refusal={null} />;
   return <RoomPage environment={environment} target={target} showCode={showCode} />;
 }
 
