@@ -548,7 +548,7 @@ test("signing out in one tab closes the other", async () => {
   const room = tab("/r/ABCDEF", { "POST /api/join": [200, { room: "room-1" }] });
   const socket = await room.socket();
   socket.accept();
-  await until(() => room.button("Find") !== undefined);
+  await until(() => room.button("Search") !== undefined);
   const home = tab("/", { "GET /api/speaker": unpaired, "POST /auth/sign-out": [204] });
   await home.click("Sign out");
   await until(() => socket.isClosed);

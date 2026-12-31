@@ -88,8 +88,22 @@ function scene(id: string, name: string, view: object, more: Room = {}): Scene {
   return { id, name, view, cloud, path: "/r/K7PX4M", isHeld: true, ...more };
 }
 
-const link = { typed: ["Add a song", "https://youtu.be/fJ9rUzIMcZQ"], press: "Find" } as const;
+const link = { typed: ["Add a song", "https://youtu.be/fJ9rUzIMcZQ"], press: "Search" } as const;
 const asking = { ...link, heard: answering(found) };
+const search = { ...link, typed: ["Add a song", "nhạc trẻ"] } as const;
+/** As many as a search shows, every other one with a long Vietnamese title. */
+const ten = [
+  ...found,
+  ...[
+    video("dQw4w9WgXcQ", "Nơi Này Có Anh | Official Music Video | Sơn Tùng M-TP", "Sơn Tùng", 280),
+    shape,
+    video("60ItHLz5WEA", "Hãy Trao Cho Anh ft. Snoop Dogg | Sơn Tùng M-TP", "Sơn Tùng", 245),
+    gangnam,
+    video("OPf0YbXqDm0", long, "Tuyển tập nhạc hay mỗi ngày cho dân văn phòng", 3723),
+    numb,
+    video("hLQl3WQQoQ0", "Ở Trọ Trần Gian, những ca khúc Trịnh Công Sơn hay nhất", "Ánh", 3900),
+  ].map((each) => ({ ...each, isLive: false })),
+];
 const full = { ...guest, ownWaiting: { count: 5, limit: 5 } };
 const failed = { ...guest, current: null, pausedBecause: "failures" };
 const failedOwner = { ...owner, current: null, pausedBecause: "failures" };
@@ -109,7 +123,9 @@ export const roomScenes: readonly Scene[] = [
     heard: answering(found.slice(0, 1)),
   }),
   scene("room-refused-link", "Room, refused link", guest, { ...link, heard: refusing }),
-  scene("room-looking", "Room, looking up", guest, link),
+  scene("room-searching", "Room, searching", guest, search),
+  scene("room-ten", "Room, ten results", guest, { ...search, heard: answering(ten) }),
+  scene("room-none", "Room, no results", guest, { ...search, heard: answering([]) }),
   scene("room-added", "Room, song added", guest, { ...asking, after: ["Add"] }),
   scene("room-limit", "Room, at the limit", full, asking),
   scene("room-empty", "Room, nothing playing", { ...guest, ...quiet }),

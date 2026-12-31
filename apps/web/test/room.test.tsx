@@ -30,10 +30,10 @@ function show(socket: StandInSocket, changes: Record<string, unknown>) {
   socket.tell({ type: "room", view: roomView(changes) as View as never });
 }
 
-/** Sends a link and answers its ID. */
-async function ask(page: Tab, socket: StandInSocket) {
+/** Sends words or a link and answers the lookup's ID. */
+async function ask(page: Tab, socket: StandInSocket, text = link) {
   const before = socket.actions.length;
-  await page.submit("Add a song", link, "Find");
+  await page.submit("Add a song", text, "Search");
   await until(() => socket.actions.length > before);
   return socket.actions.at(-1)?.command ?? "";
 }
@@ -190,7 +190,7 @@ test("a refused link is explained in the panel", async () => {
   const status = one(page, '.field [role="status"]');
   expect(status?.textContent).toBe("");
   const command = await ask(page, socket);
-  await until(() => panel(page).includes("Looking up the song…"));
+  await until(() => panel(page).includes("Searching…"));
   expect(page.button("Close")).toBeDefined();
   socket.tell({ type: "answer", command, refused: "not-a-video-link" });
   await until(() => panel(page).includes("That is not a link to a YouTube video."));
@@ -202,17 +202,17 @@ test("a lookup that fails or finds nothing is explained in the panel", async () 
   const first = await ask(page, socket);
   socket.tell({ type: "answer", command: first, refused: null });
   socket.tell({ type: "lookup-failed", lookup: first, reason: "player-failed" });
-  await until(() => panel(page).includes("The speaker could not look up that song."));
+  await until(() => panel(page).includes("The speaker could not search. Try again."));
   const second = await ask(page, socket);
   socket.tell({ type: "results", lookup: second, videos: [] });
   await until(() => panel(page).includes("Nothing was found."));
 });
 
-test("Find is off while a lookup is unanswered, and the field keeps its text", async () => {
+test("Search is off while a lookup is unanswered, and the field keeps its text", async () => {
   const { page, socket } = await room();
   await ask(page, socket);
-  await until(() => page.button("Find")?.getAttribute("aria-disabled") === "true");
-  expect(page.button("Find")?.disabled).toBe(false);
+  await until(() => page.button("Search")?.getAttribute("aria-disabled") === "true");
+  expect(page.button("Search")?.disabled).toBe(false);
   field(page)?.closest("form")?.requestSubmit();
   show(socket, { waiting: [song("Other", "Minh")] });
   await until(() => queue(page).length === 1);
@@ -230,7 +230,79 @@ test("finding another link replaces the results, typing alone does not", async (
   expect(rows(page)).toHaveLength(1);
   await ask(page, socket);
   await until(() => rows(page).length === 0);
-  expect(panel(page)).toContain("Looking up the song…");
+  expect(panel(page)).toContain("Searching…");
+});
+
+test("words are sent as typed and ten results can be added one after another", async () => {
+  const { page, socket } = await room();
+  const videos = Array.from({ length: 10 }, (_, n) => video(`Bài ${n + 1}`, `A1b2C3d4E_${n}`));
+  const lookup = await ask(page, socket, "sơn tùng");
+  expect(socket.actions[0]).toMatchObject({ type: "find", text: "sơn tùng" });
+  socket.tell({ type: "answer", command: lookup, refused: null });
+  socket.tell({ type: "results", lookup, videos });
+  await until(() => rows(page).length === 10);
+  for (const title of ["Bài 1", "Bài 3"]) {
+    named(page, `Add ${title}`)?.click();
+    await until(() => socket.actions.at(-1)?.type === "add-song");
+    answerAdd(socket);
+    await until(() => named(page, `Added ${title}`) !== undefined);
+  }
+  const added = socket.actions.flatMap((each) => (each.type === "add-song" ? [each.videoId] : []));
+  expect(added).toEqual(["A1b2C3d4E_0", "A1b2C3d4E_2"]);
+  expect(rows(page)).toHaveLength(10);
+  expect(named(page, "Added Bài 1")).toBeDefined();
+  expect(named(page, "Add Bài 2")).toBeDefined();
+});
+
+test("a search without results says that live streams are left out", async () => {
+  const { page, socket } = await room();
+  const lookup = await ask(page, socket, "lofi radio");
+  socket.tell({ type: "answer", command: lookup, refused: null });
+  socket.tell({ type: "results", lookup, videos: [] });
+  await until(() => panel(page) === "Nothing was found. Live streams are left out.");
+  expect(page.button("Close")).toBeDefined();
+});
+
+test("a new search replaces the results of the last one", async () => {
+  const { page, socket } = await room();
+  await found(page, socket, [video("Old One"), video("Old Two", "B1b2C3d4E_5")]);
+  const lookup = await ask(page, socket, "something else");
+  await until(() => panel(page).includes("Searching…"));
+  expect(rows(page)).toEqual([]);
+  socket.tell({ type: "answer", command: lookup, refused: null });
+  socket.tell({ type: "results", lookup, videos: [video("New One", "C1b2C3d4E_5")] });
+  await until(() => rows(page).length === 1);
+  expect(page.root.querySelector(".results")?.textContent).not.toContain("Old");
+});
+
+/** A screen of which the on-screen keyboard can take a part. */
+function screen(height: number) {
+  return Object.assign(new EventTarget(), { height, scale: 1 });
+}
+
+test("the results are told how much of the screen the keyboard leaves", async () => {
+  const seen = screen(800);
+  vi.stubGlobal("visualViewport", seen);
+  const { page, socket } = await room();
+  const height = () => document.documentElement.style.getPropertyValue("--seen");
+  expect(height()).toBe("");
+  await found(page, socket);
+  await until(() => height() === "800px");
+  seen.height = 420;
+  seen.dispatchEvent(new Event("resize"));
+  expect(height()).toBe("420px");
+  // Zooming in shows less of the page, but takes none of the screen away.
+  Object.assign(seen, { height: 210, scale: 2 });
+  seen.dispatchEvent(new Event("resize"));
+  expect(height()).toBe("420px");
+  await page.click("Close");
+  await until(() => height() === "");
+  vi.unstubAllGlobals();
+});
+
+test("the words about searching", () => {
+  expect(wordsFor("search-again")).toBe("Search again, then add the song.");
+  expect(wordsFor("too-many-lookups")).toBe("Too many searches. Wait a minute.");
 });
 
 test("at the limit Add is off and the page says why", async () => {
@@ -312,8 +384,8 @@ test("a queue that had the focus hands it to the field", async () => {
 const isOff = (page: Tab) => [
   field(page)?.readOnly,
   field(page)?.getAttribute("aria-disabled"),
-  page.button("Find")?.getAttribute("aria-disabled"),
-  field(page)?.disabled || page.button("Find")?.disabled,
+  page.button("Search")?.getAttribute("aria-disabled"),
+  field(page)?.disabled || page.button("Search")?.disabled,
 ];
 
 test("adding is not available while the speaker is away or the connection is lost", async () => {
@@ -323,26 +395,28 @@ test("adding is not available while the speaker is away or the connection is los
   show(socket, {});
   await until(() => field(page)?.readOnly === false);
   expect(isOff(page)).toEqual([false, null, null, false]);
-  expect(field(page)?.placeholder).toBe("Paste a YouTube link");
-  expect([field(page)?.type, field(page)?.inputMode]).toEqual(["text", "url"]);
+  expect(field(page)?.placeholder).toBe("Search or paste a link");
+  expect(field(page)?.type).toBe("text");
+  expect(field(page)?.getAttribute("enterkeyhint")).toBe("search");
+  expect(field(page)?.hasAttribute("inputmode")).toBe(false);
   socket.drop();
   await until(() => field(page)?.readOnly === true);
   expect(isOff(page)).toEqual([true, "true", "true", false]);
 });
 
-test.each(["Add a song", "Find"])("%s keeps the focus when the speaker goes", async (which) => {
+test.each(["Add a song", "Search"])("%s keeps the focus when the speaker goes", async (which) => {
   const { page, socket } = await room();
   const input = field(page);
   if (input == null) throw new Error("No field");
   input.value = link;
-  const held = which === "Find" ? page.button("Find") : input;
+  const held = which === "Search" ? page.button("Search") : input;
   held?.focus();
   show(socket, { isSpeakerOnline: false });
   await until(() => input.placeholder === "Not available right now");
   expect(document.activeElement).toBe(held);
   expect(isOff(page)[3]).toBe(false);
   input.closest("form")?.requestSubmit();
-  page.button("Find")?.click();
+  page.button("Search")?.click();
   expect(socket.actions).toEqual([]);
 });
 
@@ -539,7 +613,7 @@ test("controls that do not work yet are absent", async () => {
   const names = [...page.root.querySelectorAll("button, input")].map(
     (each) => each.getAttribute("aria-label") ?? each.textContent,
   );
-  for (const absent of ["Skip", "Pause", "Remove", "Unpair", "Search", "Move"]) {
+  for (const absent of ["Skip", "Pause", "Remove", "Unpair", "Move"]) {
     expect(names.filter((name) => name?.includes(absent))).toEqual([]);
   }
   expect(page.root.querySelector('input[type="range"], [role="switch"]')).toBeNull();
@@ -590,7 +664,7 @@ const iconOf = (page: Tab, name: string) => {
 
 test("icon buttons keep their names", async () => {
   const { page, socket } = await room(owner);
-  expect(iconOf(page, "Find")).toEqual([true, "Find", true]);
+  expect(iconOf(page, "Search")).toEqual([true, "Search", true]);
   // These open to show their words, so they need no tooltip.
   expect(iconOf(page, "Invite")).toEqual([true, null, true]);
   expect(iconOf(page, "End room")).toEqual([true, null, true]);

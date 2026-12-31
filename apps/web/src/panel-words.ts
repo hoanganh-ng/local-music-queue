@@ -49,9 +49,10 @@ export function panelWords(state: RoomState, { count, limit }: RoomView["ownWait
 }
 
 function lookupWords({ lookup }: RoomState): string[] {
-  if (lookup?.status === "asking") return ["Looking up the song…"];
+  if (lookup?.status === "asking") return ["Searching…"];
   if (lookup?.status === "failed") return [wordsFor(lookup.reason)];
-  if (lookup?.status === "found" && lookup.videos.length === 0) return ["Nothing was found."];
+  if (lookup?.status === "found" && lookup.videos.length === 0)
+    return ["Nothing was found. Live streams are left out."];
   return [];
 }
 

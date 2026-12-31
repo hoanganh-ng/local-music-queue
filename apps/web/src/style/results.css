@@ -37,13 +37,35 @@
   top: calc(100% + 8px);
   right: 0;
   left: 0;
-  max-height: calc(100vh - 110px);
-  padding: 10px 16px 16px;
+  /* `--seen` is what a phone's keyboard leaves of the screen. */
+  max-height: calc(var(--seen, 100vh) - 110px);
+  padding: 0 16px 16px;
   overflow: auto;
+  /* At the end of the results, the page behind stays where it is. */
+  overscroll-behavior: contain;
+  /* A row that gets the focus is not left under the heading. */
+  scroll-padding-top: 64px;
   border: 2px solid var(--edge);
   border-radius: 32px;
   background: var(--raised);
   box-shadow: 0 24px 70px var(--lift);
+}
+
+/* A mouse's scrollbar would cut across the rounded corners, so it stops short of them. */
+@media (pointer: fine) {
+  .results::-webkit-scrollbar {
+    width: 14px;
+  }
+
+  .results::-webkit-scrollbar-track {
+    margin-block: 26px;
+  }
+
+  .results::-webkit-scrollbar-thumb {
+    border: 4px solid transparent;
+    border-radius: 7px;
+    background: var(--edge) padding-box;
+  }
 }
 
 .find.pill .btn {
@@ -51,8 +73,13 @@
   padding: 0;
 }
 
+/* Stays while the rows scroll, so that Close is always in reach. */
 .results .head {
-  padding-left: 8px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px 0 0 8px;
+  background: var(--raised);
 }
 
 .results .head .btn {
@@ -118,8 +145,12 @@
   }
 
   .results {
-    max-height: calc(100vh - 170px);
-    padding: 8px 8px 12px;
+    max-height: calc(var(--seen, 100vh) - 170px);
+    padding: 0 8px 12px;
+  }
+
+  .results .head {
+    padding-top: 8px;
   }
 
   /* The panel is only as wide as the field: a small picture leaves the words their room. */

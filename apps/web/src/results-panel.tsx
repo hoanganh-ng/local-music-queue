@@ -1,4 +1,5 @@
 import type { RoomView } from "@lmq/core/usecases/room-view.ts";
+import { useLayoutEffect } from "preact/hooks";
 import { Icon } from "./icon.tsx";
 import { isPanelOpen, panelWords } from "./panel-words.ts";
 import { ResultRow } from "./result-row.tsx";
@@ -15,6 +16,7 @@ export function ResultsPanel({ connection, view, close }: Props) {
   const isOpen = isPanelOpen(state);
   const words = panelWords(state, view.ownWaiting);
   const videos = state.lookup?.status === "found" ? state.lookup.videos : [];
+  useSeenHeight(isOpen);
   return (
     <div class={isOpen ? "results" : undefined}>
       {isOpen && (
@@ -60,4 +62,22 @@ export function ResultsPanel({ connection, view, close }: Props) {
       )}
     </div>
   );
+}
+
+/** A phone's keyboard covers the bottom of a page without changing the page's height, so the
+    panel is told how much of the screen can still be seen. */
+function useSeenHeight(isOpen: boolean) {
+  useLayoutEffect(() => {
+    const seen = window.visualViewport;
+    if (!isOpen || !seen) return;
+    const { style } = document.documentElement;
+    // Times the scale, so that zooming in does not shrink the panel.
+    const tell = () => style.setProperty("--seen", `${Math.round(seen.height * seen.scale)}px`);
+    tell();
+    seen.addEventListener("resize", tell);
+    return () => {
+      seen.removeEventListener("resize", tell);
+      style.removeProperty("--seen");
+    };
+  }, [isOpen]);
 }
