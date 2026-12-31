@@ -459,6 +459,7 @@ test("one start that cannot be settled does not hold up another, and is tried ag
   expect(w.registry.starting).toEqual([]);
   expect(places(w)).toEqual([]);
 });
+
 test("a speaker is reported as unpaired, waiting, away or in a room", async () => {
   const unpaired = new World();
   expect(await readSpeaker(unpaired.deps, owner.id)).toEqual({

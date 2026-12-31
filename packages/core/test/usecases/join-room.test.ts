@@ -374,6 +374,7 @@ test("a view counts the reader's own waiting songs", async () => {
   await fillQueue(p);
   expect((await viewOf(p, ann)).ownWaiting).toEqual({ count: 1, limit: 5 });
 });
+
 test("a view shows the songs, whose they are and what the reader may remove", async () => {
   const p = await party();
   await p.join(ann);
