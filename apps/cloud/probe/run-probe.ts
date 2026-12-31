@@ -1,8 +1,12 @@
 import { randomUUID } from "node:crypto";
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 import * as v from "valibot";
 import { crowd, follow, type Plan, party, type Step } from "./schedule.ts";
 import { Counts, type Site, StandInGuest, StandInPlayer } from "./stand-ins.ts";
+
+// Node gives up on an address after 250 ms, which a single lost packet exceeds.
+setDefaultAutoSelectFamilyAttemptTimeout(8_000);
 
 /** Any valid IDs: nothing here contacts YouTube. */
 const videos = ["probe-song1", "probe-song2", "probe-song3", "probe-song4", "probe-song5"];

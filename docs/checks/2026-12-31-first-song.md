@@ -24,4 +24,4 @@
 - An office computer or the office network.
 - The silence between two songs, in seconds.
 - A laptop that sleeps while the page is open.
-- The usage of Cloudflare's daily allowance: Task 12.
+- The usage of Cloudflare's daily allowance: see [early usage check](2026-12-31-early-usage.md).
