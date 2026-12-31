@@ -20,5 +20,22 @@
     "PUBLIC_URL": "https://music-queue.somestuffs.workers.dev",
     "GOOGLE_CLIENT_ID": "41890163747-bbn3hoikqmiqij672eso84vaf411pmjh.apps.googleusercontent.com"
   },
-  "secrets": { "required": ["GOOGLE_CLIENT_SECRET", "SESSION_KEY"] }
+  "secrets": { "required": ["GOOGLE_CLIENT_SECRET", "SESSION_KEY"] },
+  "env": {
+    // A temporary copy for measuring usage with scripted guests. Deleted after each run.
+    "probe": {
+      "name": "music-queue-probe",
+      "durable_objects": {
+        "bindings": [
+          { "name": "ROOMS", "class_name": "RoomObject" },
+          { "name": "REGISTRY", "class_name": "RegistryObject" }
+        ]
+      },
+      "vars": {
+        "PUBLIC_URL": "https://music-queue-probe.somestuffs.workers.dev",
+        "GOOGLE_CLIENT_ID": "none"
+      },
+      "secrets": { "required": ["SESSION_KEY"] }
+    }
+  }
 }
