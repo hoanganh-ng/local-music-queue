@@ -9,8 +9,8 @@
   "scripts": {
     "check": "pnpm check:style && pnpm check:types && pnpm check:layers && pnpm test",
     "check:style": "biome ci",
-    "check:types": "tsc -p packages/core && tsc -p packages/core/tsconfig.test.json && tsc -p packages/protocol",
-    "check:layers": "depcruise --config .dependency-cruiser.cjs packages",
+    "check:types": "tsc -p packages/core && tsc -p packages/core/tsconfig.test.json && tsc -p packages/protocol && tsc -p apps/cloud",
+    "check:layers": "depcruise --config .dependency-cruiser.cjs packages apps",
     "test": "vitest run",
     "fix": "biome check --write"
   },

@@ -24,7 +24,18 @@ module.exports = {
       from: { path: "^apps/web/" },
       to: { path: "^packages/core/", dependencyTypesNot: ["type-only"] }
     },
-    { name: "resolvable", severity: "error", from: {}, to: { couldNotResolve: true } }
+    {
+      name: "resolvable",
+      severity: "error",
+      from: { pathNot: "^apps/cloud/" },
+      to: { couldNotResolve: true }
+    },
+    {
+      name: "resolvable-cloud",
+      severity: "error",
+      from: { path: "^apps/cloud/" },
+      to: { couldNotResolve: true, pathNot: "^cloudflare:(workers|test)$" }
+    }
   ],
   options: {
     doNotFollow: { path: "node_modules" },
