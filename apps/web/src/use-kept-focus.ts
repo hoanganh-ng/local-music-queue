@@ -20,8 +20,9 @@ export function useKeptFocus() {
     const same = rows.find((row) => row.getAttribute("data-key") === held.key);
     const button = (row: Element | undefined) =>
       row?.querySelector<HTMLElement>(`[data-kind="${held.kind}"]`);
-    const next = button(same) ?? button(rows[held.place]) ?? button(rows.at(-1));
-    const target = next ?? section.current?.querySelector("h2");
+    // Else the nearest row with such a button: from the same place on, then back from there.
+    const near = [same, ...rows.slice(held.place), ...rows.slice(0, held.place).reverse()];
+    const target = near.map(button).find(Boolean) ?? section.current?.querySelector("h2");
     if (target !== document.activeElement) target?.focus();
   });
 

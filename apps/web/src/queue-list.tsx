@@ -37,7 +37,10 @@ export function QueueList({ connection, view }: Props) {
         </span>
       </div>
       {/* Always here, so that what appears in it is heard. */}
-      <div role="status">{said !== null && <p class={said.look}>{said.words}</p>}</div>
+      <div role="status">
+        {said.refused !== null && <p class="refused">{said.refused}</p>}
+        {said.arranged !== null && <p class="spoken">{said.arranged}</p>}
+      </div>
       {view.waiting.length === 0 ? (
         <p class="none">Nothing is waiting. Add a song.</p>
       ) : (
@@ -68,9 +71,10 @@ function orderOf(view: RoomView): string {
   return view.waiting.map((entry) => entry.entry).join();
 }
 
-type Said = { readonly look: "spoken" | "refused"; readonly words: string } | null;
+/** A refusal is shown. A change that was made can be seen in the queue, so it is only read out. */
+type Said = { readonly refused: string | null; readonly arranged: string | null };
 
-/** What the line under the heading says about the last change to the queue. */
+/** What the lines under the heading say about the last changes to the queue. */
 function useSaid(
   { refused, arranged }: RoomState,
   view: RoomView,
@@ -82,16 +86,15 @@ function useSaid(
   // Said once, so that later changes to the queue are not read out as news.
   const done = useRef<{ of: RoomState["arranged"]; words: string } | null>(null);
 
-  if (refused?.action === "remove-song" || refused?.action === "move-song") {
-    return { look: "refused", words: wordsFor(refused.reason) };
-  }
-  if (arranged === null) return null;
-  if (done.current?.of !== arranged) {
+  if (arranged !== null && done.current?.of !== arranged) {
     const words = arrangedWords(arranged, view, titles.current, asked.current);
-    if (words === null) return null;
-    done.current = { of: arranged, words };
+    if (words !== null) done.current = { of: arranged, words };
   }
-  return { look: "spoken", words: done.current.words };
+  const isAboutQueue = refused?.action === "remove-song" || refused?.action === "move-song";
+  return {
+    refused: isAboutQueue ? wordsFor(refused.reason) : null,
+    arranged: arranged !== null && done.current?.of === arranged ? done.current.words : null,
+  };
 }
 
 /** Null until the view shows the change, because the answer may arrive before the view. */

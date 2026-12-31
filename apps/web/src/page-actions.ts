@@ -185,7 +185,9 @@ export class PageActions {
     const sent = this.#pending.find((message) => message.command === command);
     if (sent === undefined) return;
     this.#forget(command);
-    this.#refused = refused === null ? null : refusal(sent, refused);
+    // An accepted answer may be to an earlier action than the refused one, so only the next
+    // action takes a refusal away.
+    if (refused !== null) this.#refused = refusal(sent, refused);
     if (sent.type === "add-song" && refused === null) this.#remember(sent);
     if ((sent.type === "remove-song" || sent.type === "move-song") && refused === null) {
       this.#arranged = { action: sent.type, entry: sent.entry };

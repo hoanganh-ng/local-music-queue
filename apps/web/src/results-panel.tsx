@@ -1,5 +1,5 @@
 import type { RoomView } from "@lmq/core/usecases/room-view.ts";
-import { useLayoutEffect } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { Icon } from "./icon.tsx";
 import { isPanelOpen, panelWords } from "./panel-words.ts";
 import { ResultRow } from "./result-row.tsx";
@@ -17,35 +17,38 @@ export function ResultsPanel({ connection, view, close }: Props) {
   const words = panelWords(state, view.ownWaiting);
   const videos = state.lookup?.status === "found" ? state.lookup.videos : [];
   useSeenHeight(isOpen);
+  const { panel, top } = useClearOfTop(isOpen);
   return (
-    <div class={isOpen ? "results" : undefined}>
-      {isOpen && (
-        <div class="head">
-          <h2>Results</h2>
-          {/* A keyboard press has no click count. Its focus goes on to the field. */}
-          <button
-            type="button"
-            class="btn plain round"
-            aria-label="Close"
-            title="Close"
-            onClick={(e) => close(e.detail === 0)}
-          >
-            <Icon name="close" />
-          </button>
+    <div class={isOpen ? "results" : undefined} ref={panel}>
+      <div class="stays" ref={top}>
+        {isOpen && (
+          <div class="head">
+            <h2>Results</h2>
+            {/* A keyboard press has no click count. Its focus goes on to the field. */}
+            <button
+              type="button"
+              class="btn plain round"
+              aria-label="Close"
+              title="Close"
+              onClick={(e) => close(e.detail === 0)}
+            >
+              <Icon name="close" />
+            </button>
+          </div>
+        )}
+        {/* Always here, so that what appears in it is heard. */}
+        <div role="status">
+          {words.shown.map((line) => (
+            <p class="hint" key={line}>
+              {line}
+            </p>
+          ))}
+          {words.spoken.map((line) => (
+            <p class="spoken" key={line}>
+              {line}
+            </p>
+          ))}
         </div>
-      )}
-      {/* Always here, so that what appears in it is heard. */}
-      <div role="status">
-        {words.shown.map((line) => (
-          <p class="hint" key={line}>
-            {line}
-          </p>
-        ))}
-        {words.spoken.map((line) => (
-          <p class="spoken" key={line}>
-            {line}
-          </p>
-        ))}
       </div>
       {videos.length > 0 && (
         <ul>
@@ -80,4 +83,26 @@ function useSeenHeight(isOpen: boolean) {
       style.removeProperty("--seen");
     };
   }, [isOpen]);
+}
+
+/** A row that gets the focus must not be left under the heading and its lines. They wrap on a
+    narrow screen, so their height is measured. */
+function useClearOfTop(isOpen: boolean) {
+  const panel = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const scrolled = panel.current;
+    const stuck = top.current;
+    if (!isOpen || !scrolled || !stuck) return;
+    const observer = new ResizeObserver(() => {
+      // Room for the top of the row too: the button that gets the focus is in the middle of it.
+      scrolled.style.scrollPaddingTop = `${stuck.offsetHeight + 40}px`;
+    });
+    observer.observe(stuck);
+    return () => {
+      observer.disconnect();
+      scrolled.style.scrollPaddingTop = "";
+    };
+  }, [isOpen]);
+  return { panel, top };
 }

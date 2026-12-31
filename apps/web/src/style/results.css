@@ -43,8 +43,6 @@
   overflow: auto;
   /* At the end of the results, the page behind stays where it is. */
   overscroll-behavior: contain;
-  /* A row that gets the focus is not left under the heading. */
-  scroll-padding-top: 64px;
   border: 2px solid var(--edge);
   border-radius: 32px;
   background: var(--raised);
@@ -73,13 +71,16 @@
   padding: 0;
 }
 
-/* Stays while the rows scroll, so that Close is always in reach. */
-.results .head {
+/* Stays while the rows scroll, so that Close is always in reach and the lines can be read. */
+.results .stays {
   position: sticky;
   top: 0;
   z-index: 1;
-  padding: 10px 0 0 8px;
   background: var(--raised);
+}
+
+.results .head {
+  padding: 10px 0 0 8px;
 }
 
 .results .head .btn {

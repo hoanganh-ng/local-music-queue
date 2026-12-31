@@ -1011,3 +1011,104 @@ test("key presses one after another all count", async () => {
   clicked(page, "Remove Beta", 0);
   expect(sent(socket)).toHaveLength(4);
 });
+
+/** A key going down on the focused button. Unless the page stops it, a browser presses the button. */
+function keyDown(key: string, repeat: boolean) {
+  const button = document.activeElement as HTMLButtonElement;
+  const event = new KeyboardEvent("keydown", { key, repeat, bubbles: true, cancelable: true });
+  const isAllowed = button.dispatchEvent(event);
+  if (isAllowed && key === "Enter") button.click();
+  return isAllowed;
+}
+
+test("holding Enter on Remove removes one song", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  named(page, "Remove Alpha")?.focus();
+  keyDown("Enter", false);
+  await until(() => sent(socket).length === 1);
+  show(socket, { ...arranging, waiting: [beta, gamma] });
+  reply(socket, sent(socket)[0]?.command ?? "");
+  await until(() => focused() === "Remove Beta");
+  keyDown("Enter", true);
+  keyDown("Enter", true);
+  expect(sent(socket)).toHaveLength(1);
+});
+
+test("a held key presses a row's button once, and a held Tab still moves on", async () => {
+  const { page } = await room({ ...arranging, waiting: three });
+  for (const name of ["Move Beta up", "Move Beta down", "Remove Beta"]) {
+    named(page, name)?.focus();
+    expect([keyDown("Enter", true), keyDown(" ", true)]).toEqual([false, false]);
+    expect([keyDown(" ", false), keyDown("Tab", true)]).toEqual([true, true]);
+  }
+});
+
+test("an accepted removal does not take back the refusal of an earlier one", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  const first = await press(page, socket, "Remove Alpha");
+  const second = await press(page, socket, "Remove Beta");
+  show(socket, { ...arranging, waiting: [gamma] });
+  reply(socket, first, "not-waiting");
+  await until(() => said(page) === "That song is no longer waiting.");
+  reply(socket, second);
+  await until(() => said(page).includes("Removed Beta."));
+  const lines = [...(queueStatus(page)?.querySelectorAll("p") ?? [])];
+  expect(lines.map((line) => [line.className, line.textContent])).toEqual([
+    ["refused", "That song is no longer waiting."],
+    ["spoken", "Removed Beta."],
+  ]);
+  // The next action takes the refusal with it.
+  await press(page, socket, "Remove Gamma");
+  await until(() => said(page) === "");
+});
+
+test.each([
+  ["the next one further on", ["mine", "theirs", "mine", "theirs"], 0, "Remove 3"],
+  ["the nearest one before", ["mine", "theirs", "mine", "theirs", "mine"], 4, "Remove 3"],
+  ["the nearest, not the first", ["mine", "mine", "theirs", "mine", "theirs"], 3, "Remove 2"],
+])("after a removal the focus goes to %s", async (_, owners, gone, expected) => {
+  const waiting = owners.map((whose, at) =>
+    whose === "mine" ? mayGo(`${at + 1}`, "Anh") : song(`${at + 1}`, "Minh"),
+  );
+  const { page, socket } = await room({ waiting });
+  const command = await press(page, socket, `Remove ${gone + 1}`);
+  show(socket, { waiting: waiting.toSpliced(gone, 1) });
+  reply(socket, command);
+  await until(() => said(page) === `Removed ${gone + 1}.`);
+  expect(focused()).toBe(expected);
+});
+
+test("the heading and what the search says stay above the rows together", async () => {
+  const heights: (() => void)[] = [];
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(measure: () => void) {
+        heights.push(measure);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  let height = 90;
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(() => height);
+  const { page, socket } = await room({ ownWaiting: { count: 5, limit: 5 } });
+  const status = one(page, '.field [role="status"]');
+  await found(page, socket);
+  const top = one(page, ".results .stays");
+  expect(top?.querySelector(".head h2")).not.toBeNull();
+  expect(top?.querySelector('[role="status"]')).toBe(status);
+  expect(status?.textContent).toContain("You have 5 waiting.");
+  const padding = () => one(page, ".results")?.style.scrollPaddingTop;
+  await until(() => heights.length > 0);
+  heights.at(-1)?.();
+  expect(padding()).toBe("130px");
+  height = 130; // the line has wrapped
+  heights.at(-1)?.();
+  expect(padding()).toBe("170px");
+  await page.click("Close");
+  await until(() => rows(page).length === 0);
+  expect(one(page, '.field [role="status"]')).toBe(status);
+  expect(status?.closest(".field")?.lastElementChild?.getAttribute("style") ?? "").toBe("");
+  vi.unstubAllGlobals();
+});
