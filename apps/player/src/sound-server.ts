@@ -34,6 +34,8 @@ export async function startSoundServer(onEvent: (event: SoundEvent) => void): Pr
   address: string;
   sound: Sound;
   isPageOpen: () => boolean;
+  /** Closes the page's window, now or as soon as the page connects. */
+  closePage(): void;
   close(): void;
 }> {
   const token = randomBytes(32).toString("base64url");
@@ -57,6 +59,7 @@ export async function startSoundServer(onEvent: (event: SoundEvent) => void): Pr
     address: `http://localhost:${port}/${token}/`,
     sound: state.sound,
     isPageOpen: () => state.isPageOpen(),
+    closePage: () => state.closePage(),
     close: () => {
       state.close();
       server.closeAllConnections();
@@ -71,6 +74,7 @@ class SoundState {
   #page: ServerResponse | null = null;
   #volume = 100;
   #current: Current | null = null;
+  #isClosing = false;
 
   constructor(onEvent: (event: SoundEvent) => void) {
     this.#onEvent = onEvent;
@@ -102,11 +106,17 @@ class SoundState {
     return this.#page !== null && !this.#page.writableEnded;
   }
 
+  closePage(): void {
+    this.#isClosing = true;
+    this.#send({ call: "close" });
+  }
+
   attach(page: ServerResponse): void {
     const older = this.#page;
     // Told to leave, because a page that only loses its stream connects again.
     if (older !== null && !older.writableEnded) older.end(asEvent({ call: "leave" }));
     this.#page = page;
+    if (this.#isClosing) this.#send({ call: "close" });
     this.#send({ call: "setVolume", percent: this.#volume });
     if (this.#current === null) this.#send({ call: "stop" });
     else this.#send({ call: "play", ...this.#current });

@@ -1,4 +1,4 @@
-import { evictDurableObject, reset } from "cloudflare:test";
+import { evictDurableObject, reset, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import type { RoomId } from "@lmq/core/domain/ids.ts";
 import { MAX_WRONG_PAIRING_CODES, MAX_WRONG_ROOM_CODES } from "@lmq/core/domain/limits.ts";
@@ -322,6 +322,7 @@ test("new-code uses the connection's player, renews its offer and tells a paired
   const player = await connect(secret(1));
   const first = await offered(player);
   await evictDurableObject(registry());
+  await letCodesExpire();
   player.socket.send(JSON.stringify({ type: "new-code", player: "test-fake-player" }));
   const second = await offered(player);
   expect(second === first).toBe(false);
@@ -359,3 +360,47 @@ test("a rejected Registry call returns only try-again", async () => {
     await refusal(await api(path, owner, { code }, {}, bindings), 503, "try-again");
   }
 });
+
+test("a code that is still good is not replaced, however often the player asks", async () => {
+  const player = await connect(secret(1));
+  const code = await offered(player);
+  const before = await savedRegistry();
+  for (let asked = 0; asked < 20; asked++) player.socket.send(JSON.stringify({ type: "new-code" }));
+  expect(await player.closed).toBe(CLOSED.badMessage);
+  expect(player.queued()).toEqual([]);
+  expect(await savedRegistry()).toEqual(before);
+  await answer(await api("/api/pair", owner, { code }), 200, {});
+});
+
+test.each([
+  ["too big", JSON.stringify({ type: "new-code", more: "x".repeat(40_000) })],
+  ["only for a room", JSON.stringify({ type: "hello", held: null })],
+])("a waiting player's message that is %s closes its connection", async (_what, text) => {
+  const player = await connect(secret(1));
+  await offered(player);
+  await letCodesExpire();
+  player.socket.send(text);
+  expect(await player.closed).toBe(CLOSED.badMessage);
+});
+
+test("a new code that cannot be saved closes the connection, so the player tries again", async () => {
+  const player = await connect(secret(1));
+  await offered(player);
+  await letCodesExpire();
+  await runInDurableObject(registry(), (object) => {
+    const failing = object as unknown as { env: unknown };
+    failing.env = null;
+  });
+  player.socket.send(JSON.stringify({ type: "new-code" }));
+  expect(await player.closed).toBe(1011);
+});
+
+/** As if ten minutes had passed for every player that waits with a code. */
+async function letCodesExpire(): Promise<void> {
+  await runInDurableObject(registry(), (_object, state) => {
+    for (const socket of state.getWebSockets()) {
+      const shown = socket.deserializeAttachment() as object;
+      socket.serializeAttachment({ ...shown, expiresAt: Date.now() });
+    }
+  });
+}

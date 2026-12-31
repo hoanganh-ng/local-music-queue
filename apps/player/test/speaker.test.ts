@@ -299,3 +299,21 @@ test("a dropped play named again stops the sound and holds none", () => {
   expect(calls.at(-1)).toBe("stop");
   expect(speaker.held).toBeNull();
 });
+
+test("a song that stands still for an hour is reported once, and once more when it goes on", () => {
+  const { speaker, clock, reports } = standIn();
+  speaker.obey(command(1, "play-1"));
+  speaker.hear({ type: "started", play: playId("play-1") });
+  const at = (seconds: number) => {
+    clock.advance(5_000);
+    speaker.hear({ type: "position", play: playId("play-1"), seconds });
+  };
+  at(5);
+  for (let reading = 0; reading < 720; reading++) at(7);
+  at(12);
+  at(17);
+  expect(reports.filter((report) => report.type === "position")).toEqual([
+    { type: "position", play: playId("play-1"), seconds: 7 },
+    { type: "position", play: playId("play-1"), seconds: 12 },
+  ]);
+});

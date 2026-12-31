@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { startPlayer } from "../src/main.ts";
 import { writeStandInBrowser } from "./stand-in-browser.ts";
 import { type StandIn, startStandIn, until } from "./stand-in-server.ts";
@@ -12,7 +12,13 @@ import { type StandIn, startStandIn, until } from "./stand-in-server.ts";
 let server: StandIn | undefined;
 const stops: (() => Promise<void>)[] = [];
 
+// The stand-in browser needs no screen, and the machine may have neither a monitor nor Xvfb.
+beforeEach(() => {
+  vi.stubEnv("DISPLAY", ":stand-in");
+});
+
 afterEach(async () => {
+  vi.unstubAllEnvs();
   for (const stop of stops.splice(0)) await stop();
   await server?.close();
   server = undefined;
@@ -28,7 +34,7 @@ async function homeWithYtDlp(): Promise<string> {
 }
 
 const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
-const limits = { profileMs: 500, pageMs: 800, earlyExitMs: 80, retryForMs: 200 };
+const limits = { profileMs: 500, pageMs: 800, earlyExitMs: 80, retryForMs: 200, closeMs: 500 };
 
 test("the browser opens only after the first waiting, pairing-code or hello", async () => {
   server = await startStandIn();

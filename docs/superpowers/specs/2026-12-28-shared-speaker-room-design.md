@@ -47,7 +47,7 @@ The project has failed, even if it works, if:
 
 | Approach | Trade-off |
 |---|---|
-| **A. YouTube's own embedded player, in a browser without a window (chosen)** | A small Linux program opens a page in Brave that plays each song. One playback path, identical with or without a monitor. Songs start in about a second. Heavier than an audio player, ads are possible, and some songs refuse to play outside YouTube. |
+| **A. YouTube's own embedded player, in an ordinary browser window (chosen)** | A small Linux program opens a page in Brave that plays each song. One playback path, identical with or without a monitor. Songs start in about a second. Heavier than an audio player, ads are possible, and some songs refuse to play outside YouTube. |
 | B. `mpv` playing audio obtained by `yt-dlp` | Light and free of ads, but breaks whenever YouTube changes, and against YouTube's terms. YouTube makes each link wait about 5 seconds, so songs must be prepared ahead. |
 | C. Desktop app using YouTube's player, plus a separate headless path | Two playback paths to build and maintain. |
 
@@ -57,7 +57,9 @@ The Product Owner chose Brave as the browser on 2026-12-28, hoping for fewer adv
 
 `yt-dlp` still does search, mixes and song details, but never plays anything.
 
-**Accepted risk:** YouTube's terms are understood to expect its player to be visible, which it is not when the machine has no monitor, and not to allow blocking its advertisements, which Brave tries to do. The risk grows if the service is promoted widely.
+Brave always runs as an ordinary browser with a window. Tested on 2026-12-31: in a headless or remotely controlled browser YouTube stops every song within a minute, so on a machine without a monitor the window opens on a screen that exists only in memory (`Xvfb`). The Product Owner chose this on 2026-12-31 over requiring a monitor. See `docs/checks/2026-12-31-song-length.md`.
+
+**Accepted risk:** YouTube's terms are understood to expect its player to be visible, which it is not when the machine has no monitor, and not to allow blocking its advertisements, which Brave tries to do. YouTube limits headless and controlled browsers on purpose, and may come to limit a browser on a screen in memory too. The risk grows if the service is promoted widely.
 
 ### Where the logic runs
 
@@ -231,7 +233,7 @@ There is one deciding moment: when the room tells the player to play a song. **(
 - **Room (phone first):** current song, next songs with who added each, search and add, skip vote, activity log. The owner sees extra controls on the same page.
 - **Big screen:** for a TV or laptop. QR and code, current song, next few songs, active vote with countdown, and whether the music is paused or the speaker is offline. Read-only.
 
-With a monitor attached, the player shows the big screen in its own browser window, with YouTube's player visible on it. In headless mode the same page runs without a window; everything else is identical. The big screen opens from the owner's signed-in browser, or from the player through a view-only link for that room. **(call)**
+With a monitor attached, the player shows the big screen in its own browser window, with YouTube's player visible on it. Without a monitor the same window opens on a screen in memory; everything else is identical. The big screen opens from the owner's signed-in browser, or from the player through a view-only link for that room. **(call)**
 
 Visual style has not been discussed. Mockups of the Room and Big screen pages need Product Owner approval before build step 5. Step 4 may use a plain, unstyled Room page, which the approved design then replaces. **(call)**
 
@@ -295,6 +297,7 @@ Model assumptions: 4-minute songs; each guest opens the page every 10 minutes in
 - Linux x86_64 and arm64, so it runs on a small board such as a Raspberry Pi. **(call)**
 - Runs as a background service that starts with the machine, and can also be run directly.
 - Brave is installed separately; the player uses the one it finds, or Chrome or Chromium if the owner sets that. The player starts it with its own separate profile, never the owner's. The snap package of Brave cannot use hidden folders and then falls back to the owner's profile, so the player must use a folder Brave can write to and refuse to start otherwise. **(call)**
+- A machine without a monitor also needs the package `xvfb`. Without it the player says so and stops.
 - The player manages its own `yt-dlp`. Search, mixes and song details work without the JavaScript runtime `yt-dlp` needs for playback, so none is included; `yt-dlp` warns that this may change. **(call)**
 - `yt-dlp` updates itself daily and after a failed search or mix. The player itself updates with one command. **(call)**
 - If the player is too old for the cloud application, the owner sees "update your player" rather than strange failures.

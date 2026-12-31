@@ -1,10 +1,10 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { accessSync, constants, lstatSync, readlinkSync } from "node:fs";
+import { accessSync, constants, lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { basename, delimiter, dirname, join, resolve } from "node:path";
 
-const CLOSE_MS = 5_000;
 const REOPEN_MS = 250;
+const SCREEN_MS = 10_000;
 const BRAVE_NAMES = new Set(["brave", "brave-browser"]);
 
 export function findBrowser(
@@ -30,36 +30,68 @@ export function chooseProfile(isSnap: boolean, home: string): string {
     : join(home, ".local/share/local-music-queue/browser");
 }
 
+/** A browser and, on a machine without a monitor, the screen it is shown on. */
+export type OpenedBrowser = { readonly child: ChildProcess; readonly screen: Screen | null };
+export type Screen = { readonly display: string; readonly close: () => void };
+
+/**
+ * A screen in memory. YouTube stops a song within a minute in a browser that runs headless or
+ * under remote control, so the browser is always an ordinary one with a window.
+ */
+export async function startScreen(program = "Xvfb"): Promise<Screen> {
+  // It ends by itself when the browser on it has gone, even if this program died before that.
+  const args = ["-displayfd", "3", "-screen", "0", "1280x720x24", "-nolisten", "tcp", "-terminate"];
+  const child = spawn(program, args, {
+    shell: false,
+    detached: true, // Ctrl+C in a terminal must reach this program only
+    stdio: ["ignore", "ignore", "ignore", "pipe"],
+  });
+  const number = await new Promise<string | null>((resolve) => {
+    const limit = setTimeout(() => resolve(null), SCREEN_MS);
+    const answer = (text: string | null) => {
+      clearTimeout(limit);
+      resolve(text);
+    };
+    child.once("error", () => answer(null));
+    child.once("exit", () => answer(null));
+    child.stdio[3]?.once("data", (data) => answer(String(data).trim()));
+  });
+  if (number === null || !/^\d+$/.test(number)) {
+    child.kill();
+    throw new Error("No monitor was found, and Xvfb did not start. Install the package xvfb.");
+  }
+  return { display: `:${number}`, close: () => void child.kill() };
+}
+
 export function openBrowser(options: {
   program: string;
   profile: string;
   address: string;
-  isHeadless: boolean;
-}): ChildProcess {
+  screen: Screen | null;
+}): OpenedBrowser {
+  const { screen } = options;
   const args = [
     `--user-data-dir=${options.profile}`,
     "--no-first-run",
     "--autoplay-policy=no-user-gesture-required",
-    "--remote-debugging-pipe",
   ];
-  if (options.isHeadless) args.push("--headless=new");
+  const env = { ...process.env };
+  if (screen !== null) {
+    args.push("--ozone-platform=x11");
+    env.DISPLAY = screen.display;
+    delete env.WAYLAND_DISPLAY;
+  }
   args.push(options.address);
   // Start the path that was found: a snap decides by the name it was called with.
   const child = spawn(options.program, args, {
     shell: false,
-    stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"],
+    detached: true, // Ctrl+C in a terminal must reach this program only
+    stdio: "ignore",
+    env,
   });
   // A browser that cannot start, or goes away, is noticed by hasExited.
   child.on("error", () => undefined);
-  for (const pipe of child.stdio) pipe?.on("error", () => undefined);
-  // The browser blocks if nobody reads the debugging pipe.
-  child.stdio[4]?.on("data", () => undefined);
-  return child;
-}
-
-export function closeBrowser(child: ChildProcess): void {
-  child.stdio[3]?.destroy();
-  child.stdio[4]?.destroy();
+  return { child, screen };
 }
 
 /** Whether it ended within the limit. */
@@ -78,9 +110,16 @@ export function waitForExit(child: ChildProcess, limitMs: number): Promise<boole
   });
 }
 
-export async function endBrowser(child: ChildProcess, limitMs = CLOSE_MS): Promise<void> {
-  closeBrowser(child);
-  if (await waitForExit(child, limitMs)) return;
+/** Its page is asked first: the snap package of Brave ignores signals. */
+export async function endBrowser(
+  { child, screen }: OpenedBrowser,
+  closePage: () => void,
+  limitMs: number,
+): Promise<void> {
+  closePage();
+  const hasClosed = await waitForExit(child, limitMs);
+  screen?.close();
+  if (hasClosed || (screen !== null && (await waitForExit(child, limitMs)))) return;
   child.kill("SIGKILL");
   await waitForExit(child, limitMs);
 }
@@ -97,35 +136,54 @@ export async function waitForProfile(
     await delay(20);
   }
   if (await wroteProfileSince(profile, started)) return;
-  const hasStopped = hasExited(child);
-  await endBrowser(child);
-  throw new Error(hasStopped ? "The browser stopped." : "The browser is using another profile.");
+  throw new Error(
+    hasExited(child) ? "The browser stopped." : "The browser is using another profile.",
+  );
 }
 
-/** While an older copy still holds the profile, a new browser hands its page over and ends. */
+/** While an older copy still holds the profile, a new browser would hand its page over and end. */
 export async function openWhenProfileFree(options: {
   program: string;
   profile: string;
   address: string;
-  isHeadless: boolean;
+  openScreen: () => Promise<Screen | null>;
   earlyExitMs: number;
   retryForMs: number;
   profileMs: number;
-  onOpen: (child: ChildProcess) => void;
+  onOpen: (browser: OpenedBrowser) => void;
   isEnding: () => boolean;
-}): Promise<ChildProcess> {
+}): Promise<OpenedBrowser> {
   const deadline = Date.now() + options.retryForMs;
   for (;;) {
-    const opened = Date.now();
-    const child = openBrowser(options);
-    options.onOpen(child);
-    if (!(await waitForExit(child, options.earlyExitMs))) {
-      await waitForProfile(options.profile, child, options.profileMs, opened);
-      return child;
+    while (isProfileInUse(options.profile) && Date.now() < deadline && !options.isEnding()) {
+      await delay(REOPEN_MS);
     }
+    const screen = options.isEnding() ? null : await options.openScreen();
+    if (options.isEnding()) {
+      screen?.close();
+      throw new Error("The player is stopping.");
+    }
+    const opened = Date.now();
+    const browser = openBrowser({ ...options, screen });
+    options.onOpen(browser);
+    if (!(await waitForExit(browser.child, options.earlyExitMs))) {
+      await waitForProfile(options.profile, browser.child, options.profileMs, opened);
+      return browser;
+    }
+    screen?.close();
     if (Date.now() >= deadline) throw new Error("The browser stopped as soon as it opened.");
     await delay(REOPEN_MS);
-    if (options.isEnding()) throw new Error("The player is stopping.");
+  }
+}
+
+/** Brave names the process that holds a profile in this link. A crash leaves the link behind. */
+export function isProfileInUse(profile: string): boolean {
+  try {
+    const holder = /-(\d+)$/.exec(readlinkSync(join(profile, "SingletonLock")))?.[1];
+    if (holder === undefined) return false;
+    return readFileSync(`/proc/${holder}/cmdline`, "utf8").includes(profile);
+  } catch {
+    return false;
   }
 }
 

@@ -320,3 +320,17 @@ test("a remembered room seen ending is not joined again", async () => {
   await until(() => page.text().includes("The room has ended."));
   expect(page.requests).not.toContain("POST /api/join");
 });
+
+test("pairing again after a lost answer finds the player paired", async () => {
+  const page = tab("/", {
+    "GET /api/speaker": [200, { isPaired: false, room: null }],
+    "POST /api/pair": [409, { refused: "wrong-code" }],
+  });
+  await page.submit("Pairing code", "ABCD2345", "Pair player");
+  await until(() => page.text().includes("That code is not right."));
+  page.cloud.routes["GET /api/speaker"] = [200, { isPaired: true, room: null }];
+  await page.submit("Pairing code", "ABCD2345", "Pair player");
+  await until(() => page.button("Start room") !== undefined);
+  await until(() => page.text().includes("Player paired."));
+  expect(page.text()).not.toContain("That code is not right.");
+});

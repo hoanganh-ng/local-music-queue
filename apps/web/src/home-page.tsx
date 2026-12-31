@@ -106,7 +106,11 @@ function useHome(environment: Environment, api: Api, open: Props["open"]) {
     pair: (code: string) =>
       act(async () => {
         const reply = await api.pair(code);
-        if (!reply.ok) return refused(reply.reason);
+        if (!reply.ok) {
+          // The answer to an earlier try may have been lost after it had paired the player.
+          const speaker = await api.speaker();
+          if (!speaker.ok || !speaker.value.isPaired) return refused(reply.reason);
+        }
         await load();
         setMessage("Player paired.");
       }),

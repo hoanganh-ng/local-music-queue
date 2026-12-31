@@ -54,6 +54,7 @@ class CloudConnection {
   #cancelLost: (() => void) | null = null;
   #cancelCode: (() => void) | null = null;
   #announcedReady = false;
+  #saidUnreachable = false;
 
   constructor(deps: Parameters<typeof connect>[0]) {
     this.#deps = deps;
@@ -163,6 +164,7 @@ class CloudConnection {
     if (this.#room !== null && this.#room !== room) this.#leaveRoom();
     this.#room = room;
     this.#position = 0;
+    this.#speaker.reconnected();
     this.#send({ type: "hello", held: helloHeld(this.#speaker.held) });
     this.#outbox.resend();
     this.#announceReady();
@@ -180,8 +182,11 @@ class CloudConnection {
   }
 
   async #resolve(lookup: string, videoId: string): Promise<void> {
+    const room = this.#room;
     const id = parseVideoId(videoId);
     const found = id === null ? null : await this.#deps.lookUp(id).catch(() => null);
+    // Another room, or none, did not ask for this.
+    if (this.#room !== room) return;
     this.#send({ type: "found", lookup, videos: found === null ? null : [found] });
   }
 
@@ -203,6 +208,10 @@ class CloudConnection {
       this.stop();
       this.#deps.exit("Update your player.");
       return;
+    }
+    if (!this.#announcedReady && !this.#saidUnreachable) {
+      this.#saidUnreachable = true;
+      this.#deps.print(`Cannot connect to ${this.#deps.address}. Trying again.`);
     }
     this.#retry();
   }

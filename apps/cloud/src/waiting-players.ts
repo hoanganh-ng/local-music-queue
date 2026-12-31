@@ -4,12 +4,13 @@ import type { Players } from "@lmq/core/ports/players.ts";
 import { CLOSED, KEEP_ALIVE } from "@lmq/protocol/connection.ts";
 import type { ToPlayer } from "@lmq/protocol/to-player.ts";
 import * as v from "valibot";
-import { UNPAIRED_PLAYERS_WAITING } from "./limits.ts";
+import { NEW_CODE_EARLY_MS, UNPAIRED_PLAYERS_WAITING } from "./limits.ts";
 
 const attachmentShape = v.object({
   player: v.pipe(v.string(), v.transform(playerId)),
   unpaired: v.boolean(),
   code: v.nullable(v.string()),
+  expiresAt: v.nullable(v.number()),
 });
 
 export class WaitingPlayers implements Players {
@@ -27,7 +28,7 @@ export class WaitingPlayers implements Players {
     const older = this.#open(player);
     const { 0: client, 1: server } = new WebSocketPair();
     this.#state.acceptWebSocket(server, [player]);
-    server.serializeAttachment({ player, unpaired, code: null });
+    server.serializeAttachment({ player, unpaired, code: null, expiresAt: null });
     for (const socket of older) socket.close(CLOSED.replaced, "replaced");
     return { client, server };
   }
@@ -42,13 +43,14 @@ export class WaitingPlayers implements Players {
 
   offer(socket: WebSocket, player: PlayerId, offer: { code: Code; expiresAt: number }): void {
     if (socket.readyState !== WebSocket.OPEN) return;
-    socket.serializeAttachment({ player, unpaired: true, code: offer.code });
-    this.tell(socket, { type: "pairing-code", code: offer.code, expiresAt: offer.expiresAt });
+    const { code, expiresAt } = offer;
+    socket.serializeAttachment({ player, unpaired: true, code, expiresAt });
+    this.tell(socket, { type: "pairing-code", code, expiresAt });
   }
 
   ready(socket: WebSocket, player: PlayerId, type: "waiting" | "reconnect"): void {
     if (socket.readyState !== WebSocket.OPEN) return;
-    socket.serializeAttachment({ player, unpaired: false, code: null });
+    socket.serializeAttachment({ player, unpaired: false, code: null, expiresAt: null });
     this.tell(socket, { type });
   }
 
@@ -57,6 +59,12 @@ export class WaitingPlayers implements Players {
       const shown = attachment(socket);
       if (shown?.code === code) this.ready(socket, shown.player, "waiting");
     }
+  }
+
+  /** Every new code writes a row, so nobody gets one while the last is still good. */
+  needsCode(socket: WebSocket, now: number): boolean {
+    const expiresAt = attachment(socket)?.expiresAt ?? null;
+    return expiresAt === null || expiresAt - now <= NEW_CODE_EARLY_MS;
   }
 
   playerOf(socket: WebSocket): PlayerId | null {

@@ -20,6 +20,9 @@ const later = (/** @type {number} */ ms, /** @type {() => void} */ run) => {
   return () => clearTimeout(timer);
 };
 
+// Longer than a short break, after which the page connects again by itself.
+const PLAYER_GONE_MS = 10_000;
+
 /** @type {SoundPage | null} */
 let page = null;
 /** @type {unknown[]} */
@@ -68,8 +71,22 @@ youtube.onerror = () => {
 document.head.append(youtube);
 
 const stream = new EventSource(`${folder()}events`);
+/** @type {(() => void) | null} */
+let cancelGone = null;
+stream.onopen = () => {
+  cancelGone?.();
+  cancelGone = null;
+};
+// The player program has died. Nobody else could stop the music, or close this window.
+stream.onerror = () => {
+  cancelGone ??= later(PLAYER_GONE_MS, () => window.close());
+};
 stream.onmessage = (message) => {
   let call = JSON.parse(String(message.data));
+  if (call.call === "close") {
+    window.close();
+    return;
+  }
   if (call.call === "leave") {
     stream.close();
     call = { call: "stop" };

@@ -70,7 +70,7 @@
       "id": "brave",
       "type": "frontend",
       "label": "Brave",
-      "sublabel": "Own profile, no window"
+      "sublabel": "Own profile and window"
     },
     {
       "id": "speaker",
@@ -223,7 +223,7 @@
       "dot": "slate",
       "title": "With a monitor",
       "items": [
-        "Brave opens a visible window. Without one it runs hidden."
+        "Brave opens a visible window. Without one, the window is on a screen in memory."
       ]
     }
   ]

@@ -16,6 +16,7 @@ import { CLOSED, parseMessage } from "@lmq/protocol/connection.ts";
 import { FromPlayer } from "@lmq/protocol/from-player.ts";
 import { isWebSocket, readWaitingPlayer } from "./player-identity.ts";
 import { createRegistryStorage } from "./registry-storage.ts";
+import { tooBig } from "./room-sockets.ts";
 import { WaitingPlayers } from "./waiting-players.ts";
 
 export class RegistryObject extends DurableObject implements RegistrySteps {
@@ -71,11 +72,18 @@ export class RegistryObject extends DurableObject implements RegistrySteps {
   override async webSocketMessage(socket: WebSocket, data: string | ArrayBuffer): Promise<void> {
     const player = this.#waiting.playerOf(socket);
     if (player === null) return;
-    const message = typeof data === "string" ? parseMessage(FromPlayer, data) : null;
-    if (message === null) {
+    const message =
+      typeof data === "string" && !tooBig(data) ? parseMessage(FromPlayer, data) : null;
+    // Anyone can connect here without signing in, so nothing else may keep this object awake.
+    if (message?.type !== "new-code" || !this.#waiting.needsCode(socket, Date.now())) {
       socket.close(CLOSED.badMessage, "bad-message");
-    } else if (message.type === "new-code") {
+      return;
+    }
+    try {
       await this.#offerCode(socket, player);
+    } catch {
+      // The code was not saved. The player connects again and gets one then.
+      socket.close(1011);
     }
   }
 

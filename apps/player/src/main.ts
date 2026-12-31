@@ -1,4 +1,3 @@
-import type { ChildProcess } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -10,7 +9,9 @@ import {
   findBrowser,
   hasDisplay,
   hasExited,
+  type OpenedBrowser,
   openWhenProfileFree,
+  startScreen,
 } from "./browser.ts";
 import { connect, type PlayerHandle } from "./cloud-connection.ts";
 import { loadSecret } from "./identity.ts";
@@ -26,6 +27,7 @@ const DEFAULT_LIMITS = {
   pageMs: 30_000,
   earlyExitMs: 5_000,
   retryForMs: 15_000,
+  closeMs: 5_000,
 };
 
 export type PlayerLimits = typeof DEFAULT_LIMITS;
@@ -103,7 +105,7 @@ type SessionOptions = {
 class Session {
   readonly #options: SessionOptions;
   #player: PlayerHandle | null = null;
-  #child: ChildProcess | null = null;
+  #browser: OpenedBrowser | null = null;
   #ending: Promise<void> | null = null;
 
   constructor(options: SessionOptions) {
@@ -115,7 +117,7 @@ class Session {
   }
 
   browserPid(): number | null {
-    return this.#child?.pid ?? null;
+    return this.#browser?.child.pid ?? null;
   }
 
   async open(): Promise<void> {
@@ -147,14 +149,14 @@ class Session {
     const profile = chooseProfile(found.isSnap, this.#options.home);
     await mkdir(profile, { recursive: true, mode: 0o700 });
     if (this.#ending !== null) return;
-    const child = await openWhenProfileFree({
+    const { child } = await openWhenProfileFree({
       program: found.program,
       profile,
       address: this.#options.address,
-      isHeadless: !hasDisplay(),
+      openScreen: async () => (hasDisplay() ? null : startScreen()),
       ...this.#options.limits,
       onOpen: (opened) => {
-        this.#child = opened;
+        this.#browser = opened;
       },
       isEnding: () => this.#ending !== null,
     });
@@ -177,9 +179,12 @@ class Session {
 
   async #end(): Promise<void> {
     this.#player?.stop();
-    if (this.#child !== null) await endBrowser(this.#child);
-    this.#child = null;
-    this.#options.server.close();
+    const { server, limits } = this.#options;
+    if (this.#browser !== null) {
+      await endBrowser(this.#browser, () => server.closePage(), limits.closeMs);
+    }
+    this.#browser = null;
+    server.close();
   }
 }
 

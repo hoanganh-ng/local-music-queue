@@ -1,7 +1,7 @@
 import { chmod, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-/** A Node stand-in for Brave: records how it was started and can hold a profile. */
+/** A Node stand-in for Brave: records how it was started, can hold a profile, and closes when its page is told to. */
 export async function writeStandInBrowser(
   folder: string,
   options: {
@@ -9,27 +9,25 @@ export async function writeStandInBrowser(
     readonly writeProfile?: boolean;
     readonly exitAtOnce?: boolean;
     readonly busyFile?: string;
-    readonly hangWithoutPipes?: boolean;
     readonly openPage?: boolean;
   },
 ): Promise<string> {
   const path = join(folder, "stand-in-browser");
   const source = `#!/usr/bin/env node
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { createReadStream, writeSync } from "node:fs";
 const args = process.argv.slice(2);
 writeFileSync(${JSON.stringify(options.argsFile)}, JSON.stringify({
   argv: args,
   execPath: process.argv[1],
   pid: process.pid,
+  display: process.env.DISPLAY,
+  wayland: process.env.WAYLAND_DISPLAY,
 }));
 const dirFlag = args.find((arg) => arg.startsWith("--user-data-dir="));
 const dir = dirFlag === undefined ? "" : dirFlag.slice("--user-data-dir=".length);
 const busy = ${JSON.stringify(options.busyFile ?? "")};
 if (busy !== "" && existsSync(busy)) process.exit(1);
 if (${options.exitAtOnce === true ? "true" : "false"}) process.exit(1);
-// Fill the debugging pipe first: if nobody reads it, this blocks and the profile is never written.
-try { writeSync(4, "x".repeat(256 * 1024)); } catch {}
 if (${options.writeProfile !== false ? "true" : "false"} && dir !== "") {
   mkdirSync(dir, { recursive: true });
   writeFileSync(dir + "/Local State", "{}");
@@ -44,24 +42,12 @@ if (${options.openPage === true ? "true" : "false"}) {
       for (;;) {
         const chunk = await reader.read();
         if (chunk.done) break;
+        if (Buffer.from(chunk.value).toString().includes('"call":"close"')) process.exit(0);
       }
     } catch {}
   }).catch(() => undefined);
 }
-function leave() { process.exit(0); }
-try {
-  const input = createReadStream("", { fd: 3 });
-  input.on("end", leave);
-  input.on("error", leave);
-  input.on("close", leave);
-  input.resume();
-} catch {
-  if (${options.hangWithoutPipes === true ? "true" : "false"}) setInterval(() => {}, 1000);
-  else leave();
-}
-setInterval(() => {
-  try { writeSync(4, "x"); } catch {}
-}, 20);
+setInterval(() => {}, 1000);
 `;
   await writeFile(path, source);
   await chmod(path, 0o755);

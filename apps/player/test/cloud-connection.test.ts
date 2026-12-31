@@ -432,3 +432,38 @@ test("a lookup is answered with what was found, or with nothing when it breaks",
     { type: "found", lookup: "two", videos: null },
   ]);
 });
+
+test("a player that cannot connect says so once", async () => {
+  server = await startStandIn();
+  const printed: string[] = [];
+  const { clock } = startPlayer({ sound: soundStandIn().sound, printed, exited: [] });
+  for (const number of [1, 2]) {
+    await until(() => (server?.sockets.length ?? 0) === number);
+    server.sockets[number - 1]?.drop();
+    await until(() => clock.nextIn === 1_000);
+    clock.advance(1_000);
+  }
+  expect(printed).toEqual([`Cannot connect to ${server.address}. Trying again.`]);
+});
+
+test("a lookup that finishes after the room has ended is not sent anywhere", async () => {
+  server = await startStandIn();
+  let finish: (video: null) => void = () => undefined;
+  const lookUp: LookUp = () => new Promise((resolve) => (finish = resolve));
+  startPlayer({ sound: soundStandIn().sound, printed: [], exited: [], lookUp });
+  await until(() => (server?.sockets.length ?? 0) === 1);
+  const first = server.sockets[0];
+  if (first === undefined) throw new Error("No socket");
+  await openRoom(first);
+  send(first, { type: "resolve", lookup: "lookup-1", videoId: VIDEO });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  send(first, { type: "room-ended" });
+  await until(() => (server?.sockets.length ?? 0) === 2);
+  const second = server.sockets[1];
+  if (second === undefined) throw new Error("No second socket");
+  send(second, { type: "waiting" });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  finish(null);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(messages(second)).toEqual([]);
+});

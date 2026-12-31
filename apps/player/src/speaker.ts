@@ -49,6 +49,8 @@ type Current = {
   heard: Position;
   /** Where the room was last told it is. Small differences add up, so they are measured from here. */
   told: Position;
+  /** Where the room was told the sound stood still, or null while it goes on. */
+  stuckAt: number | null;
 };
 
 type Position = { readonly seconds: number; readonly at: number };
@@ -125,6 +127,11 @@ export class Speaker {
       : { play: current.id, state: "sounding", atSeconds };
   }
 
+  /** On a new connection the room does not know that the sound stands still. */
+  reconnected(): void {
+    if (this.#current !== null) this.#current.stuckAt = null;
+  }
+
   forget(): void {
     this.#stopStart();
     this.#sound.stop();
@@ -147,6 +154,7 @@ export class Speaker {
       why: null,
       heard: from,
       told: from,
+      stuckAt: null,
     };
     this.#sound.play(wanted.id, wanted.videoId, wanted.fromSeconds, isPaused);
     this.#cancelStart = this.#later(START_LIMIT_MS, () => this.#tooSlow());
@@ -207,8 +215,14 @@ export class Speaker {
     if (!current.started) return;
     current.heard = { seconds, at: this.#now() };
     const expected = this.#since(current, current.told).seconds;
-    if (Math.abs(seconds - expected) <= POSITION_SLACK_SECONDS) return;
+    if (Math.abs(seconds - expected) <= POSITION_SLACK_SECONDS) {
+      current.stuckAt = null;
+      return;
+    }
+    // Told once, not every few seconds for as long as it stands still.
+    if (current.stuckAt !== null && Math.abs(seconds - current.stuckAt) < 1) return;
     current.told = current.heard;
+    current.stuckAt = seconds;
     this.#report({ type: "position", play: current.id, seconds });
   }
 

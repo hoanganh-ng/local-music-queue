@@ -262,3 +262,15 @@ test("a request that breaks off halfway does not end the player", async () => {
   expect((await get(server.address, `/${token}/`)).status).toBe(200);
   expect(events).toEqual([]);
 });
+
+test("closing the page also reaches one that connects later", async () => {
+  const { server } = await started();
+  const first = await openEvents(server.address);
+  await first.next(2);
+  server.closePage();
+  expect((await first.next(3)).at(-1)).toEqual({ call: "close" });
+  const later = await openEvents(server.address);
+  expect((await later.next(1))[0]).toEqual({ call: "close" });
+  first.close();
+  later.close();
+});
