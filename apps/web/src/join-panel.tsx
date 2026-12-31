@@ -18,7 +18,10 @@ export function JoinPanel({ lastCode, refusal, join }: Props) {
   const panel = useRef<HTMLElement>(null);
   // So that a screen reader reads the refused code and why. Only as Home opens.
   useLayoutEffect(() => {
-    if (refusal !== null) panel.current?.querySelector("input")?.focus();
+    const input = panel.current?.querySelector("input");
+    if (refusal === null || !input) return;
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
   }, []);
   return (
     <section class="join" ref={panel}>

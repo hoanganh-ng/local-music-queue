@@ -21,6 +21,7 @@ export type HomeState = {
   readonly notice: string | null; // what has just been done
   readonly problem: string | null; // why something has not
   readonly pairingError: string | null;
+  readonly isCheckingByHand: boolean; // Check again was pressed and has not been answered
 };
 
 type SpeakerAnswer = Extract<Awaited<ReturnType<Api["speaker"]>>, { ok: true }>["value"];
@@ -44,6 +45,7 @@ export class HomeVisit {
     notice: null,
     problem: null,
     pairingError: null,
+    isCheckingByHand: false,
   };
   // Raised whenever earlier answers must no longer count.
   #generation = 0;
@@ -105,17 +107,24 @@ export class HomeVisit {
 
   /** Asks once about the speaker. What is shown stays until the answer is here. */
   async check(): Promise<void> {
-    if (this.#isAsking || this.#state.account.phase !== "signed-in") return;
+    const { account } = this.#state;
+    if (this.#isAsking || account.phase !== "signed-in") return;
     this.#isAsking = true;
     const generation = this.#generation;
+    // With these two shown, the question is our own and a failure to ask it says nothing.
+    const isQuiet = account.speaker.status === "unpaired" || account.speaker.status === "open";
     const reply = await this.#api.speaker();
     if (generation !== this.#generation) return;
     this.#isAsking = false;
-    if (reply.ok) {
-      this.#show(speakerFrom(reply.value, "offline"));
-      this.#set({ problem: null });
-    } else if (reply.reason === "signed-out") this.#signedOut();
-    else this.#set({ problem: wordsFor(reply.reason) });
+    if (reply.ok) this.#showChecked(speakerFrom(reply.value, "offline"));
+    else if (reply.reason === "signed-out") this.#signedOut();
+    else if (!isQuiet) this.#set({ problem: wordsFor(reply.reason), isCheckingByHand: false });
+  }
+
+  async checkAgain(): Promise<void> {
+    // The note goes, so that the same failure is heard again if it comes back.
+    this.#set({ problem: null, isCheckingByHand: true });
+    await this.check();
   }
 
   async pair(code: string): Promise<void> {
@@ -132,6 +141,8 @@ export class HomeVisit {
       return;
     }
     if (!speaker.ok && speaker.reason === "signed-out") return this.#signedOut();
+    // A check sent before the player was paired must not undo it.
+    this.#dropAnswers();
     // A player that has just been paired may need a moment to be back.
     const found: Speaker = speaker.ok
       ? speakerFrom(speaker.value, "looking")
@@ -149,13 +160,12 @@ export class HomeVisit {
     const reply = await this.#api.start();
     if (generation !== this.#generation) return;
     this.#set({ isBusy: false });
-    if (reply.ok) this.#open({ room: reply.value.room });
-    else if (reply.reason === "signed-out") this.#signedOut();
-    else if (reply.reason === "player-offline") {
-      // A check still on its way is older than this and must not undo it.
-      this.#dropAnswers();
-      this.#show({ status: "offline" });
-    } else this.#set({ problem: wordsFor(reply.reason) });
+    if (reply.ok) return this.#open({ room: reply.value.room });
+    if (reply.reason === "signed-out") return this.#signedOut();
+    // A check still on its way is older than this refusal and must not undo it.
+    this.#dropAnswers();
+    if (reply.reason === "player-offline") this.#show({ status: "offline" });
+    else this.#set({ problem: wordsFor(reply.reason) });
   }
 
   async signOut(): Promise<void> {
@@ -175,8 +185,7 @@ export class HomeVisit {
   async #comeBack(): Promise<void> {
     const { account } = this.#state;
     if (account.phase !== "signed-in" || this.#cancelSecondTry !== null) return;
-    const { status } = account.speaker;
-    if (status !== "unpaired" && status !== "open") await this.check();
+    await this.check();
   }
 
   #trySoon(): void {
@@ -191,10 +200,19 @@ export class HomeVisit {
     if (account.phase === "signed-in") this.#set({ account: { ...account, speaker } });
   }
 
+  #showChecked(speaker: Speaker): void {
+    const { account, notice } = this.#state;
+    const isSame = account.phase === "signed-in" && account.speaker.status === speaker.status;
+    this.#show(speaker);
+    // What was just done is old news once the speaker has moved on from it.
+    this.#set({ notice: isSame ? notice : null, problem: null, isCheckingByHand: false });
+  }
+
   #signedOut(): void {
     this.#dropAnswers();
     const account: Account = { phase: "signed-out" };
-    this.#set({ account, isBusy: false, notice: null, problem: null, pairingError: null });
+    const cleared = { notice: null, problem: null, pairingError: null, isCheckingByHand: false };
+    this.#set({ account, isBusy: false, ...cleared });
   }
 
   #dropAnswers(): void {

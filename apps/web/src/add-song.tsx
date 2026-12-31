@@ -24,7 +24,7 @@ export function AddSong({ connection, view, field }: Props) {
         class="find pill is-edged"
         onSubmit={(event) => {
           const link = submitted(event);
-          if (link !== "") connection.ask(link);
+          if (link !== "" && !isAway) connection.ask(link);
         }}
       >
         <div>
@@ -36,16 +36,17 @@ export function AddSong({ connection, view, field }: Props) {
             inputmode="url"
             autocomplete="off"
             placeholder={isAway ? "Not available right now" : "Paste a YouTube link"}
-            disabled={isAway}
+            // Not `disabled`, which would drop the focus.
+            readOnly={isAway}
+            aria-disabled={isAway || undefined}
           />
         </div>
-        {/* Not `disabled` while looking up, which would drop the focus. */}
+        {/* Never `disabled`, which would drop the focus. */}
         <button
           type="submit"
           class="btn main"
           aria-label="Find"
-          disabled={isAway}
-          aria-disabled={unanswered.includes("ask-link") || undefined}
+          aria-disabled={isAway || unanswered.includes("ask-link") || undefined}
         >
           <Icon name="search" />
           <span class="wide">Find</span>
@@ -68,21 +69,32 @@ function useClosing(connection: RoomConnection, field: preact.RefObject<HTMLInpu
 
   useLayoutEffect(() => {
     if (!isOpen) return;
-    const onClick = (event: Event) => {
-      // The path as it was when pressed: what was pressed may be gone by now.
-      const isInside = event
+    // A drag that selects the link may end outside, and its click then lands there.
+    let beganInside = false;
+    // The path as it was when pressed: what was pressed may be gone by now.
+    const isInside = (event: Event) =>
+      event
         .composedPath()
         .some((each) => each === area.current || each instanceof HTMLDialogElement);
-      if (!isInside) close(false);
+    const onPointer = (event: Event) => {
+      beganInside = isInside(event);
+    };
+    const onClick = (event: Event) => {
+      if (!isInside(event) && !beganInside) close(false);
+      beganInside = false;
     };
     const onKey = (event: KeyboardEvent) => {
+      // A click made by a key has no pointer press of its own.
+      beganInside = false;
       // In a dialog, Escape is the dialog's.
       if (event.key === "Escape" && document.querySelector("dialog[open]") === null) close(true);
     };
     // On the way down, so that the results are gone before the pressed control acts.
+    document.addEventListener("pointerdown", onPointer, true);
     document.addEventListener("click", onClick, true);
     document.addEventListener("keydown", onKey);
     return () => {
+      document.removeEventListener("pointerdown", onPointer, true);
       document.removeEventListener("click", onClick, true);
       document.removeEventListener("keydown", onKey);
     };

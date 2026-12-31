@@ -27,6 +27,11 @@
   text-overflow: ellipsis;
 }
 
+/* While nothing can be added, the field looks as a switched-off one does. */
+.find.pill input[aria-disabled="true"] {
+  cursor: default;
+}
+
 .results {
   position: absolute;
   top: calc(100% + 8px);

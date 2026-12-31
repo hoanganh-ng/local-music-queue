@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, test, vi } from "vitest";
+import { wordsFor } from "../src/wording.ts";
 import { play, roomView, type StandInSocket, song, until, video } from "./stand-ins.ts";
 import { type Answer, tab } from "./tab.tsx";
 
@@ -139,6 +140,51 @@ test("pressing inside the results does not close them", async () => {
   expect(rows(page)).toHaveLength(1);
 });
 
+/** A press that begins on one element and ends, as a click, on another. */
+function drag(from: Element | null | undefined, to: Element | null) {
+  from?.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  to?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+}
+
+test("a press that begins in the field or the results does not close them", async () => {
+  const { page, socket } = await room();
+  await found(page, socket);
+  drag(field(page), one(page, "h1"));
+  drag(one(page, ".results li"), one(page, "h1"));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(rows(page)).toHaveLength(1);
+  // The next press is judged by itself, from the keyboard too.
+  field(page)?.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  field(page)?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  one(page, "h1")?.click();
+  await until(() => rows(page).length === 0);
+});
+
+test("a press that begins outside closes the results", async () => {
+  const { page, socket } = await room();
+  await found(page, socket);
+  drag(one(page, "h1"), one(page, "h1"));
+  await until(() => rows(page).length === 0);
+});
+
+test("Escape in the Invite dialog leaves open results alone", async () => {
+  const { page, socket } = await room();
+  await found(page, socket);
+  await page.click("Add");
+  await page.click("Close");
+  await page.click("Invite");
+  await until(() => one(page, "dialog[open]") !== null);
+  // A late refusal opens the results behind the dialog.
+  answerAdd(socket, "live-stream");
+  await until(() => page.button("Close") !== undefined && list(page)?.inert === true);
+  one(page, "dialog h2")?.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(list(page)?.inert).toBe(true);
+  expect(panel(page)).toContain("Live streams cannot be added.");
+});
+
 test("a refused link is explained in the panel", async () => {
   const { page, socket } = await room();
   const status = one(page, '.field [role="status"]');
@@ -222,6 +268,10 @@ test("a refusal at the limit names the room's number", async () => {
   expect(page.text()).not.toContain("You have 5 waiting.");
 });
 
+test("the words for the limit name no number, which only the room knows", () => {
+  expect(wordsFor("limit-reached")).not.toMatch(/\d/);
+});
+
 test("a refusal shows at its song's row", async () => {
   const { page, socket } = await room();
   await found(page, socket);
@@ -254,17 +304,56 @@ test("a queue that had the focus hands it to the field", async () => {
   expect(document.activeElement).toBe(field(page));
 });
 
+/** Off for adding, while still able to hold the focus. */
+const isOff = (page: Tab) => [
+  field(page)?.readOnly,
+  field(page)?.getAttribute("aria-disabled"),
+  page.button("Find")?.getAttribute("aria-disabled"),
+  field(page)?.disabled || page.button("Find")?.disabled,
+];
+
 test("adding is not available while the speaker is away or the connection is lost", async () => {
   const { page, socket } = await room({ isSpeakerOnline: false });
-  expect(field(page)?.disabled).toBe(true);
+  expect(isOff(page)).toEqual([true, "true", "true", false]);
   expect(field(page)?.placeholder).toBe("Not available right now");
-  expect(page.button("Find")?.disabled).toBe(true);
   show(socket, {});
-  await until(() => field(page)?.disabled === false);
+  await until(() => field(page)?.readOnly === false);
+  expect(isOff(page)).toEqual([false, null, null, false]);
   expect(field(page)?.placeholder).toBe("Paste a YouTube link");
   expect([field(page)?.type, field(page)?.inputMode]).toEqual(["text", "url"]);
   socket.drop();
-  await until(() => field(page)?.disabled === true);
+  await until(() => field(page)?.readOnly === true);
+  expect(isOff(page)).toEqual([true, "true", "true", false]);
+});
+
+test.each(["Add a song", "Find"])("%s keeps the focus when the speaker goes", async (which) => {
+  const { page, socket } = await room();
+  const input = field(page);
+  if (input == null) throw new Error("No field");
+  input.value = link;
+  const held = which === "Find" ? page.button("Find") : input;
+  held?.focus();
+  show(socket, { isSpeakerOnline: false });
+  await until(() => input.placeholder === "Not available right now");
+  expect(document.activeElement).toBe(held);
+  expect(isOff(page)[3]).toBe(false);
+  input.closest("form")?.requestSubmit();
+  page.button("Find")?.click();
+  expect(socket.actions).toEqual([]);
+});
+
+test("a late refusal opens the panel and the field takes the focus while adding is off", async () => {
+  const { page, socket } = await room(owner);
+  await found(page, socket);
+  await page.click("Add");
+  await page.click("Close");
+  show(socket, { ...owner, isSpeakerOnline: false });
+  await until(() => field(page)?.placeholder === "Not available right now");
+  page.button("End room")?.focus();
+  answerAdd(socket, "player-offline");
+  await until(() => list(page)?.inert === true);
+  expect(document.activeElement).toBe(field(page));
+  expect(field(page)?.disabled).toBe(false);
 });
 
 test("the current song says what it is and who added it", async () => {
@@ -328,6 +417,11 @@ test("progress runs on while the speaker is offline and the connection is lost",
   await until(at("200")); // never beyond the song's length
 });
 
+test("a position measured after now by this clock is not taken back", async () => {
+  const { page } = await room({ current: play({ positionSeconds: 10, measuredAt: 5001 }) });
+  expect(bar(page)?.getAttribute("aria-valuenow")).toBe("10");
+});
+
 test("a song of unknown length shows only the time it has played", async () => {
   const { page } = await room({ current: play({ durationSeconds: null }) });
   expect(bar(page)).toBeNull();
@@ -365,10 +459,17 @@ test("nothing playing asks for a song, not for the first one", async () => {
   expect(page.text()).not.toContain("first song");
 });
 
+test("the speaker is called ready only while connected", async () => {
+  const { page, socket } = await room();
+  socket.drop();
+  await until(() => warning(page).includes("Connection lost"));
+  expect(page.text()).not.toContain("The speaker is ready.");
+});
+
 test("one warning at a time: a lost connection, then the speaker, then failures", async () => {
   const { page, socket } = await room({ isSpeakerOnline: false, pausedBecause: "failures" });
   expect(warning(page)).toContain("The speaker is offline");
-  expect(warning(page)).toContain("You can search again once the speaker is back.");
+  expect(warning(page)).toContain("You can add songs again once the speaker is back.");
   expect(warning(page)).not.toContain("3 songs");
   expect(heading(page)).toBe("The music has stopped");
   expect(page.text()).not.toContain("The speaker is ready.");

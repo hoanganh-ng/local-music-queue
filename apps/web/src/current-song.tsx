@@ -14,7 +14,7 @@ export function CurrentSong({ connection, view, environment }: Props) {
   return (
     <section class="now" aria-label="Now playing">
       {current === null ? (
-        <NothingPlaying view={view} />
+        <NothingPlaying view={view} isConnected={connection.state.status === "open"} />
       ) : (
         <>
           <Haze current={current} />
@@ -44,14 +44,14 @@ function Haze({ current }: { current: PlayView }) {
   return <img key={address} class="haze" alt="" aria-hidden="true" src={address} />;
 }
 
-function NothingPlaying({ view }: { view: RoomView }) {
+function NothingPlaying({ view, isConnected }: { view: RoomView; isConnected: boolean }) {
   const hasFailed = view.pausedBecause === "failures";
   const isReady = !hasFailed && view.isSpeakerOnline;
   return (
     <div class="first">
       {isReady && <Sleeves />}
       <h1>{hasFailed ? "The music has stopped" : "Pick a song"}</h1>
-      {isReady && <p>The speaker is ready. Whatever you add plays right away.</p>}
+      {isReady && isConnected && <p>The speaker is ready. Whatever you add plays right away.</p>}
     </div>
   );
 }

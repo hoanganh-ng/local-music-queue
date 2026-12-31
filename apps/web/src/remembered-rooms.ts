@@ -11,6 +11,8 @@ export type RememberedRooms = {
   last(): string | null;
   remember(code: string, room: string): void;
   forget(code: string): void;
+  /** For a room whose code is not known. */
+  forgetRoom(room: string): void;
   clear(): void;
 };
 
@@ -33,6 +35,7 @@ export function rememberedRooms(storage: Storage): RememberedRooms {
     remember: (code, room) =>
       write([[plain(code), room] as const, ...without(code)].slice(0, kept)),
     forget: (code) => write(without(code)),
+    forgetRoom: (room) => write(read().filter(([, other]) => other !== room)),
     clear: () => storage.removeItem(key),
   };
 }

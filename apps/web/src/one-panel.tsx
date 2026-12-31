@@ -4,10 +4,13 @@ import { Sleeves } from "./sleeves.tsx";
 /** A page that has one thing to say, in one panel. */
 export function OnePanel({
   heading,
+  reason,
   children,
 }: {
   heading: string;
-  children: preact.ComponentChildren;
+  /** Why, when the heading says that something was refused. */
+  reason?: string | undefined;
+  children?: preact.ComponentChildren;
 }) {
   return (
     <div class="alone">
@@ -17,9 +20,10 @@ export function OnePanel({
       <main>
         <section>
           <Sleeves />
-          {/* A live region that stays, so a new heading is heard when the state changes. */}
+          {/* A live region that stays, so what is new is heard when the state changes. */}
           <div role="status">
             <h1>{heading}</h1>
+            {reason !== undefined && <p class="lead">{reason}</p>}
           </div>
           {children}
           <a class="btn plain to-home" href="/">

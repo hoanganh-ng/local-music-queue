@@ -30,7 +30,7 @@ function warningFor(status: RoomState["status"], view: RoomView) {
       "The speaker is offline",
       isOwner
         ? "Check that its computer is on and connected. The room ends if it stays away too long."
-        : "This song may keep playing. You can search again once the speaker is back.",
+        : "This song may keep playing. You can add songs again once the speaker is back.",
     ] as const;
   }
   if (view.pausedBecause === "failures") {

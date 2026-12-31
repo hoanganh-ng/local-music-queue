@@ -15,7 +15,8 @@ type Props = {
 export function SongProgress({ play, isPaused, environment, connection }: Props) {
   const cloudNow = environment.now() + connection.state.cloudAheadMs;
   // Also while the speaker or the room cannot be heard from: the song may well keep playing.
-  const elapsed = elapsedSeconds(play, isPaused, cloudNow);
+  // This computer's clock may seem behind the moment of measuring, which must take nothing away.
+  const elapsed = elapsedSeconds(play, isPaused, Math.max(cloudNow, play.measuredAt));
   const length = play.song.durationSeconds;
   const isMoving = !play.isStarting && !isPaused && (length === null || elapsed < length);
   useEverySecond(environment, isMoving);

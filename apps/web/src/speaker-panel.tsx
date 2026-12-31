@@ -141,10 +141,12 @@ function OpenRoom({ code, problem, open }: OpenRoomProps) {
 }
 
 function Start({ visit, status }: { visit: HomeVisit; status: "looking" | "ready" | "offline" }) {
-  const { isBusy, problem } = visit.state;
+  const { isBusy, problem, isCheckingByHand } = visit.state;
   const isOffline = status === "offline";
   // While looking, the second try comes by itself. Only a failed one leaves it to the person.
-  const canCheck = isOffline || (status === "looking" && problem !== null);
+  // The button stays while it is being answered, or the focus on it would be lost.
+  const hasFailed = problem !== null || isCheckingByHand;
+  const canCheck = isOffline || (status === "looking" && hasFailed);
   return (
     <>
       <Heading>{isOffline ? "Your speaker is not connected" : "Start a room"}</Heading>
@@ -157,13 +159,15 @@ function Start({ visit, status }: { visit: HomeVisit; status: "looking" | "ready
         <button
           type="button"
           class="btn main huge"
-          disabled={status !== "ready" || isBusy}
+          disabled={status !== "ready"}
+          // Not `disabled` while busy, which would drop the focus.
+          aria-disabled={isBusy || undefined}
           onClick={() => void visit.start()}
         >
           Start room
         </button>
         {canCheck && (
-          <button type="button" class="btn plain" onClick={() => void visit.check()}>
+          <button type="button" class="btn plain" onClick={() => void visit.checkAgain()}>
             Check again
           </button>
         )}

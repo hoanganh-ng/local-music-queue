@@ -20,78 +20,84 @@ const sentHome = ["no-such-room", "too-many-attempts"];
 
 export function RoomPage({ environment, target, showCode, onRefused }: Props) {
   const visit = useVisit({ environment, target, showCode, onRefused });
+  const [isHeldBack, insist] = useHeldBack(environment.userAgent);
   if (visit === null) return null;
   const { state } = visit;
   const connection = state.phase === "connected" ? state.connection : null;
   const status = connection?.state.status;
+  // One panel for all of these, so that its status element stays and the next heading is heard.
+  const panel = (content: PanelContent) => <Panel environment={environment} {...content} />;
 
   if (state.phase === "sign-in" || status === "signed-out") {
-    const code = "code" in target ? target.code : connection?.state.view?.code;
-    return <Invite environment={environment} code={code} />;
+    return panel(invitation({ environment, code: visit.code, isHeldBack, insist }));
   }
   if (state.phase === "refused") {
-    return (
-      <Panel environment={environment} heading="Could not join the room">
-        <p class="lead" role="status">
-          {wordsFor(state.reason)}
-        </p>
-        {state.reason === "try-again" && (
-          <button type="button" class="btn main" onClick={() => void visit.join()}>
-            Try again
-          </button>
-        )}
-      </Panel>
-    );
+    return panel({
+      heading: "Could not join the room",
+      reason: wordsFor(state.reason),
+      children: state.reason === "try-again" && (
+        <button type="button" class="btn main" onClick={() => void visit.join()}>
+          Try again
+        </button>
+      ),
+    });
   }
-  if (status === "ended") return <Panel environment={environment} heading="The room has ended" />;
-  if (status === "not-a-member") {
-    return <Panel environment={environment} heading="You are not in this room" />;
-  }
+  if (status === "ended") return panel({ heading: "The room has ended" });
+  if (status === "not-a-member") return panel({ heading: "You are not in this room" });
   if (connection === null || connection.state.view === null) {
-    return <Panel environment={environment} heading="Connecting…" />;
+    return panel({ heading: "Connecting…" });
   }
   return (
     <RoomContents connection={connection} view={connection.state.view} environment={environment} />
   );
 }
 
-type PanelProps = {
-  environment: Environment;
+type PanelContent = {
   heading: string;
+  reason?: string;
   children?: preact.ComponentChildren;
 };
 
 /** A panel in place of the room. It has no song, so it takes our own colour. */
-function Panel({ environment, heading, children }: PanelProps) {
+function Panel({ environment, ...content }: PanelContent & { environment: Environment }) {
   useSongColour(environment, null);
-  return <OnePanel heading={heading}>{children}</OnePanel>;
+  return <OnePanel {...content} />;
 }
 
-/** The code is unknown when a session ends before a started room has shown itself. */
-function Invite({ environment, code }: { environment: Environment; code: string | undefined }) {
-  const [isHeldBack, insist] = useHeldBack(environment.userAgent);
-  const path = code === undefined ? "/" : `/r/${encodeURIComponent(code)}`;
-  const heading = code === undefined ? "Sign in" : `Join room ${code}`;
-  return (
-    <Panel environment={environment} heading={isHeldBack ? elsewhereHeading : heading}>
-      {!isHeldBack && <p class="lead">Sign in, then add songs for everyone to hear.</p>}
-      <SignIn
-        returnPath={path}
-        isHeldBack={isHeldBack}
-        insist={insist}
-        // From the code and not the address, so that no query text is passed on.
-        link={code === undefined ? window.location.origin : `${window.location.origin}${path}`}
-        code={code}
-        copy={environment.copy}
-      />
-      {!isHeldBack && (
-        <p class="small">
-          We keep your name and picture so people can see who added a song. We do not keep your
-          email.
-        </p>
-      )}
-    </Panel>
-  );
+type Invitation = {
+  environment: Environment;
+  /** Unknown when a session ends before a started room has shown itself. */
+  code: string | null;
+  isHeldBack: boolean;
+  insist: () => void;
+};
+
+function invitation({ environment, code, isHeldBack, insist }: Invitation): PanelContent {
+  const path = code === null ? "/" : `/r/${encodeURIComponent(code)}`;
+  const heading = code === null ? "Sign in" : `Join room ${code}`;
+  return {
+    heading: isHeldBack ? elsewhereHeading : heading,
+    children: (
+      <>
+        {!isHeldBack && <p class="lead">Sign in, then add songs for everyone to hear.</p>}
+        <SignIn
+          returnPath={path}
+          isHeldBack={isHeldBack}
+          insist={insist}
+          // From the code and not the address, so that no query text is passed on.
+          link={code === null ? window.location.origin : `${window.location.origin}${path}`}
+          code={code ?? undefined}
+          copy={environment.copy}
+        />
+        {!isHeldBack && (
+          <p class="small">
+            We keep your name and picture so people can see who added a song. We do not keep your
+            email.
+          </p>
+        )}
+      </>
+    ),
+  };
 }
 
 /** Keeps one visit for as long as the page shows its room, and draws again when it changes. */

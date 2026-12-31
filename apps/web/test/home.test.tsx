@@ -21,6 +21,10 @@ const away = speaker(true, false);
 const signedOut: Record<string, Answer> = { "GET /api/me": [401] };
 
 type Tab = ReturnType<typeof tab>;
+const note = (page: Tab) => page.root.querySelector('.mine [role="alert"]')?.textContent;
+const sent = (page: Tab, request: string) =>
+  page.requests.filter((each) => each === request).length;
+const comeBack = () => document.dispatchEvent(new Event("visibilitychange"));
 const asked = (page: Tab) => page.requests.filter((each) => each === "GET /api/speaker").length;
 const heading = (page: Tab) => page.root.querySelector(".mine h2")?.textContent;
 const status = (page: Tab) => page.root.querySelector('.mine [role="status"]')?.textContent;
@@ -138,16 +142,37 @@ test("coming back to the tab asks again about an absent speaker", async () => {
   await until(() => status(page) === "Speaker ready");
 });
 
-test("coming back asks nothing without a paired speaker that has no room", async () => {
-  const bare = tab("/", { "GET /api/speaker": unpaired });
-  await until(() => bare.field("Pairing code") != null);
-  const open = tab("/", {
-    "GET /api/speaker": speaker(true, false, { id: "room-1", code: "ABCDEF" }),
-  });
-  await until(() => open.button("Open your room") !== undefined);
+test("coming back asks about the speaker before pairing too, and keeps what is typed", async () => {
+  const page = tab("/", { "GET /api/speaker": unpaired });
+  await until(() => page.field("Pairing code") != null);
+  const input = page.field("Pairing code");
+  if (input == null) throw new Error("No field");
+  input.value = "ABCD";
+  page.cloud.routes["GET /api/speaker"] = [503];
   document.dispatchEvent(new Event("visibilitychange"));
   await settled();
-  expect([asked(bare), asked(open)]).toEqual([1, 1]);
+  expect(asked(page)).toBe(2);
+  expect(page.text()).not.toContain("Something went wrong.");
+  expect(page.field("Pairing code")).toBe(input);
+  expect(input.value).toBe("ABCD");
+  page.cloud.routes["GET /api/speaker"] = ready;
+  document.dispatchEvent(new Event("visibilitychange"));
+  await until(() => status(page) === "Speaker ready");
+});
+
+test("coming back asks about an open room, and a failed question says nothing", async () => {
+  const room = { id: "room-1", code: "ABCDEF" };
+  const page = tab("/", { "GET /api/speaker": speaker(true, false, room) });
+  await until(() => page.button("Open your room") !== undefined);
+  page.cloud.routes["GET /api/speaker"] = [503];
+  document.dispatchEvent(new Event("visibilitychange"));
+  await settled();
+  expect(asked(page)).toBe(2);
+  expect(status(page)).toBe("Your room is open");
+  expect(page.text()).not.toContain("Something went wrong.");
+  page.cloud.routes["GET /api/speaker"] = ready;
+  document.dispatchEvent(new Event("visibilitychange"));
+  await until(() => status(page) === "Speaker ready");
 });
 
 test("a check that fails keeps what is shown and says why", async () => {
@@ -182,6 +207,173 @@ test("focus moves to the heading when its button goes", async () => {
   await page.click("Check again");
   await until(() => status(page) === "Speaker ready");
   await until(() => document.activeElement === page.root.querySelector(".mine h2"));
+});
+
+test("Check again takes the note away, so that the same failure is heard again", async () => {
+  const page = await absent();
+  page.cloud.routes["GET /api/speaker"] = [503];
+  await page.click("Check again");
+  await until(() => note(page) !== undefined);
+  // Coming back is not a press, so the note stays while it asks.
+  const unasked = held();
+  page.cloud.routes["GET /api/speaker"] = unasked.answer;
+  comeBack();
+  await settled();
+  expect(note(page)).toBe("Something went wrong. Try again.");
+  unasked.give([503]);
+  await settled();
+  const late = held();
+  page.cloud.routes["GET /api/speaker"] = late.answer;
+  await page.click("Check again");
+  await until(() => note(page) === undefined);
+  late.give([503]);
+  await until(() => note(page) === "Something went wrong. Try again.");
+});
+
+test("Check again stays where it is while asking after a failed second try", async () => {
+  const page = tab("/", { "GET /api/speaker": away });
+  await until(() => status(page) === "Looking for your speaker…");
+  page.cloud.routes["GET /api/speaker"] = [503];
+  page.clock.advance(3000);
+  await until(() => page.button("Check again") !== undefined);
+  const button = page.button("Check again");
+  button?.focus();
+  const late = held();
+  page.cloud.routes["GET /api/speaker"] = late.answer;
+  button?.click();
+  await until(() => note(page) === undefined);
+  expect(page.button("Check again")).toBe(button);
+  expect(document.activeElement).toBe(button);
+  late.give([503]);
+  await until(() => note(page) !== undefined);
+  expect(page.button("Check again")).toBe(button);
+});
+
+test.each([
+  ["refused", [409, { refused: "service-full" }] as const, "Every room is in use."],
+  ["failed", [503] as const, "Something went wrong."],
+])("a check still on its way does not undo a %s Start room", async (_, refusal, words) => {
+  const page = tab("/", { "GET /api/speaker": ready, "POST /api/rooms": refusal });
+  await until(() => status(page) === "Speaker ready");
+  const late = held();
+  page.cloud.routes["GET /api/speaker"] = late.answer;
+  comeBack();
+  await page.click("Start room");
+  await until(() => note(page)?.startsWith(words) === true);
+  late.give(away);
+  await settled();
+  expect(status(page)).toBe("Speaker ready");
+  expect(note(page)).toContain(words);
+});
+
+test("a held check that arrives after the speaker was found offline changes nothing", async () => {
+  const page = tab("/", {
+    "GET /api/speaker": ready,
+    "POST /api/rooms": [409, { refused: "player-offline" }],
+  });
+  await until(() => status(page) === "Speaker ready");
+  const late = held();
+  page.cloud.routes["GET /api/speaker"] = late.answer;
+  comeBack();
+  await page.click("Start room");
+  await until(() => status(page) === "Speaker offline");
+  late.give(ready);
+  await settled();
+  expect(status(page)).toBe("Speaker offline");
+});
+
+test("Start room keeps the focus while busy and sends once", async () => {
+  const late = held();
+  const page = tab("/", { "GET /api/speaker": ready, "POST /api/rooms": late.answer });
+  await until(() => status(page) === "Speaker ready");
+  const button = page.button("Start room");
+  button?.focus();
+  button?.click();
+  await until(() => button?.getAttribute("aria-disabled") === "true");
+  expect(button?.disabled).toBe(false);
+  expect(document.activeElement).toBe(button);
+  button?.click();
+  await settled();
+  expect(sent(page, "POST /api/rooms")).toBe(1);
+  late.give([503]);
+  await until(() => button?.hasAttribute("aria-disabled") === false);
+});
+
+test("Pair keeps the focus while busy and sends once", async () => {
+  const late = held();
+  const page = tab("/", { "GET /api/speaker": unpaired, "POST /api/pair": late.answer });
+  await until(() => page.field("Pairing code") != null);
+  const button = page.button("Pair");
+  button?.focus();
+  await page.submit("Pairing code", "ABCD2345", "Pair");
+  await until(() => button?.getAttribute("aria-disabled") === "true");
+  expect(button?.disabled).toBe(false);
+  expect(document.activeElement).toBe(button);
+  button?.click();
+  await settled();
+  expect(sent(page, "POST /api/pair")).toBe(1);
+  late.give([409, { refused: "wrong-code" }]);
+  await until(() => button?.hasAttribute("aria-disabled") === false);
+});
+
+test("a check held from before pairing does not undo it", async () => {
+  const page = tab("/", { "GET /api/speaker": unpaired, "POST /api/pair": [200, {}] });
+  await until(() => page.field("Pairing code") != null);
+  const late = held();
+  page.cloud.routes["GET /api/speaker"] = late.answer;
+  comeBack();
+  page.cloud.routes["GET /api/speaker"] = ready;
+  await page.submit("Pairing code", "ABCD2345", "Pair");
+  await until(() => status(page)?.includes("Speaker ready") === true);
+  late.give(unpaired);
+  await settled();
+  expect(status(page)).toContain("Speaker ready");
+});
+
+test("pairing while the player is away looks for it once more", async () => {
+  const page = tab("/", { "GET /api/speaker": unpaired, "POST /api/pair": [200, {}] });
+  await until(() => page.field("Pairing code") != null);
+  page.cloud.routes["GET /api/speaker"] = away;
+  await page.submit("Pairing code", "ABCD2345", "Pair");
+  await until(() => status(page) === "Player paired.Looking for your speaker…");
+  page.clock.advance(3000);
+  await until(() => status(page) === "Speaker offline");
+});
+
+test("pairing still says it worked when asking about the speaker fails", async () => {
+  const page = tab("/", { "GET /api/speaker": unpaired, "POST /api/pair": [200, {}] });
+  await until(() => page.field("Pairing code") != null);
+  page.cloud.routes["GET /api/speaker"] = [503];
+  await page.submit("Pairing code", "ABCD2345", "Pair");
+  await until(() => status(page) === "Player paired.Looking for your speaker…");
+  expect(note(page)).toBe("Something went wrong. Try again.");
+  expect(page.button("Check again")).toBeDefined();
+});
+
+test("Player paired goes away once a later check finds the speaker changed", async () => {
+  const page = tab("/", { "GET /api/speaker": unpaired, "POST /api/pair": [200, {}] });
+  await until(() => page.field("Pairing code") != null);
+  page.cloud.routes["GET /api/speaker"] = ready;
+  await page.submit("Pairing code", "ABCD2345", "Pair");
+  await until(() => status(page) === "Player paired.Speaker ready");
+  comeBack();
+  await settled();
+  expect(status(page)).toBe("Player paired.Speaker ready");
+  page.cloud.routes["GET /api/speaker"] = away;
+  comeBack();
+  await until(() => status(page) === "Speaker offline");
+});
+
+test("a room that ends before it has shown itself is forgotten", async () => {
+  localStorage.setItem("rooms", JSON.stringify([["ABCDEF", "room-1"]]));
+  const room = { id: "room-1", code: "ABCDEF" };
+  const page = tab("/", { "GET /api/speaker": speaker(true, false, room) });
+  await page.click("Open your room");
+  (await page.socket()).drop(4004);
+  await until(() => page.text().includes("The room has ended"));
+  const later = tab("/", { "GET /api/speaker": ready });
+  await until(() => status(later) === "Speaker ready");
+  expect(later.text()).not.toContain("Back to your last room");
 });
 
 test("leaving Home cancels the second try", async () => {

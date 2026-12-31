@@ -21,7 +21,7 @@ export function CodeForm({ label, hint, action, isBusy, error, value, send }: Pr
       class="codes"
       onSubmit={(event) => {
         const code = submitted(event);
-        if (code !== "") send(code);
+        if (code !== "" && !isBusy) send(code);
       }}
     >
       <label for={field}>{label}</label>
@@ -39,7 +39,8 @@ export function CodeForm({ label, hint, action, isBusy, error, value, send }: Pr
           aria-invalid={error === null ? undefined : true}
           aria-describedby={error === null ? undefined : reason}
         />
-        <button type="submit" class="btn main" disabled={isBusy}>
+        {/* Not `disabled` while busy, which would drop the focus. */}
+        <button type="submit" class="btn main" aria-disabled={isBusy || undefined}>
           {action}
         </button>
       </div>

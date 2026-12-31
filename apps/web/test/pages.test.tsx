@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
+import { openSessionChannel } from "../src/signed-out.ts";
 import { play, roomView, until } from "./stand-ins.ts";
 import { type Answer, tab } from "./tab.tsx";
 
@@ -10,6 +11,7 @@ const telegram =
 
 afterEach(() => {
   document.documentElement.removeAttribute("style");
+  vi.restoreAllMocks();
 });
 
 type Tab = ReturnType<typeof tab>;
@@ -37,7 +39,19 @@ test("a refused code returns to Home with the code still there", async () => {
   expect(atField(page)).toEqual(["ZZZZZZ", "true", reason]);
   // So that a screen reader reads the code and why it was refused.
   expect(document.activeElement).toBe(page.field("Room code"));
+  // After the code, ready to be corrected.
+  const input = page.field("Room code");
+  expect([input?.selectionStart, input?.selectionEnd]).toEqual([6, 6]);
   expect(page.sockets).toHaveLength(0);
+});
+
+test("a refused code takes the place of its link in the history", async () => {
+  const push = vi.spyOn(window.history, "pushState");
+  const replace = vi.spyOn(window.history, "replaceState");
+  const page = tab("/r/ZZZZZZ", { "POST /api/join": [409, { refused: "no-such-room" }] });
+  await until(() => page.field("Room code") != null);
+  expect(replace).toHaveBeenLastCalledWith(null, "", "/");
+  expect(push).not.toHaveBeenCalled();
 });
 
 test("a refusal is forgotten on going back or forward", async () => {
@@ -250,4 +264,50 @@ test("an open room has a way to the Home page, where people sign out", async () 
   await until(() => page.button("Invite") !== undefined);
   const way = page.root.querySelector('a[href="/"]');
   expect(way?.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe("Mueue");
+});
+
+test("one status element says each state in turn, with the reason for a refusal", async () => {
+  const page = tab("/r/ABCDEF", { "POST /api/join": [503, { refused: "try-again" }] });
+  await until(() => page.button("Try again") !== undefined);
+  const status = page.root.querySelector('.alone [role="status"]');
+  expect(status?.textContent).toBe("Could not join the roomSomething went wrong. Try again.");
+  expect(page.root.querySelectorAll('[role="status"]')).toHaveLength(1);
+  const said = () => page.root.querySelector('.alone [role="status"]');
+
+  page.cloud.routes["POST /api/join"] = [200, { room: "room-1" }];
+  await page.click("Try again");
+  const socket = await page.socket();
+  await until(() => status?.textContent === "Connecting…");
+  expect(said()).toBe(status);
+  page.cloud.routes["GET /api/me"] = [401];
+  socket.drop();
+  await until(() => status?.textContent === "Join room ABCDEF");
+  expect(said()).toBe(status);
+});
+
+test("a room ending while connecting is said by the same status element", async () => {
+  const page = tab("/r/ABCDEF", joined);
+  const socket = await page.socket();
+  const status = page.root.querySelector('.alone [role="status"]');
+  expect(status?.textContent).toBe("Connecting…");
+  socket.drop(4004);
+  await until(() => status?.textContent === "The room has ended");
+  expect(page.root.querySelector('.alone [role="status"]')).toBe(status);
+});
+
+test("an owner signed out in another tab is asked back into the started room", async () => {
+  const page = tab("/", {
+    "GET /api/speaker": [200, { isPaired: true, isWaiting: true, room: null }],
+    "POST /api/rooms": [200, { room: "room-9" }],
+  });
+  await page.click("Start room");
+  (await page.socket()).accept("person-1", roomView({ role: "owner", actions: ["end-room"] }));
+  await until(() => window.location.pathname === "/r/ABCDEF");
+  page.cloud.routes["GET /api/me"] = [401];
+  const other = openSessionChannel();
+  other.announceSignOut();
+  await until(() => google(page) !== null);
+  other.close();
+  expect(title(page)).toBe("Join room ABCDEF");
+  expect(google(page)?.querySelector("input")?.value).toBe("/r/ABCDEF");
 });

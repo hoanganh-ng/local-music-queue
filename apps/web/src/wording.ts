@@ -32,7 +32,8 @@ const words: Record<Reason, string> = {
   "already-waiting": "That song is already waiting.",
   forbidden: "You are not allowed to do that.",
   "has-player": "A player is already paired with your account.",
-  "limit-reached": limitWords(5),
+  // Without the number, which only the room knows. `limitWords` says it where it is known.
+  "limit-reached": "You have no free slot. A slot opens when one plays.",
   "link-too-long": "That link is too long.",
   "live-stream": "Live streams cannot be added.",
   "no-player": "Pair a player first.",

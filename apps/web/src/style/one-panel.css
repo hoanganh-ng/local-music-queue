@@ -60,7 +60,8 @@
 
 .alone .lead {
   max-width: 32em;
-  margin-top: 10px;
+  /* The refusal's reason sits in a block of its own, not straight in the centred column. */
+  margin: 10px auto 0;
   color: var(--on-side-soft);
   font-size: 19px;
   text-wrap: pretty;

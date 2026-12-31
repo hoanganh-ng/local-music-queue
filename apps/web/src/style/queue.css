@@ -151,7 +151,8 @@ dialog .copy-link {
     padding: 8px 8px 32px;
   }
 
-  .head {
+  .head,
+  .none {
     padding-inline: 8px;
   }
 
