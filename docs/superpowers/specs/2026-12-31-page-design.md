@@ -181,7 +181,7 @@ The room rules for all of these exist. What is missing is their messages, their 
 - The volume is sent when the slider is let go, not while it moves. **(call)**
 - A skip while the music is paused leaves it paused, as the room's rules say: the next song waits. The page then says "The music is paused" and offers the owner **Resume**. In the mockup, a skip also resumes; this text wins. **(call)**
 - After 3 failures the owner has **Resume** on the page, and no longer needs to end the room.
-- If the room refuses, one line on the music side says why. **(call)**
+- If the room refuses, one line on the music side says why, until the next action, the next song, or the end of the vote it is about. **(call)**
 - When the room closes if the speaker stays away is shown from group 4 on. **(call)**
 
 **3. Music without people**
