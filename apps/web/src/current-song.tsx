@@ -1,7 +1,9 @@
 import type { PlayView, RoomView } from "@lmq/core/usecases/room-view.ts";
 import { channelAndWho } from "./added-by.ts";
 import type { Environment } from "./environment.ts";
+import { OwnerControls } from "./owner-controls.tsx";
 import { pictureAddress } from "./picture-address.ts";
+import { PlaybackLine } from "./playback-line.tsx";
 import type { RoomConnection } from "./room-connection.ts";
 import { Sleeves } from "./sleeves.tsx";
 import { SongPicture } from "./song-picture.tsx";
@@ -11,13 +13,15 @@ type Props = { connection: RoomConnection; view: RoomView; environment: Environm
 
 export function CurrentSong({ connection, view, environment }: Props) {
   const { current } = view;
+  const isStill = current !== null && view.pausedBecause !== null;
   return (
-    <section class="now" aria-label="Now playing">
+    <section class={isStill ? "now is-still" : "now"} aria-label="Now playing">
+      {/* Each part keeps its place here, so that the controls are never drawn anew. */}
+      {current !== null && <Haze current={current} />}
       {current === null ? (
         <NothingPlaying view={view} isConnected={connection.state.status === "open"} />
       ) : (
-        <>
-          <Haze current={current} />
+        <div class="playing">
           <div class="song-top">
             <SongPicture videoId={current.song.videoId} size="large" />
             <div class="what">
@@ -32,8 +36,10 @@ export function CurrentSong({ connection, view, environment }: Props) {
             environment={environment}
             connection={connection}
           />
-        </>
+        </div>
       )}
+      <OwnerControls connection={connection} view={view} environment={environment} />
+      <PlaybackLine connection={connection} view={view} />
     </section>
   );
 }
@@ -45,13 +51,27 @@ function Haze({ current }: { current: PlayView }) {
 }
 
 function NothingPlaying({ view, isConnected }: { view: RoomView; isConnected: boolean }) {
-  const hasFailed = view.pausedBecause === "failures";
-  const isReady = !hasFailed && view.isSpeakerOnline;
+  const { pausedBecause } = view;
+  const isReady = pausedBecause === null && view.isSpeakerOnline;
   return (
     <div class="first">
       {isReady && <Sleeves />}
-      <h1>{hasFailed ? "The music has stopped" : "Pick a song"}</h1>
+      <h1>{headings[pausedBecause ?? "none"]}</h1>
+      {pausedBecause !== null && <p>{whatResumeDoes(view)}</p>}
       {isReady && isConnected && <p>The speaker is ready. Whatever you add plays right away.</p>}
     </div>
   );
+}
+
+const headings = {
+  none: "Pick a song",
+  owner: "The music is paused",
+  failures: "The music has stopped",
+};
+
+function whatResumeDoes({ role, waiting }: RoomView): string {
+  if (role !== "owner") return "The owner can start it again.";
+  return waiting.length > 0
+    ? "Resume starts the next waiting song."
+    : "Resume, and whatever is added plays right away.";
 }

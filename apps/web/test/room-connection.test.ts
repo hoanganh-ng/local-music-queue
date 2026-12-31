@@ -509,3 +509,28 @@ test("closing the results keeps a refusal about the queue", () => {
   const refusal = { action: "remove-song", reason: "not-waiting", entry: "entry-1" };
   expect(connection.state.refused).toEqual(refusal);
 });
+
+test("after a lost connection only the newest volume is repeated", () => {
+  const { connection, clock, socket } = open();
+  socket().accept();
+  connection.setVolume(60);
+  connection.setVolume(40);
+  socket(1).drop();
+  clock.advance(1_000);
+  socket(2).accept();
+  expect(socket(2).actions).toMatchObject([{ type: "set-volume", percent: 40 }]);
+});
+
+test("one skip, and one pause or resume, wait for an answer at a time", () => {
+  const { connection, socket } = open();
+  socket().accept();
+  connection.skip("play-1");
+  connection.skip("play-2");
+  connection.pause("play-1");
+  connection.resume("play-1");
+  connection.pause(null);
+  expect(socket().actions.map((sent) => sent.type)).toEqual(["skip-song", "pause-room"]);
+  accept(socket(), socket().actions[1]);
+  connection.resume(null);
+  expect(socket().actions.at(-1)).toMatchObject({ type: "resume-room", play: null });
+});

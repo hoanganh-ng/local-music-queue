@@ -127,6 +127,28 @@ export class PageActions {
     return this.#start({ type: "move-song", command, entry, toIndex }, "not-waiting");
   }
 
+  skip(play: string): FromPage | null {
+    if (this.unanswered.includes("skip-song")) return null;
+    const command = crypto.randomUUID();
+    return this.#start({ type: "skip-song", command, play }, "stale-play");
+  }
+
+  /** Pause or resume. Only one of the two is asked at a time. */
+  toggle(type: "pause-room" | "resume-room", play: string | null): FromPage | null {
+    const isAsked = this.#pending.some(
+      (sent) => sent.type === "pause-room" || sent.type === "resume-room",
+    );
+    if (isAsked) return null;
+    return this.#start({ type, command: crypto.randomUUID(), play }, "stale-play");
+  }
+
+  /** Takes the place of an unanswered one, so that only the newest is repeated. */
+  setVolume(percent: number): FromPage | null {
+    this.#pending = this.#pending.filter((sent) => sent.type !== "set-volume");
+    const command = crypto.randomUUID();
+    return this.#start({ type: "set-volume", command, percent }, "out-of-range");
+  }
+
   end(): FromPage | null {
     if (this.unanswered.includes("end-room")) return null;
     return this.#start({ type: "end-room", command: crypto.randomUUID() }, "forbidden");

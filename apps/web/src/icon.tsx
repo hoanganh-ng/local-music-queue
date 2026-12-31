@@ -9,13 +9,19 @@ export type IconName =
   | "done"
   | "close"
   | "up"
-  | "down";
+  | "down"
+  | "play"
+  | "pause"
+  | "skip"
+  | "sound";
 
 /** Always beside words or inside a labelled button, so screen readers skip it. */
 export function Icon({ name }: { name: IconName }) {
   return (
     <svg
-      class={name === "google" ? "icon" : "icon is-line"}
+      class={
+        name === "google" ? "icon" : solid.has(name) ? "icon is-line is-solid" : "icon is-line"
+      }
       viewBox={name === "google" ? "0 0 48 48" : "0 0 24 24"}
       aria-hidden="true"
     >
@@ -23,6 +29,8 @@ export function Icon({ name }: { name: IconName }) {
     </svg>
   );
 }
+
+const solid: ReadonlySet<IconName> = new Set(["play", "skip"]);
 
 // Google's mark keeps Google's own colours in light and dark.
 const shapes: Record<IconName, preact.ComponentChildren> = {
@@ -51,6 +59,10 @@ const shapes: Record<IconName, preact.ComponentChildren> = {
   close: <path d="M6 6l12 12M18 6L6 18" />,
   up: <path d="M12 19V5M6 11l6-6 6 6" />,
   down: <path d="M12 5v14M6 13l6 6 6-6" />,
+  play: <path d="M8 5v14l11-7z" />,
+  pause: <path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="4" />,
+  skip: <path d="M5 5v14l10-7zM19 5v14" />,
+  sound: <path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 010 6" />,
   google: (
     <>
       <path

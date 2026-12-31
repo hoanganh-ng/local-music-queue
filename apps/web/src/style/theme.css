@@ -64,6 +64,8 @@
   --google-edge: light-dark(#747775, #747775);
   /* The part of a progress bar still to play, and the shadows of what stands above the page. */
   --track: light-dark(#ffffff4d, #ffffff4d);
+  /* The rest of a slider: at least 3 to 1 against both the panel and the filled part. */
+  --slider-rest: light-dark(#ffffff70, #ffffff70);
   --lift: light-dark(#0006, #000c);
   --ready: light-dark(oklch(0.62 0.15 150), oklch(0.62 0.15 150));
   --sleeve-first: light-dark(oklch(0.86 0.09 195), oklch(0.86 0.09 195));

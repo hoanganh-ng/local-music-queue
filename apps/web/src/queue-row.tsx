@@ -1,6 +1,7 @@
 import type { SongView } from "@lmq/core/usecases/room-view.ts";
 import { channelAndWho } from "./added-by.ts";
 import { Icon, type IconName } from "./icon.tsx";
+import { onePress } from "./one-press.ts";
 import { SongPicture } from "./song-picture.tsx";
 
 type Props = {
@@ -75,16 +76,10 @@ function RowButton({ icon, name, tip, isOff, press }: ButtonProps) {
       title={tip}
       // Never `disabled`, which would drop the focus.
       aria-disabled={isOff || undefined}
-      // A held key would press again and again, on whichever row has the focus by then. Tab is
-      // left alone, so a held Tab still moves on.
-      onKeyDown={(e) => {
-        if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault();
-      }}
-      onClick={(e) => {
-        // The rows move after a press, so the second click of a quick pair would hit another
-        // song. A key press counts 0 and a single click 1.
-        if (!isOff && e.detail <= 1) press();
-      }}
+      // The rows move after a press, so a second one would hit another song.
+      {...onePress(() => {
+        if (!isOff) press();
+      })}
     >
       <Icon name={icon} />
     </button>

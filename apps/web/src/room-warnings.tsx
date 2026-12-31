@@ -37,7 +37,7 @@ function warningFor(status: RoomState["status"], view: RoomView) {
     return [
       "3 songs in a row would not play",
       isOwner
-        ? "Check the player on the speaker's computer, then end this room and start a new one."
+        ? "Check the player on the speaker's computer, then resume. Waiting songs are kept."
         : "Waiting songs are kept, and you can still add more.",
     ] as const;
   }

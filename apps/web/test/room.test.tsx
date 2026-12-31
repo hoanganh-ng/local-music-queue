@@ -568,11 +568,11 @@ test("with the speaker offline, nothing playing shows only its heading", async (
   );
 });
 
-test("after three failures the owner is told to start a new room", async () => {
+test("after three failures the owner is told to check the player and resume", async () => {
   const { page, socket } = await room({ ...owner, pausedBecause: "failures" });
   expect(warning(page)).toContain("3 songs in a row would not play");
   expect(warning(page)).toContain(
-    "Check the player on the speaker's computer, then end this room and start a new one.",
+    "Check the player on the speaker's computer, then resume. Waiting songs are kept.",
   );
   show(socket, { pausedBecause: "failures" });
   await until(() => warning(page).includes("Waiting songs are kept, and you can still add more."));
@@ -613,10 +613,10 @@ test("controls that do not work yet are absent", async () => {
   const names = [...page.root.querySelectorAll("button, input")].map(
     (each) => each.getAttribute("aria-label") ?? each.textContent,
   );
-  for (const absent of ["Skip", "Pause", "Unpair"]) {
+  for (const absent of ["Unpair"]) {
     expect(names.filter((name) => name?.includes(absent))).toEqual([]);
   }
-  expect(page.root.querySelector('input[type="range"], [role="switch"]')).toBeNull();
+  expect(page.root.querySelector('[role="switch"]')).toBeNull();
 });
 
 test("the owner ends the room after confirming, and can try again when refused", async () => {
@@ -1111,4 +1111,203 @@ test("the heading and what the search says stay above the rows together", async 
   expect(one(page, '.field [role="status"]')).toBe(status);
   expect(status?.closest(".field")?.lastElementChild?.getAttribute("style") ?? "").toBe("");
   vi.unstubAllGlobals();
+});
+
+/** An owner as the room describes them, with the controls of playback. */
+const dj = {
+  role: "owner",
+  actions: ["search", "add-song", "skip-directly", "control-playback", "end-room"],
+};
+const first = { ...play(), play: "play-1" };
+const second = { ...play({ title: "Next Song" }), play: "play-2" };
+const next = song("Waiting Song", "Minh");
+const slider = (page: Tab) => one(page, 'input[aria-label="Volume"]') as HTMLInputElement | null;
+const playbackStatus = (page: Tab) => one(page, '.now [role="status"]');
+const controlNames = (page: Tab) =>
+  [...page.root.querySelectorAll(".now button, .now input")].map((each) =>
+    each.getAttribute("aria-label"),
+  );
+
+/** A move of the slider that is let go, or one step with an arrow key. */
+function slide(page: Tab, value: number) {
+  const input = slider(page);
+  if (input === null) throw new Error("No slider");
+  input.value = `${value}`;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+async function pressed(page: Tab, socket: StandInSocket, name: string) {
+  const before = socket.actions.length;
+  await until(() => off(page, name) === null);
+  named(page, name)?.click();
+  await until(() => socket.actions.length > before);
+  return socket.actions.at(-1);
+}
+
+test("the owner pauses and resumes, naming the play on the page", async () => {
+  const { page, socket } = await room({ ...dj, current: first });
+  const button = named(page, "Pause");
+  expect(button?.title).toBe("Pause");
+  button?.focus();
+  const pause = await pressed(page, socket, "Pause");
+  expect(pause).toMatchObject({ type: "pause-room", play: "play-1" });
+  show(socket, { ...dj, current: first, pausedBecause: "owner" });
+  reply(socket, pause?.command ?? "");
+  await until(() => named(page, "Resume") !== undefined);
+  expect(named(page, "Resume")).toBe(button);
+  expect(button?.title).toBe("Resume");
+  expect(document.activeElement).toBe(button);
+  expect(one(page, ".now")?.classList.contains("is-still")).toBe(true);
+  const resume = await pressed(page, socket, "Resume");
+  expect(resume).toMatchObject({ type: "resume-room", play: "play-1" });
+});
+
+test("a quick second click or a held key on Skip skips one song", async () => {
+  const { page, socket } = await room({ ...dj, current: first });
+  clicked(page, "Skip", 1);
+  show(socket, { ...dj, current: second });
+  await until(() => heading(page) === "Next Song");
+  reply(socket, socket.actions[0]?.command ?? "");
+  clicked(page, "Skip", 2);
+  expect(socket.actions).toMatchObject([{ type: "skip-song", play: "play-1" }]);
+
+  named(page, "Skip")?.focus();
+  keyDown("Enter", false);
+  show(socket, { ...dj, current: first });
+  await until(() => heading(page) === "Now Song");
+  reply(socket, socket.actions[1]?.command ?? "");
+  await until(() => off(page, "Skip") === null);
+  expect([keyDown("Enter", true), keyDown(" ", true)]).toEqual([false, false]);
+  expect(socket.actions.map((each) => each.type)).toEqual(["skip-song", "skip-song"]);
+});
+
+test("a skip while paused leaves the music paused, and Resume is offered", async () => {
+  const { page, socket } = await room({ ...dj, current: first, pausedBecause: "owner" });
+  const button = named(page, "Resume");
+  button?.focus();
+  show(socket, { ...dj, pausedBecause: "owner", waiting: [next] });
+  await until(() => heading(page) === "The music is paused");
+  expect(page.text()).toContain("Resume starts the next waiting song.");
+  expect(named(page, "Resume")).toBe(button);
+  expect(document.activeElement).toBe(button);
+  expect(controlNames(page)).toEqual(["Resume"]);
+  const resume = await pressed(page, socket, "Resume");
+  expect(resume).toMatchObject({ type: "resume-room", play: null });
+  show(socket, { ...dj, pausedBecause: "owner" });
+  await until(() => page.text().includes("Resume, and whatever is added plays right away."));
+});
+
+test("nothing playing and not paused has no playback controls", async () => {
+  const { page } = await room(dj);
+  expect(controlNames(page)).toEqual([]);
+});
+
+test("after three failures the owner can resume", async () => {
+  const { page, socket } = await room({ ...dj, pausedBecause: "failures", waiting: [next] });
+  expect(heading(page)).toBe("The music has stopped");
+  expect(page.text()).toContain("Resume starts the next waiting song.");
+  expect(controlNames(page)).toEqual(["Resume"]);
+  const resume = await pressed(page, socket, "Resume");
+  expect(resume).toMatchObject({ type: "resume-room", play: null });
+});
+
+test("a guest sees that the music is paused and has no controls", async () => {
+  const { page, socket } = await room({ current: first, pausedBecause: "owner" });
+  expect(bar(page)?.getAttribute("aria-valuetext")).toContain("paused by the owner");
+  expect(controlNames(page)).toEqual([]);
+  show(socket, { pausedBecause: "owner", waiting: [next] });
+  await until(() => heading(page) === "The music is paused");
+  expect(page.text()).toContain("The owner can start it again.");
+  show(socket, { pausedBecause: "failures" });
+  await until(() => heading(page) === "The music has stopped");
+  expect(page.text()).toContain("The owner can start it again.");
+  expect(controlNames(page)).toEqual([]);
+});
+
+test("the volume is sent once after the slider rests, and does not jump back meanwhile", async () => {
+  const { page, socket } = await room({ ...dj, current: first, volume: 80 });
+  expect(slider(page)?.value).toBe("80");
+  slide(page, 60);
+  page.clock.advance(100);
+  slide(page, 55);
+  page.clock.advance(100);
+  slide(page, 50);
+  show(socket, { ...dj, current: first, volume: 70, waiting: [next] });
+  await until(() => queue(page).length === 1);
+  expect(slider(page)?.value).toBe("50");
+  page.clock.advance(299);
+  expect(socket.actions).toEqual([]);
+  page.clock.advance(1);
+  expect(socket.actions).toMatchObject([{ type: "set-volume", percent: 50 }]);
+  show(socket, { ...dj, current: first, volume: 70 });
+  await until(() => queue(page).length === 0);
+  expect(slider(page)?.value).toBe("50");
+  show(socket, { ...dj, current: first, volume: 50 });
+  reply(socket, socket.actions[0]?.command ?? "");
+  show(socket, { ...dj, current: first, volume: 20 });
+  await until(() => slider(page)?.value === "20");
+  expect(socket.actions).toHaveLength(1);
+});
+
+test("a volume changed on another page moves the slider", async () => {
+  const { page, socket } = await room({ ...dj, current: first, volume: 80 });
+  show(socket, { ...dj, current: first, volume: 30 });
+  await until(() => slider(page)?.value === "30");
+  expect(socket.actions).toEqual([]);
+});
+
+test("a slider dragged back to where it was follows the room again", async () => {
+  const { page, socket } = await room({ ...dj, current: first, volume: 80 });
+  const input = slider(page);
+  if (input === null) throw new Error("No slider");
+  // No change event: a browser gives none when the value ends where it began.
+  for (const value of ["60", "80"]) {
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  input.dispatchEvent(new Event("pointerup", { bubbles: true }));
+  show(socket, { ...dj, current: first, volume: 30 });
+  await until(() => input.value === "30");
+});
+
+test("a refused skip is said on the music side, and the results stay closed", async () => {
+  const { page, socket } = await room({ ...dj, current: first });
+  const status = playbackStatus(page);
+  expect(status?.textContent).toBe("");
+  const skip = await pressed(page, socket, "Skip");
+  reply(socket, skip?.command ?? "", "stale-play");
+  await until(() => status?.textContent === "That song is already over.");
+  expect(playbackStatus(page)).toBe(status);
+  expect(one(page, ".results")).toBeNull();
+  expect(list(page)?.inert).toBe(false);
+  expect(said(page)).toBe("");
+  await pressed(page, socket, "Pause"); // the next action takes it away
+  await until(() => status?.textContent === "");
+});
+
+test("playback cannot be controlled while the connection is lost", async () => {
+  const { page, socket } = await room({
+    ...dj,
+    current: first,
+    volume: 80,
+    isSpeakerOnline: false,
+  });
+  const names = ["Pause", "Skip", "Volume"];
+  const offNow = () => controlNames(page).map((name) => off(page, name ?? ""));
+  const volumeOff = () => slider(page)?.getAttribute("aria-disabled");
+  expect([...offNow().slice(0, 2), volumeOff()]).toEqual([null, null, null]);
+  socket.drop();
+  await until(() => volumeOff() === "true");
+  expect(controlNames(page)).toEqual(names);
+  expect(offNow().slice(0, 2)).toEqual(["true", "true"]);
+  named(page, "Pause")?.click();
+  named(page, "Skip")?.click();
+  slide(page, 10);
+  expect(slider(page)?.value).toBe("80");
+  page.clock.advance(1_000);
+  const again = await page.socket(2);
+  again.accept("person-1", roomView({ ...dj, current: first, volume: 80 }));
+  await until(() => volumeOff() === null);
+  expect(again.actions).toEqual([]);
 });

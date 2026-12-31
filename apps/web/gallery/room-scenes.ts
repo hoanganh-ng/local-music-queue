@@ -53,7 +53,7 @@ const guest = {
   waiting,
   vote: null,
   kept: null,
-  pausedBecause: null,
+  pausedBecause: null as string | null,
   volume: 70,
   isAutoQueueOn: true,
   isSpeakerOnline: true,
@@ -62,7 +62,15 @@ const guest = {
 const owner = {
   ...guest,
   role: "owner",
-  actions: ["search", "add-song", "remove-any-song", "move-song", "end-room"],
+  actions: [
+    "search",
+    "add-song",
+    "remove-any-song",
+    "move-song",
+    "skip-directly",
+    "control-playback",
+    "end-room",
+  ],
   waiting: waiting.map(mayGo),
 };
 const quiet = { current: null, waiting: [], ownWaiting: { count: 0, limit: 5 } };
@@ -98,6 +106,25 @@ const arranging = (view: typeof guest): Heard => {
     return [{ type: "room", view: { ...view, waiting } }, answer];
   };
 };
+
+/** Pause, resume, volume and skip as the room does; everything else as `arranging`. */
+const controlling = (view: typeof guest): Heard => {
+  let shown: Record<string, unknown> = view;
+  const arrange = arranging(view);
+  return (sent: FromPage) => {
+    if (sent.type === "pause-room") shown = { ...shown, pausedBecause: "owner" };
+    else if (sent.type === "resume-room") shown = { ...shown, pausedBecause: null };
+    else if (sent.type === "set-volume") shown = { ...shown, volume: sent.percent };
+    else if (sent.type === "skip-song") shown = { ...shown, current: null };
+    else return arrange(sent);
+    return [
+      { type: "room", view: shown },
+      { type: "answer", command: sent.command, refused: null },
+    ];
+  };
+};
+
+const over: Heard = (sent) => [{ type: "answer", command: sent.command, refused: "stale-play" }];
 
 const tooLate: Heard = (sent) => [
   { type: "answer", command: sent.command, refused: "not-waiting" },
@@ -139,6 +166,10 @@ const longView = {
   waiting: [entry(longSong, "Minh"), { ...entry(longSong, "Tom"), entry: "again" }],
 };
 
+/** Paused part of the way through a song. */
+const still = { pausedBecause: "owner", current: { ...playing(uptown), positionSeconds: 108 } };
+const paused = { ...owner, ...still };
+const stopped = { current: null, pausedBecause: "owner" };
 const longOwner = {
   ...owner,
   current: playing(longSong),
@@ -152,7 +183,28 @@ const longOwner = {
 
 export const roomScenes: readonly Scene[] = [
   scene("room-guest", "Room, guest", guest, { heard: arranging(guest) }),
-  scene("room-owner", "Room, owner", owner, { heard: arranging(owner) }),
+  scene("room-owner", "Room, owner", owner, { heard: controlling(owner) }),
+  scene("room-paused", "Room, paused, guest", { ...guest, ...still }),
+  scene("room-paused-owner", "Room, paused, owner", paused, { heard: controlling(paused) }),
+  scene("room-paused-empty", "Room, paused, no song", { ...guest, ...stopped }),
+  scene("room-paused-empty-owner", "Room, paused, no song, owner", { ...owner, ...stopped }),
+  scene("room-paused-nothing", "Room, paused, nothing waiting, owner", {
+    ...owner,
+    ...quiet,
+    pausedBecause: "owner",
+  }),
+  scene("room-skip-refused", "Room, skip refused", owner, { heard: over, press: "Skip" }),
+  scene("room-skip-open", "Room, Skip in focus", owner, { focus: "Skip" }),
+  scene("room-long-warning", "Room, long title and a warning, owner", {
+    ...longOwner,
+    isSpeakerOnline: false,
+  }),
+  scene(
+    "room-long-refused",
+    "Room, long title, warning and refusal, owner",
+    { ...longOwner, isSpeakerOnline: false },
+    { heard: over, press: "Skip" },
+  ),
   scene("room-arrange-refused", "Room, remove refused", owner, {
     heard: tooLate,
     press: "Remove",

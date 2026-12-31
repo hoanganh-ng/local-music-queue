@@ -1,0 +1,79 @@
+import { useRef, useState } from "preact/hooks";
+import type { Environment } from "./environment.ts";
+import { Icon } from "./icon.tsx";
+import type { RoomConnection } from "./room-connection.ts";
+
+// A held arrow key makes a change at every step, and the room needs only the last one.
+const restMs = 300;
+
+type Props = {
+  connection: RoomConnection;
+  volume: number; // the room's
+  isAway: boolean;
+  later: Environment["later"];
+};
+
+export function Volume({ connection, volume, isAway, later }: Props) {
+  const { shown, move, choose, letGo } = useOwnValue(connection, volume, later);
+  return (
+    <label class="volume">
+      <Icon name="sound" />
+      <input
+        type="range"
+        min="0"
+        max="100"
+        aria-label="Volume"
+        // Never `disabled`, which would drop the focus.
+        aria-disabled={isAway || undefined}
+        value={shown}
+        style={{ "--at": `${shown}%` }}
+        onInput={(e) => {
+          // A range cannot be made read-only, so a move is put back.
+          if (isAway) e.currentTarget.value = String(shown);
+          else move(e.currentTarget.valueAsNumber);
+        }}
+        onChange={(e) => {
+          if (!isAway) choose(e.currentTarget.valueAsNumber);
+        }}
+        onPointerUp={(e) => letGo(e.currentTarget.valueAsNumber)}
+        onPointerCancel={(e) => letGo(e.currentTarget.valueAsNumber)}
+      />
+    </label>
+  );
+}
+
+/** The person's own value, from the first move until the room has answered it. */
+function useOwnValue(connection: RoomConnection, volume: number, later: Environment["later"]) {
+  const [own, setOwn] = useState<number | null>(null);
+  const [, setSent] = useState(0);
+  const movedFrom = useRef<number | null>(null); // while a move is not let go
+  const cancel = useRef<(() => void) | null>(null); // while a value waits to be sent
+  const isBusy = movedFrom.current !== null || cancel.current !== null;
+  if (own !== null && !isBusy && !connection.state.unanswered.includes("set-volume")) {
+    setOwn(null);
+  }
+  const shown = own ?? volume;
+
+  const move = (value: number) => {
+    movedFrom.current ??= shown;
+    setOwn(value);
+  };
+  const choose = (value: number) => {
+    movedFrom.current = null;
+    setOwn(value);
+    cancel.current?.();
+    // Not cancelled when the slider goes, as when the song ends: the wish still holds.
+    cancel.current = later(restMs, () => {
+      cancel.current = null;
+      connection.setVolume(value);
+      setSent((count) => count + 1);
+    });
+  };
+  // A move that ends where it began makes no change event.
+  const letGo = (value: number) => {
+    if (value !== movedFrom.current) return;
+    movedFrom.current = null;
+    setSent((count) => count + 1);
+  };
+  return { shown, move, choose, letGo };
+}
