@@ -96,6 +96,11 @@ button.side:active{border-radius:16px}
 .side[aria-pressed=true]{box-shadow:inset 0 0 0 5px #1b1b22}
 .side small{font-size:14px;font-weight:700;background:#1b1b22;color:#fff;border-radius:12px;padding:2px 10px}
 .vote p{margin-top:12px}
+.side svg{width:34px;height:34px}
+.side .mine{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#1b1b22;color:#fff}
+.side .mine svg{width:18px;height:18px;stroke-width:3}
+.kept{display:inline-flex;align-items:center;gap:8px;font-weight:700}
+.kept svg:not(:first-of-type){margin-left:8px}
 
 /* list side */
 .list{padding:24px 32px 40px;min-width:0}
@@ -297,6 +302,8 @@ const icons = {
   up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
   sound: '<path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 010 6"/>', alert: '<path d="M12 5v9M12 18.5v.01"/>',
   invite: '<circle cx="10" cy="8" r="3.6"/><path d="M3.5 19.5c.6-3.6 3.2-5.5 6.5-5.5 1.6 0 3 .4 4.1 1.3M18 13.5v6M15 16.5h6"/>', end: '<path d="M12 4v8M7.3 6.8a7.2 7.2 0 109.4 0"/>',
+  against: '<g transform="rotate(180 12 12)"><path d="M7.5 11v9M4 11h3.5L11 4c1.7 0 2.7 1.2 2.4 2.8L12.8 10H18a2 2 0 012 2.4l-1.2 6a2 2 0 01-2 1.6H4z"/></g>',
+  favour: '<path d="M7.5 11v9M4 11h3.5L11 4c1.7 0 2.7 1.2 2.4 2.8L12.8 10H18a2 2 0 012 2.4l-1.2 6a2 2 0 01-2 1.6H4z"/>',
   add: '<path d="M12 5v14M5 12h14"/>', done: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>', note: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'
 };
@@ -308,7 +315,7 @@ let state, timer, shares = [1, 1];
 function enter(scene, role) {
   clearInterval(timer);
   state = { scene, role, current: library[0], waiting: library.slice(1), auto: true, paused: scene === "paused" || scene === "failed",
-    volume: 70, query: "", results: null, vote: null, canVote: scene !== "kept", note: scene === "kept" ? "The room kept this song: 1 skip, 3 keep." : "" };
+    volume: 70, query: "", results: null, vote: null, canVote: scene !== "kept", note: scene === "kept" ? keptLine(1, 3) : "" };
   if (scene === "vote") openVote(null);
   if (scene === "results" || scene === "full") Object.assign(state, { results: found, query: "rock" });
   if (scene === "full") state.waiting = library.slice(1).concat(library[0]).map(s => ({ ...s, by: "you" }));
@@ -339,7 +346,7 @@ function closeVote() {
   const { skip, keep } = totals();
   state.vote = null;
   if (skip > keep && skip >= 3) { advance(); state.note = `The room skipped the last song: ${skip} skip, ${keep} keep.`; }
-  else { state.canVote = false; state.note = `The room kept this song: ${skip} skip, ${keep} keep.`; }
+  else { state.canVote = false; state.note = keptLine(skip, keep); }
   draw();
 }
 const totals = () => ({ skip: state.vote.skip + (state.vote.mine === "skip"), keep: state.vote.keep + (state.vote.mine === "keep") });
@@ -349,6 +356,7 @@ function advance() {
   if (state.scene !== "few") state.scene = "playing";
 }
 
+const keptLine = (skip, keep) => `<span class="kept" role="img" aria-label="The room kept this song: ${skip} skip, ${keep} keep.">Kept ${icon("favour")}${keep} ${icon("against")}${skip}</span>`;
 const by = who => who === null ? "picked automatically" : `added by ${who}`;
 const button = (act, label, more = "", look = "") => `<button class="btn ${look}" data-do="${act}" ${more}>${label}</button>`;
 
@@ -358,14 +366,14 @@ const opening = (act, name, words) => `<button class="btn opening" data-do="${ac
 function voteBox() {
   const { skip, keep } = totals(), mine = state.vote.mine, owner = state.role === "owner";
   const side = (name, label, count, share) => {
-    const inside = `<span>${icon(name === "skip" ? "skip" : "note")}${label}${mine === name ? "<small>Your vote</small>" : ""}</span><b>${count}</b>`;
-    return owner ? `<div class="side" style="flex-grow:${share}">${inside}</div>`
-      : `<button class="side" style="flex-grow:${share}" data-do="cast:${name}" aria-pressed="${mine === name}">${inside}</button>`;
+    const inside = `<span>${icon(name === "skip" ? "against" : "favour")}${mine === name ? `<i class="mine">${icon("done")}</i>` : ""}</span><b>${count}</b>`, spoken = `aria-label="${label}, ${count} ${count === 1 ? "vote" : "votes"}"`;
+    return owner ? `<div class="side" role="img" ${spoken} style="flex-grow:${share}">${inside}</div>`
+      : `<button class="side" style="flex-grow:${share}" data-do="cast:${name}" title="${label}" ${spoken} aria-pressed="${mine === name}">${inside}</button>`;
   };
   return `<div class="vote"><header><span>${owner ? "Guests are voting" : "Skip this song?"}</span><time id="left">${state.vote.left} s</time></header>
     <div class="left"><i id="leftbar" style="transform:scaleX(${state.vote.left / 30})"></i></div>
     <div class="sides">${side("skip", "Skip", skip, shares[0])}${side("keep", "Keep", keep, shares[1])}</div>
-    <p>To skip, Skip must lead with at least 3 votes.</p></div>`;
+    <p>Skips with 3 votes and a lead.</p></div>`;
 }
 /** The blocks are drawn at their old size, then let go, so the change is seen. */
 function growVotes() {
@@ -380,16 +388,16 @@ function controls() {
     ${opening("skip", "skip", state.vote ? "Skip now" : "Skip")}
     <label class="volume">${icon("sound")}<input type="range" aria-label="Volume" value="${state.volume}" style="--at:${state.volume}%"></label></div>${state.vote ? voteBox() : ""}`;
   if (state.vote) return voteBox();
-  if (state.scene === "few") return `<p class="row">Want to skip this? Ask the owner. Voting needs at least 2 guests.</p>`;
+  if (state.scene === "few") return `<p class="row">Too few guests to vote. Ask the owner to skip.</p>`;
   if (!state.canVote) return "";
-  return `<div class="row">${button("open-vote", icon("skip") + "Vote to skip", "", "main")}</div>`;
+  return `<div class="row">${opening("open-vote", "against", "Vote to skip")}</div>`;
 }
 function drawNow() {
   const s = state.current, owner = state.role === "owner";
   el("now").classList.toggle("is-still", state.paused);
   el("now").classList.toggle("is-voting", state.vote !== null);
   if (!s && state.scene === "failed") {
-    el("now").innerHTML = `<div class="first"><h1>The music has stopped</h1><p>${owner ? "Resume starts the next waiting song." : "The owner can start it again."}</p>${owner ? `<div class="row">${button("skip", icon("play") + "Resume", "", "main")}</div>` : ""}</div>`;
+    el("now").innerHTML = `<div class="first"><h1>The music has stopped</h1><p>${owner ? "Resume starts the next waiting song." : "The owner can start it again."}</p>${owner ? `<div class="row">${button("skip", icon("play"), 'aria-label="Resume" title="Resume"', "main big")}</div>` : ""}</div>`;
     return;
   }
   if (!s) {

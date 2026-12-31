@@ -64,16 +64,16 @@ mueue.com is an existing film and TV watchlist app. The Product Owner chose the 
 
 **Shapes and motion.** Large rounded shapes. Buttons turn squarer while pressed. Songs slide to their new place and new ones pop in. Background colours fade when the song changes. With "reduce motion" set on the device, nothing slides, pops or fades.
 
-**Less text.** Asked for by the Product Owner after using part 1, and approved with the Room mockup, which shows it. Every screen follows it.
+**Less text.** Asked for by the Product Owner after using part 1, and approved with the Room mockup, which shows it. On 2027-01-01 they asked for it again: an icon that carries the meaning is preferred to words on a button. Every screen follows it.
 
 | Buttons | Look |
 |---|---|
-| Search, add, added, close the results, pause, resume, move up, move down, remove | Icon only |
-| **Invite**, the owner's **Skip**, **End room** | An icon that opens to show its words under a mouse or with the keyboard's focus |
-| **Vote to skip**, the **Skip** and **Keep** votes, answers in dialogs, everything on Home | Icon and words, or words |
+| Search, add, added, close the results, pause, resume, move up, move down, remove, the **Skip** and **Keep** votes | Icon only |
+| **Invite**, **Vote to skip**, the owner's **Skip**, **End room** | An icon that opens to show its words under a mouse or with the keyboard's focus |
+| Answers in dialogs, everything on Home | Icon and words, or words |
 
 - An icon stands alone only if it is widely known, or if pressing it opens something that explains itself. Touch screens have no hover, so nothing may depend on it.
-- **Vote to skip** keeps its words: one press starts a vote for everyone, and the icon alone promises an immediate skip.
+- **Vote to skip** is a thumb down, never the owner's skip icon: that one promises an immediate skip. In the vote, a thumb down is **Skip** and a thumb up is **Keep**, under the question "Skip this song?". **(call)**
 - Every icon-only button has a spoken name, and its name as a tooltip unless it opens to show it. When one opens, nothing moves under the mouse.
 
 **Colour from the song**
@@ -173,12 +173,16 @@ The room rules for all of these exist. What is missing is their messages, their 
 - If the room refuses, because the song has just started for example, one line above the queue says why. **(call)**
 
 **2. Playback and votes**
-- While a vote runs, the current song shrinks and the vote takes its place: 30 seconds counting down, and two blocks, **Skip** and **Keep**, that grow with their votes. The person's own choice is marked and can be changed.
+- While a vote runs, the current song shrinks and the vote takes its place: 30 seconds counting down, and two blocks, **Skip** and **Keep**, that grow with their votes. The person's own choice is marked with a tick and a border, and can be changed.
 - Casting a vote does not close the results panel. On phones the vote stays at the bottom of the screen.
 - The owner sees the vote without voting, and has **Skip now**.
 - After a vote that kept the song, the page says so with the totals. With too few guests, a note says to ask the owner.
 - A vote can also be started while the music is paused, as the room's rules already allow. **(call)**
 - The volume is sent when the slider is let go, not while it moves. **(call)**
+- A skip while the music is paused leaves it paused, as the room's rules say: the next song waits. The page then says "The music is paused" and offers the owner **Resume**. In the mockup, a skip also resumes; this text wins. **(call)**
+- After 3 failures the owner has **Resume** on the page, and no longer needs to end the room.
+- If the room refuses, one line on the music side says why. **(call)**
+- When the room closes if the speaker stays away is shown from group 4 on. **(call)**
 
 **3. Music without people**
 - A line at the end of the queue says what comes after it: auto queue picks, or the music stops. The owner's switch is on that line.
