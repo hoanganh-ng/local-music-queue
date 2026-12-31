@@ -175,7 +175,7 @@ test("a room that ends while shown says so, is forgotten and is not joined again
 
 test("starting a room opens it by ID, then shows its code in the address", async () => {
   const page = tab("/", {
-    "GET /api/speaker": [200, { isPaired: true, room: null }],
+    "GET /api/speaker": [200, { isPaired: true, isWaiting: true, room: null }],
     "POST /api/rooms": [200, { room: "room-9" }],
   });
   await page.click("Start room");
@@ -203,7 +203,7 @@ test("a link that cannot be copied is shown as text", async () => {
 test("a typed code opens its room", async () => {
   const page = tab("/", {
     ...joined,
-    "GET /api/speaker": [200, { isPaired: false, room: null }],
+    "GET /api/speaker": [200, { isPaired: false, isWaiting: false, room: null }],
   });
   await page.submit("Room code", " abc def ", "Join");
   await page.socket();
@@ -212,12 +212,12 @@ test("a typed code opens its room", async () => {
 
 test("pairing a player offers Start room", async () => {
   const page = tab("/", {
-    "GET /api/speaker": [200, { isPaired: false, room: null }],
+    "GET /api/speaker": [200, { isPaired: false, isWaiting: false, room: null }],
     "POST /api/pair": [200, {}],
   });
   await until(() => page.field("Pairing code") != null);
   expect(page.button("Start room")).toBeUndefined();
-  page.cloud.routes["GET /api/speaker"] = [200, { isPaired: true, room: null }];
+  page.cloud.routes["GET /api/speaker"] = [200, { isPaired: true, isWaiting: true, room: null }];
   await page.submit("Pairing code", "ABCD2345", "Pair player");
   await until(() => page.button("Start room") !== undefined);
   expect(page.bodies).toEqual([{ code: "ABCD2345" }]);
@@ -225,7 +225,7 @@ test("pairing a player offers Start room", async () => {
 
 test("a refusal from the cloud is shown in plain words", async () => {
   const page = tab("/", {
-    "GET /api/speaker": [200, { isPaired: true, room: null }],
+    "GET /api/speaker": [200, { isPaired: true, isWaiting: true, room: null }],
     "POST /api/rooms": [409, { refused: "player-offline" }],
   });
   await page.click("Start room");
@@ -266,7 +266,7 @@ test("signing out in one tab closes the other", async () => {
   socket.accept();
   await until(() => room.button("Look up") !== undefined);
   const home = tab("/", {
-    "GET /api/speaker": [200, { isPaired: false, room: null }],
+    "GET /api/speaker": [200, { isPaired: false, isWaiting: false, room: null }],
     "POST /auth/sign-out": [204],
   });
   await home.click("Sign out");
@@ -323,12 +323,12 @@ test("a remembered room seen ending is not joined again", async () => {
 
 test("pairing again after a lost answer finds the player paired", async () => {
   const page = tab("/", {
-    "GET /api/speaker": [200, { isPaired: false, room: null }],
+    "GET /api/speaker": [200, { isPaired: false, isWaiting: false, room: null }],
     "POST /api/pair": [409, { refused: "wrong-code" }],
   });
   await page.submit("Pairing code", "ABCD2345", "Pair player");
   await until(() => page.text().includes("That code is not right."));
-  page.cloud.routes["GET /api/speaker"] = [200, { isPaired: true, room: null }];
+  page.cloud.routes["GET /api/speaker"] = [200, { isPaired: true, isWaiting: true, room: null }];
   await page.submit("Pairing code", "ABCD2345", "Pair player");
   await until(() => page.button("Start room") !== undefined);
   await until(() => page.text().includes("Player paired."));

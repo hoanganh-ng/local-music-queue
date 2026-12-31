@@ -22,21 +22,12 @@ import type { Deps } from "../../src/usecases/messages.ts";
 import { offerPairingCode } from "../../src/usecases/offer-pairing-code.ts";
 import { pairPlayer } from "../../src/usecases/pair-player.ts";
 import { readPairing } from "../../src/usecases/read-pairing.ts";
+import { readSpeaker } from "../../src/usecases/read-speaker.ts";
 import { settleStart } from "../../src/usecases/settle-start.ts";
 import { startRoom } from "../../src/usecases/start-room.ts";
 import { wakeRegistry } from "../../src/usecases/wake-registry.ts";
 import { HOUR, SECOND } from "../domain/builders.ts";
-import {
-  ann,
-  atEveryStop,
-  ben,
-  owner,
-  paired,
-  party,
-  speaker,
-  typed,
-  type World,
-} from "./world.ts";
+import { ann, atEveryStop, ben, owner, paired, party, speaker, typed, World } from "./world.ts";
 
 const startFailed = { ok: false, reason: "start-failed" };
 
@@ -468,6 +459,41 @@ test("one start that cannot be settled does not hold up another, and is tried ag
   expect(w.registry.starting).toEqual([]);
   expect(places(w)).toEqual([]);
 });
+test("a speaker is reported as unpaired, waiting, away or in a room", async () => {
+  const unpaired = new World();
+  expect(await readSpeaker(unpaired.deps, owner.id)).toEqual({
+    isPaired: false,
+    isWaiting: false,
+    room: null,
+  });
+
+  const w = await paired();
+  const { registryWrites } = w.count;
+  expect(await readSpeaker(w.deps, owner.id)).toEqual({
+    isPaired: true,
+    isWaiting: true,
+    room: null,
+  });
+  expect(w.count.registryWrites).toBe(registryWrites);
+
+  w.online.delete(speaker);
+  expect(await readSpeaker(w.deps, owner.id)).toEqual({
+    isPaired: true,
+    isWaiting: false,
+    room: null,
+  });
+
+  w.online.add(speaker);
+  const started = await startRoom(w.deps, owner);
+  if (!started.ok) throw new Error(started.reason);
+  const { code } = w.record(started.room).room;
+  expect(await readSpeaker(w.deps, owner.id)).toEqual({
+    isPaired: true,
+    isWaiting: false,
+    room: { id: started.room, code },
+  });
+});
+
 test("a bug in a stopped run is not mistaken for the stop", async () => {
   const act = async ({ world }: { world: World }) => {
     await startRoom(world.deps, owner).catch(() => {

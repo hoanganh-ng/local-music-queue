@@ -45,7 +45,7 @@ export class StandInSocket implements Socket {
   /** The room accepts: open, say who the page is, show the room. */
   accept(who = "person-1", view: RoomView = roomView()): void {
     this.events.opened();
-    this.tell({ type: "welcome", who, expiresAt: 1 });
+    this.tell({ type: "welcome", who, expiresAt: 1, now: 1 });
     this.tell({ type: "room", view: view as Extract<ToPage, { type: "room" }>["view"] });
   }
 
@@ -82,6 +82,7 @@ export function roomView(changes: Record<string, unknown> = {}): RoomView {
     volume: 100,
     isAutoQueueOn: true,
     isSpeakerOnline: true,
+    ownWaiting: { count: 0, limit: 5 },
     ...changes,
   };
   return view as unknown as RoomView;

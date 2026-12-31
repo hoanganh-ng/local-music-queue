@@ -9,9 +9,12 @@ const watchHosts = new Set([
 
 /** Turns a pasted link into the one video it names. Playlist-only links and Shorts are refused. */
 export function videoIdFromLink(text: string): VideoId | null {
+  const trimmed = text.trim();
+  // People often copy a link without the scheme; the same checks still apply.
+  const address = hasScheme(trimmed) ? trimmed : `https://${trimmed}`;
   let url: URL;
   try {
-    url = new URL(text.trim());
+    url = new URL(address);
   } catch {
     return null;
   }
@@ -20,6 +23,10 @@ export function videoIdFromLink(text: string): VideoId | null {
   if (!watchHosts.has(url.hostname) || url.pathname !== "/watch") return null;
   const values = url.searchParams.getAll("v");
   return values.length === 1 ? parseVideoId(values[0] ?? "") : null;
+}
+
+function hasScheme(text: string): boolean {
+  return /^[A-Za-z][A-Za-z0-9+.-]*:\/\//.test(text);
 }
 
 function shortLink(path: string): VideoId | null {
