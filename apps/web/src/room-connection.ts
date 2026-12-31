@@ -100,6 +100,14 @@ export class RoomConnection {
     if (!this.#isStopped) this.#deliver(this.#actions.setVolume(percent));
   }
 
+  openVote(play: string): void {
+    if (!this.#isStopped) this.#deliver(this.#actions.openVote(play));
+  }
+
+  castVote(play: string, choice: "skip" | "keep"): void {
+    if (!this.#isStopped) this.#deliver(this.#actions.castVote(play, choice));
+  }
+
   dismiss(): void {
     this.#actions.dismiss();
     this.#changed();

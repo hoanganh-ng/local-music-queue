@@ -13,7 +13,9 @@ export type IconName =
   | "play"
   | "pause"
   | "skip"
-  | "sound";
+  | "sound"
+  | "against"
+  | "favour";
 
 /** Always beside words or inside a labelled button, so screen readers skip it. */
 export function Icon({ name }: { name: IconName }) {
@@ -31,6 +33,9 @@ export function Icon({ name }: { name: IconName }) {
 }
 
 const solid: ReadonlySet<IconName> = new Set(["play", "skip"]);
+
+const thumb =
+  "M7.5 11v9M4 11h3.5L11 4c1.7 0 2.7 1.2 2.4 2.8L12.8 10H18a2 2 0 012 2.4l-1.2 6a2 2 0 01-2 1.6H4z";
 
 // Google's mark keeps Google's own colours in light and dark.
 const shapes: Record<IconName, preact.ComponentChildren> = {
@@ -63,6 +68,8 @@ const shapes: Record<IconName, preact.ComponentChildren> = {
   pause: <path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="4" />,
   skip: <path d="M5 5v14l10-7zM19 5v14" />,
   sound: <path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 010 6" />,
+  favour: <path d={thumb} />,
+  against: <path d={thumb} transform="rotate(180 12 12)" />,
   google: (
     <>
       <path

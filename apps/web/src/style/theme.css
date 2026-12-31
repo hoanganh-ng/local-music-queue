@@ -44,6 +44,16 @@
   );
 
   /* The same in light and dark. */
+  /* The vote's two blocks on the music side, and what is written on them. */
+  --vote-skip: light-dark(
+    oklch(0.88 calc(var(--c) * 0.8 + 0.015) var(--h)),
+    oklch(0.88 calc(var(--c) * 0.8 + 0.015) var(--h))
+  );
+  --vote-keep: light-dark(
+    oklch(0.88 calc(var(--c) * 0.8 + 0.015) calc(var(--h) + 70)),
+    oklch(0.88 calc(var(--c) * 0.8 + 0.015) calc(var(--h) + 70))
+  );
+  --vote-ink: light-dark(#1b1b22, #1b1b22);
   --focus: light-dark(#5f86f0, #5f86f0);
   --shade: light-dark(#0009, #0009);
   --white-field: light-dark(#fff, #fff);

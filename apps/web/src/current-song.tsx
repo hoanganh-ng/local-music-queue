@@ -5,17 +5,22 @@ import { OwnerControls } from "./owner-controls.tsx";
 import { pictureAddress } from "./picture-address.ts";
 import { PlaybackLine } from "./playback-line.tsx";
 import type { RoomConnection } from "./room-connection.ts";
+import { KeptLine, SkipVote, VoteNews } from "./skip-vote.tsx";
 import { Sleeves } from "./sleeves.tsx";
 import { SongPicture } from "./song-picture.tsx";
 import { SongProgress } from "./song-progress.tsx";
+import { useMusicFocus } from "./use-kept-focus.ts";
 
 type Props = { connection: RoomConnection; view: RoomView; environment: Environment };
 
 export function CurrentSong({ connection, view, environment }: Props) {
   const { current } = view;
   const isStill = current !== null && view.pausedBecause !== null;
+  const side = useMusicFocus();
+  let look = isStill ? "now is-still" : "now";
+  if (view.vote !== null) look += " is-voting";
   return (
-    <section class={isStill ? "now is-still" : "now"} aria-label="Now playing">
+    <section class={look} aria-label="Now playing" ref={side}>
       {/* Each part keeps its place here, so that the controls are never drawn anew. */}
       {current !== null && <Haze current={current} />}
       {current === null ? (
@@ -25,7 +30,8 @@ export function CurrentSong({ connection, view, environment }: Props) {
           <div class="song-top">
             <SongPicture videoId={current.song.videoId} size="large" />
             <div class="what">
-              <h1>{current.song.title}</h1>
+              {/* Takes the focus when the control that had it is gone. */}
+              <h1 tabIndex={-1}>{current.song.title}</h1>
               <p>{channelAndWho(current)}</p>
             </div>
           </div>
@@ -38,8 +44,11 @@ export function CurrentSong({ connection, view, environment }: Props) {
           />
         </div>
       )}
+      <KeptLine kept={view.kept} />
       <OwnerControls connection={connection} view={view} environment={environment} />
+      <SkipVote connection={connection} view={view} environment={environment} />
       <PlaybackLine connection={connection} view={view} />
+      <VoteNews view={view} />
     </section>
   );
 }
@@ -56,7 +65,7 @@ function NothingPlaying({ view, isConnected }: { view: RoomView; isConnected: bo
   return (
     <div class="first">
       {isReady && <Sleeves />}
-      <h1>{headings[pausedBecause ?? "none"]}</h1>
+      <h1 tabIndex={-1}>{headings[pausedBecause ?? "none"]}</h1>
       {pausedBecause !== null && <p>{whatResumeDoes(view)}</p>}
       {isReady && isConnected && <p>The speaker is ready. Whatever you add plays right away.</p>}
     </div>

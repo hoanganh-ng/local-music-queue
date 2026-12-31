@@ -142,6 +142,23 @@ export class PageActions {
     return this.#start({ type, command: crypto.randomUUID(), play }, "stale-play");
   }
 
+  openVote(play: string): FromPage | null {
+    if (this.unanswered.includes("open-vote")) return null;
+    const command = crypto.randomUUID();
+    return this.#start({ type: "open-vote", command, play }, "stale-play");
+  }
+
+  /** A changed mind takes the place of an unanswered ballot. */
+  castVote(play: string, choice: "skip" | "keep"): FromPage | null {
+    const isAsked = this.#pending.some(
+      (sent) => sent.type === "cast-vote" && sent.play === play && sent.choice === choice,
+    );
+    if (isAsked) return null;
+    this.#pending = this.#pending.filter((sent) => sent.type !== "cast-vote");
+    const command = crypto.randomUUID();
+    return this.#start({ type: "cast-vote", command, play, choice }, "stale-play");
+  }
+
   /** Takes the place of an unanswered one, so that only the newest is repeated. */
   setVolume(percent: number): FromPage | null {
     this.#pending = this.#pending.filter((sent) => sent.type !== "set-volume");

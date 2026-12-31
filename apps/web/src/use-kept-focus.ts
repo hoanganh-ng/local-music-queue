@@ -37,3 +37,24 @@ function heldIn(section: HTMLElement | null): Held | null {
   const place = [...(row.parentElement?.children ?? [])].indexOf(row);
   return { button, kind, key: row.getAttribute("data-key") ?? "", place };
 }
+
+/**
+ * The same for the music side, where controls go when a vote or a song starts or ends. The focus
+ * goes to the person's own side of a vote that has just opened, else to the heading.
+ */
+export function useMusicFocus() {
+  const side = useRef<HTMLElement>(null);
+  // Read while drawing, when the control is still there.
+  const active = document.activeElement;
+  const held = active && side.current?.contains(active) ? active : null;
+
+  useLayoutEffect(() => {
+    const now = document.activeElement;
+    // A focus that something else has taken meanwhile is left there.
+    if (held === null || held.isConnected || (now && now !== document.body && now !== held)) return;
+    const own = side.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    (own ?? side.current?.querySelector<HTMLElement>("h1"))?.focus();
+  });
+
+  return side;
+}

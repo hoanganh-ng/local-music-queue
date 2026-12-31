@@ -46,7 +46,13 @@ export function OwnerControls({ connection, view, environment }: Props) {
         </button>
       )}
       {canSkip && current !== null && (
-        <OpeningButton icon="skip" words="Skip" isOff={isAway} {...skip} />
+        <OpeningButton
+          icon="skip"
+          // The same button while a vote runs, so that it keeps the focus.
+          words={view.vote === null ? "Skip" : "Skip now"}
+          isOff={isAway}
+          {...skip}
+        />
       )}
       {canPause && current !== null && (
         <Volume

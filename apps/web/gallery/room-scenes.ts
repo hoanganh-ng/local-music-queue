@@ -51,8 +51,8 @@ const guest = {
   voteBlocked: null,
   current: playing(uptown),
   waiting,
-  vote: null,
-  kept: null,
+  vote: null as object | null,
+  kept: null as object | null,
   pausedBecause: null as string | null,
   volume: 70,
   isAutoQueueOn: true,
@@ -107,7 +107,7 @@ const arranging = (view: typeof guest): Heard => {
   };
 };
 
-/** Pause, resume, volume and skip as the room does; everything else as `arranging`. */
+/** Pause, resume, volume, skip and votes as the room does; everything else as `arranging`. */
 const controlling = (view: typeof guest): Heard => {
   let shown: Record<string, unknown> = view;
   const arrange = arranging(view);
@@ -115,14 +115,28 @@ const controlling = (view: typeof guest): Heard => {
     if (sent.type === "pause-room") shown = { ...shown, pausedBecause: "owner" };
     else if (sent.type === "resume-room") shown = { ...shown, pausedBecause: null };
     else if (sent.type === "set-volume") shown = { ...shown, volume: sent.percent };
-    else if (sent.type === "skip-song") shown = { ...shown, current: null };
-    else return arrange(sent);
+    else if (sent.type === "skip-song") shown = { ...shown, current: null, vote: null };
+    else if (sent.type === "open-vote") shown = { ...shown, vote: vote(1, 0, "skip") };
+    else if (sent.type === "cast-vote") {
+      const isSkip = sent.choice === "skip";
+      shown = { ...shown, vote: vote(isSkip ? 3 : 2, isSkip ? 1 : 2, sent.choice) };
+    } else return arrange(sent);
     return [
       { type: "room", view: shown },
       { type: "answer", command: sent.command, refused: null },
     ];
   };
 };
+
+/** A vote with 22 seconds left. */
+function vote(skip: number, keep: number, mine: string | null = null) {
+  return { closesAt: sceneNow + 22_000, totals: { skip, keep }, skipsNeeded: 3, mine };
+}
+
+const late: Heard = (sent) => [
+  { type: "room", view: { ...guest, vote: vote(2, 1) } },
+  { type: "answer", command: sent.command, refused: "vote-running" },
+];
 
 const over: Heard = (sent) => [{ type: "answer", command: sent.command, refused: "stale-play" }];
 
@@ -180,6 +194,42 @@ const longOwner = {
     { ...mayGo(entry(longSong, "Lan", true)), entry: "third" },
   ],
 };
+
+const voting = { ...guest, vote: vote(2, 1, "skip") };
+const ownerVoting = { ...owner, vote: vote(2, 1) };
+const keptSong = { kept: { skip: 1, keep: 3 } };
+const kept = { ...guest, ...keptSong, voteBlocked: "already-kept" };
+const few = { ...guest, voteBlocked: "too-few-guests" };
+
+const voteScenes: readonly Scene[] = [
+  scene("room-vote-offer", "Room, Vote to skip in focus", guest, {
+    heard: controlling(guest),
+    focus: "Vote to skip",
+  }),
+  scene("room-vote-late", "Room, vote started by someone else", guest, {
+    heard: late,
+    press: "Vote to skip",
+  }),
+  scene("room-vote", "Room, vote, guest", voting, { heard: controlling(voting) }),
+  scene("room-vote-unchosen", "Room, vote, nothing chosen", { ...guest, vote: vote(2, 1) }),
+  scene("room-vote-none", "Room, vote, 30 against 0", { ...guest, vote: vote(30, 0, "skip") }),
+  scene("room-vote-owner", "Room, vote, owner", ownerVoting, { heard: controlling(ownerVoting) }),
+  scene("room-vote-results", "Room, vote with results", voting, asking),
+  scene("room-vote-long", "Room, vote on a long title", { ...longView, vote: vote(0, 30, "keep") }),
+  scene("room-vote-long-warning", "Room, vote on a long title and a warning, guest", {
+    ...longView,
+    vote: vote(2, 1, "skip"),
+    isSpeakerOnline: false,
+  }),
+  scene("room-vote-long-owner", "Room, vote on a long title and a warning, owner", {
+    ...longOwner,
+    vote: vote(30, 0),
+    isSpeakerOnline: false,
+  }),
+  scene("room-kept", "Room, song kept", kept),
+  scene("room-kept-owner", "Room, song kept, owner", { ...owner, ...keptSong }),
+  scene("room-few", "Room, too few guests", few),
+];
 
 export const roomScenes: readonly Scene[] = [
   scene("room-guest", "Room, guest", guest, { heard: arranging(guest) }),
@@ -239,4 +289,5 @@ export const roomScenes: readonly Scene[] = [
   scene("room-invite", "Room, invite", guest, { press: "Invite" }),
   scene("room-invite-open", "Room, Invite in focus", guest, { focus: "Invite" }),
   scene("room-end-open", "Room, End room in focus", owner, { focus: "End room" }),
+  ...voteScenes,
 ];

@@ -75,7 +75,12 @@ function useClosing(connection: RoomConnection, field: preact.RefObject<HTMLInpu
     const isInside = (event: Event) =>
       event
         .composedPath()
-        .some((each) => each === area.current || each instanceof HTMLDialogElement);
+        .some(
+          (each) =>
+            each === area.current ||
+            each instanceof HTMLDialogElement ||
+            (each instanceof HTMLElement && each.hasAttribute("data-keeps-results")),
+        );
     const onPointer = (event: Event) => {
       beganInside = isInside(event);
     };

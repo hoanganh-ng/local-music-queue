@@ -534,3 +534,21 @@ test("one skip, and one pause or resume, wait for an answer at a time", () => {
   connection.resume(null);
   expect(socket().actions.at(-1)).toMatchObject({ type: "resume-room", play: null });
 });
+
+test("after a lost connection one vote is opened and only the newest ballot repeated", () => {
+  const { connection, clock, socket } = open();
+  socket().accept();
+  connection.openVote("play-1");
+  connection.openVote("play-1");
+  connection.castVote("play-1", "keep");
+  connection.castVote("play-1", "keep");
+  connection.castVote("play-1", "skip");
+  socket(1).drop();
+  clock.advance(1_000);
+  socket(2).accept();
+  expect(socket(2).actions).toMatchObject([
+    { type: "open-vote", play: "play-1" },
+    { type: "cast-vote", play: "play-1", choice: "skip" },
+  ]);
+  expect(socket(2).actions).toHaveLength(2);
+});

@@ -1,8 +1,8 @@
 import type { PlayView } from "@lmq/core/usecases/room-view.ts";
-import { useLayoutEffect, useState } from "preact/hooks";
 import type { Environment } from "./environment.ts";
 import { elapsedSeconds, timeText } from "./progress.ts";
 import type { RoomConnection } from "./room-connection.ts";
+import { useEverySecond } from "./use-every-second.ts";
 
 type Props = {
   play: PlayView;
@@ -51,20 +51,4 @@ export function SongProgress({ play, isPaused, environment, connection }: Props)
       </div>
     </div>
   );
-}
-
-function useEverySecond(environment: Environment, isWanted: boolean): void {
-  const [, setSeconds] = useState(0);
-  useLayoutEffect(() => {
-    if (!isWanted) return;
-    let cancel: () => void;
-    const wait = () => {
-      cancel = environment.later(1000, () => {
-        setSeconds((seconds) => seconds + 1);
-        wait();
-      });
-    };
-    wait();
-    return () => cancel();
-  }, [environment, isWanted]);
 }
