@@ -17,6 +17,15 @@ test.each([
   expect(videoIdFromLink(link)).toBe(id);
 });
 
+test("accepts a link without https", () => {
+  expect(videoIdFromLink(`youtu.be/${id}`)).toBe(id);
+  expect(videoIdFromLink(`www.youtube.com/watch?v=${id}`)).toBe(id);
+  expect(videoIdFromLink(`music.youtube.com/watch?v=${id}`)).toBe(id);
+  expect(videoIdFromLink("hello")).toBeNull();
+  expect(videoIdFromLink("javascript:alert(1)")).toBeNull();
+  expect(videoIdFromLink(`youtube.com.evil.example/watch?v=${id}`)).toBeNull();
+});
+
 test.each([
   ["youtube.com/playlist", "https://youtube.com/playlist?list=PLtest"],
   ["/shorts/", `https://www.youtube.com/shorts/${id}`],

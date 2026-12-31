@@ -1,0 +1,226 @@
+# Page design: Mueue
+
+**Date:** 2026-12-31
+**Status:** Approved by the Product Owner on 2026-12-31
+
+How the Home, Room and Big screen pages look and work, and the order they are built in. The [room design](2026-12-28-shared-speaker-room-design.md) stays the only source of product behaviour. Items marked **(call)** were chosen by the designer and may be changed at review.
+
+The approved mockups are in [2026-12-31-page-design](2026-12-31-page-design/): [logo](2026-12-31-page-design/logo.html), [Home](2026-12-31-page-design/home.html), [Room](2026-12-31-page-design/room.html) and [Big screen](2026-12-31-page-design/big-screen.html). Open them in a browser; the dark bar at the top switches states and is not part of the page. They settle layout, sizes, colours, wording and motion. Where this text differs from a mockup, this text wins. They are pictures of the result, not code to copy: they skip escaping, use sample songs and load fonts from Google.
+
+## 1. Intent
+
+The app works but its pages are plain. The first real use is an office: people sit at laptops, mostly listen, open a tab to add a song and leave. Few stay to watch.
+
+So the pages must make one short visit easy and pleasant: see what is playing, add a song, go back to work.
+
+## 2. Goals, non-goals and anti-goals
+
+**Goals**
+- Laptop first. Phones work fully, with their own layout.
+- Adding a song is always in reach, without scrolling.
+- The page feels like the music: its colours come from the current song's picture.
+- Everything stays readable whatever the picture, in light and dark.
+- The office gets the new look early, before every feature exists.
+
+**Non-goals**
+- New product rules.
+- Settings for theme or colours. Light and dark follow the device.
+- A new web address, or new names for the repository, the Worker or the Google sign-in client.
+
+**It has failed if**
+- a page shows a button that does nothing yet;
+- the search results mix visually with the queue behind them, which the Product Owner rejected;
+- a rule moves from the room into a page.
+
+## 3. Approaches
+
+**Order of work**
+
+| Approach | Trade-off |
+|---|---|
+| **A. New look first for what works today, then each missing feature with its finished screen (chosen by the Product Owner)** | The office sees the new look soonest, and nothing is built twice. The Room page starts emptier than its mockup and is edited several times. |
+| B. All features on plain pages, then the look | The look is applied once, but every control is built twice and plain pages stay longest. |
+| C. Everything in one release | Matches the mockups from the first day, but nothing is usable until the end and it is the hardest to review. |
+
+**Styling (call).** Plain CSS and our own Preact components. A ready-made component kit would work against this look and add weight. A utility framework would add a tool for three pages.
+
+## 4. Order of building
+
+| Part | Contains | Before it starts |
+|---|---|---|
+| **1. The look** | Section 6 | This design approved |
+| **2. Remaining features**, one group at a time | Section 7 | The parked usage test has been run on the real account |
+| **3. Big screen** | Section 8 | A short technical design, see section 8 |
+
+Each part, and each group in part 2, gets its own plan and its own pull request, and is usable when merged. The first plan covers part 1 only.
+
+## 5. Shared look
+
+**Name and logo.** The product is called **Mueue** on its pages. In the logo the middle "e" is a music note, drawn to the same height and stroke width as the letters. The letters use the text colour; the note uses the song's colour. Screen readers hear "Mueue". The logo leads to Home, except on the Big screen. **(call)** The browser tab icon is the note alone, in a simpler and bolder version that stays clear at 16 pixels. It is [drawn here](2026-12-31-page-design/icon.svg), white on teal; the logo mockup still shows the full note. The Product Owner sees it with the plan for part 1. **(call)**
+
+mueue.com is an existing film and TV watchlist app. The Product Owner chose the name knowing this. It must be looked at again before any public launch.
+
+**Letters.** Bricolage Grotesque for headings, codes and the logo; Nunito Sans for everything else. Both are open fonts, include Vietnamese, and are served from our own site. **(call)**
+
+**Shapes and motion.** Large rounded shapes. Buttons turn squarer while pressed. Songs slide to their new place and new ones pop in. Background colours fade when the song changes. With "reduce motion" set on the device, nothing slides, pops or fades.
+
+**Colour from the song**
+- The page reads the small YouTube picture of the current song (`https://i.ytimg.com/vi/<video ID>/mqdefault.jpg`), finds its strongest colour, and uses only the hue and a capped strength. The method is in the Room mockup, functions `theme` and `colourOf`.
+- Lightness is fixed in the style sheet, never taken from the picture. That is what keeps text readable.
+- With no current song, or if the picture cannot be read, the page uses its own teal: hue 195, strength 0.07. Home always does.
+- A late picture of an earlier song never changes the colours.
+
+**Readable.** Text has a contrast of at least 4.5 to 1 against what is behind it, and the edges of fields, sliders and switches, and icons that stand alone, at least 3 to 1. Buttons with a readable label need no visible edge, as in the mockups. **(call)** This holds for every hue and strength the method can give, in light and dark.
+
+**Usable by everyone.** Everything works with a keyboard and shows where the focus is. Icon-only buttons have a spoken name. Buttons and fields are at least 44 pixels high. Changes in state are announced once, as today.
+
+**Sizes to support.** Laptop 1366 by 768 is the reference. Also 1920 by 1080, and phones from 360 pixels wide. At 860 pixels and below the page becomes one column. Current Chrome, Edge, Firefox and Safari. **(call)**
+
+**Pictures and the security header.** Pictures load straight from YouTube, so the pages' `Content-Security-Policy` allows images from our own site and `https://i.ytimg.com`, and nothing else new. YouTube therefore sees each visitor's internet address and, because the page reads the picture's colours, our site's address. It is not told the room or the person. **(call)** Passing pictures through our own cloud would hide both, but would use the free allowance. If a picture does not load, its space keeps a plain colour.
+
+## 6. Part 1: the look
+
+Only what works today. Controls that belong to part 2 are absent, not greyed out.
+
+### Home
+
+Two panels: joining on the left, the speaker on the right. On phones, joining comes first.
+
+| Situation | Joining panel | Speaker panel |
+|---|---|---|
+| Signed out | Room code field | "Have a speaker?" and **Continue with Google** |
+| This browser remembers a room | Adds **Back to your last room** with its code; the field says "Another room's code" | |
+| Signed in, no speaker | | Three steps and the pairing code field |
+| Speaker ready | | **Start room** |
+| Speaker offline | | What to check, **Start room** switched off, **Check again** |
+| Own room open | Leaves out "Back" if it is the same room | Room code and **Open your room** |
+| Service full | | A note under **Start room** |
+
+- A room code can be typed before signing in. The person then signs in and lands in the room.
+- **A refused code brings the person back to Home**, with the code still in the field and the reason under it. This also covers an invite link to a room that has ended, and too many wrong codes. Today it opens a separate page. **(call)** A connection problem is not a refused code: it keeps its own message and **Try again**.
+- "Last room" is the one this browser opened most recently. It is forgotten when it turns out to have ended, and all are forgotten on signing out, as today.
+- Opening an invite link while signed out shows one panel: "Join room K7PX4M", **Continue with Google**, and one line saying that name and picture are kept and email is not.
+- In a chat app's built-in browser, that panel instead asks the person to open the link in their normal browser, with **Copy link**. The room design already asks for this (7.1). It is in part 1 because links are shared in chat and it needs only the page. Home does the same in place of its Google button. The page looks for the general signs of a built-in browser as well as the names of common chat apps. If it cannot tell, it shows the normal sign-in. **(call)**
+- **Use another speaker** and **Unpair** come in part 2.
+
+**Home needs more from the cloud.** The answer about the person's speaker must also say whether a player that is waiting is connected, and the code of the open room. While a room is open, Home says nothing about the speaker being online; the Room page does.
+
+Home asks again when the person returns to the tab and when they press **Check again**. It does not keep asking on a timer, which would use up the free allowance all day. **(call)** The mockup was changed to match.
+
+### Room
+
+Laptop: a bar at the top with the logo, room code, adding field and **Invite**. Below it, the current song on the left, which stays in place, and the queue on the right.
+
+| Element | In part 1 |
+|---|---|
+| Current song | Picture, title, channel, who added it, progress bar and times |
+| Starting | The same, with "Starting" in place of the elapsed time, and the bar at rest |
+| Adding | Label "Add a song", hint "Paste a YouTube link", button **Find** |
+| Result | The song with **Add**, then "Added, 3rd in line" |
+| Queue | "Up next", with the next song larger. Who added each. "You have 1 of 5 waiting" |
+| Invite | A dialog with the room code and **Copy link**, without a QR code |
+| Owner | **End room** at the bottom, with a confirmation |
+
+- **Results panel:** opens under the field at exactly the field's width, on a raised surface with a border. The queue behind it fades and cannot be used. It closes with **Close**, Escape or a click anywhere outside.
+- A link that cannot be used, or no answer from the speaker, is explained in the same panel.
+- **Progress** is worked out in the page from the position and time the room already sends, between zero and the song's length. It stands still while starting or paused. Without a known length, only the elapsed time shows. So that a computer with a wrong clock shows the right time, the cloud sends its own time once, in the first message of each connection. It is not part of the room's view, because a changing view would be sent to everyone at every event. **(call)**
+- **The number waiting and the limit come from the room**, as a small addition to its view. The page does not know the number 5. At the limit, **Add** is switched off and the page says why. The room still refuses by itself.
+- **Phone:** the current song becomes a compact card, and the queue follows it.
+
+States: playing, starting, nothing playing, speaker offline, connection lost, and stopped after 3 failures. In the last one the owner is told to check the player, end the room and start a new one, because **Resume** comes in part 2. Warnings are a strip across the full width, above both halves.
+
+**Nothing playing** is one screen, whether no song has played yet or the songs have run out. It says "Pick a song" and "The speaker is ready. Whatever you add plays right away", instead of the mockup's "Pick the first song". Without auto queue, running out will be common in part 1. **(call)**
+
+Not drawn, so built in the same one-panel layout as the invite page **(call)**: connecting, "The room has ended", "You are not in this room", and connection problems before the room is shown. Each has a way back to Home.
+
+Left out until part 2: search by words, remove, reorder, skip and votes, pause, volume, auto queue and its line under the queue, and activity.
+
+### Part 1 is done when
+
+- the Product Owner has used it on the real address: signed in, started a room, joined from another laptop and a phone, added a song and watched the colours follow it;
+- the checks in section 9 pass;
+- diagrams that show what pages load are updated.
+
+## 7. Part 2: remaining features
+
+The room rules for all of these exist. What is missing is their messages, their screens and, for auto queue, the player's search for similar songs.
+
+| Group | Contains |
+|---|---|
+| 1. Finding and arranging | Search by words, remove, reorder |
+| 2. Playback and votes | Skip vote, direct skip, pause, resume, volume |
+| 3. Music without people | Auto queue and its switch, activity |
+| 4. Owner and invite | QR code in **Invite**, use another speaker, unpair |
+
+**1. Finding and arranging**
+- The adding field takes words or a link. Up to 10 results. The panel stays open after **Add**, so several can be added.
+- Remove shows only on songs the room says this person may remove.
+- The owner reorders with up and down arrows. Remove stands apart from them, so it is not pressed by mistake.
+
+**2. Playback and votes**
+- While a vote runs, the current song shrinks and the vote takes its place: 30 seconds counting down, and two blocks, **Skip** and **Keep**, that grow with their votes. The person's own choice is marked and can be changed.
+- Casting a vote does not close the results panel. On phones the vote stays at the bottom of the screen.
+- The owner sees the vote without voting, and has **Skip now**.
+- After a vote that kept the song, the page says so with the totals. With too few guests, a note says to ask the owner.
+- A vote can also be started while the music is paused, as the room's rules already allow. **(call)**
+- The volume is sent when the slider is let go, not while it moves. **(call)**
+
+**3. Music without people**
+- A line at the end of the queue says what comes after it: auto queue picks, or the music stops. The owner's switch is on that line.
+- Activity shows its latest line; opening it shows the latest 50, with older ones on request.
+- The 3-hour rest from the room design (7.6) stays. In an office it could stop the music on a quiet afternoon, and opening the page starts it again. Look at it again after the first weeks of real use. **(call)**
+
+**4. Owner and invite**
+- Using another speaker and unpairing both ask first, and say that the open room ends.
+- The QR code holds the invite link. It must scan from a laptop screen at arm's length.
+
+**The room must also tell pages** how many skip votes are needed, the result and totals of the last vote on this play, when the room closes if the speaker stays away, and whether auto queue is resting. Pages never work these out.
+
+Work on the player without a screen, such as resuming mid-song and restarting a crashed browser, stays in the build order of the room design and is not part of this document.
+
+## 8. Part 3: Big screen
+
+For a TV or a spare monitor, read from across the room. Read-only.
+
+- Dark by default, whatever the device is set to. A light version exists; how it is chosen is left to part 3.
+- **Left:** the picture in 16:9, title, channel, who added it, progress bar.
+- **Right:** the next 3 songs and how many more are waiting. Below them, the joining card: QR code, room code, address.
+- A running vote takes the place of the queue. The joining card stays and says "Scan to vote".
+- Paused, speaker offline and connection lost are one clear line under the song.
+- With nothing playing, the QR code becomes the main thing.
+- Text grows with the screen, so 1366 by 768 and 1920 by 1080 show the same picture.
+
+**Decided in part 3, before building.** The room design wants YouTube's own player visible on this page when the player shows it, without the music depending on that window. How to do that is a technical question with its own risks, so part 3 starts with a short design for it. That design also covers the view-only link. When the page is opened from the owner's own browser, the left side shows the song's still picture.
+
+**The room must also tell the Big screen** how many songs are waiting in total and whether auto queue is resting.
+
+The QR code must scan from the seats furthest from the screen, on the real screen.
+
+## 9. Checks
+
+**Automated**
+- The colour method: known pictures give the expected hue; a grey one does not fail.
+- Contrast: every hue, with strength from zero to the cap, in light and dark, meets section 5.
+- Page journeys: the existing ones, adjusted, plus coming back to the last room, a refused code returning to Home, an invite link opened in a chat app's browser, closing the results panel in each way, progress standing still while starting, and progress on a computer whose clock is wrong.
+- Cloud: what Home is told when the speaker is connected, not connected and in a room; the number waiting and the limit in the room's view.
+- Tests never load anything from YouTube.
+
+**By hand, for each part**
+- Every state at the sizes in section 5, in light and dark, compared with the mockup.
+- The whole visit with only a keyboard, once with a screen reader, and once with "reduce motion".
+- Colours with at least 10 real songs, including a black and white picture.
+- In part 1, an invite link opened from Telegram, which the office uses, on a laptop and on a phone.
+- No errors about blocked content in the browser's console on the real address.
+
+Record the results in `docs/checks/`.
+
+## 10. Changes to approved documents
+
+Approved together with this document and made in the same branch.
+
+1. **Room design, section 8:** the Room page is laptop first instead of phone first, and the visual style is settled here.
+2. **Room design, section 11:** the look comes right after the first song, features arrive with their finished screens, and the usage test runs before those features.
+
+## 11. Left to the builder
+
+File layout, component names, how style sheets are split, message shapes, how the QR code is made, and small wording changes that keep the meaning, within `docs/CONVENTIONS.md` and `docs/ARCHITECTURE.md`. A new runtime dependency needs a reason in its pull request.

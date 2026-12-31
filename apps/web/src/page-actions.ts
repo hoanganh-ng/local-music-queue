@@ -11,13 +11,26 @@ type Videos = Extract<ToPage, { type: "results" }>["videos"];
 /** The lookup this page asked for last. Its ID is the command of its ask-link. */
 export type Lookup =
   | { readonly status: "asking"; readonly command: string }
-  | { readonly status: "found"; readonly command: string; readonly videos: Videos }
+  | {
+      readonly status: "found";
+      readonly command: string;
+      readonly videos: Videos;
+      readonly added: readonly string[]; // video IDs this page has added from these results
+    }
   | {
       readonly status: "failed";
       readonly command: string;
       readonly reason: "timed-out" | "player-failed";
     }
   | null;
+
+/** What the room would not do, and why, so that a page can say it in the right place. */
+export type Refusal = {
+  readonly action: FromPage["type"];
+  readonly reason: string;
+  /** For add-song: the answer may arrive when other results are open. */
+  readonly videoId?: string;
+};
 
 type Deps = {
   later: (ms: number, run: () => void) => () => void;
@@ -26,12 +39,17 @@ type Deps = {
 };
 type Heard = Extract<ToPage, { type: "answer" | "results" | "lookup-failed" }>;
 
+function refusal(message: FromPage, reason: string): Refusal {
+  const about = message.type === "add-song" ? { videoId: message.videoId } : {};
+  return { action: message.type, reason, ...about };
+}
+
 /** What this page asked for and has had no answer to. It outlives a lost connection. */
 export class PageActions {
   readonly #deps: Deps;
   #pending: FromPage[] = [];
   #lookup: Lookup = null;
-  #refused: string | null = null;
+  #refused: Refusal | null = null;
   #due = 0;
   #cancelTimeout: (() => void) | null = null;
 
@@ -51,7 +69,7 @@ export class PageActions {
     return this.#lookup;
   }
 
-  get refused(): string | null {
+  get refused(): Refusal | null {
     return this.#refused;
   }
 
@@ -87,12 +105,22 @@ export class PageActions {
     else {
       this.#stopTimeout();
       const command = message.lookup;
+      const added = this.#lookup.status === "found" ? this.#lookup.added : [];
       this.#lookup =
         message.type === "results"
-          ? { status: "found", command, videos: message.videos }
+          ? { status: "found", command, videos: message.videos, added }
           : { status: "failed", command, reason: message.reason };
     }
     this.#deps.changed();
+  }
+
+  /** The person closed the results, or does not want to wait for them. */
+  dismiss(): void {
+    this.#stopTimeout();
+    // An add-song stays: the song may be in the queue already, so its answer must be heard.
+    if (this.#lookup !== null) this.#forget(this.#lookup.command);
+    this.#lookup = null;
+    if (this.#refused?.action !== "end-room") this.#refused = null;
   }
 
   /** Timers stand still while a computer sleeps, so the time is checked too. */
@@ -110,7 +138,7 @@ export class PageActions {
   /** A message the room cannot accept closes the connection, so it is checked here first. */
   #start(message: FromPage, otherwise: string): FromPage | null {
     const isAcceptable = parseMessage(FromPage, JSON.stringify(message)) !== null;
-    this.#refused = isAcceptable ? null : otherwise;
+    this.#refused = isAcceptable ? null : refusal(message, otherwise);
     if (!isAcceptable) return null;
     this.#pending = [...this.#pending, message];
     return message;
@@ -120,15 +148,19 @@ export class PageActions {
     const sent = this.#pending.find((message) => message.command === command);
     if (sent === undefined) return;
     this.#forget(command);
-    this.#refused = refused;
-    // A found song stays on offer if adding it was refused, for another try.
-    const isLookupOver =
-      sent.type === "ask-link"
-        ? refused !== null && this.#lookup?.command === command
-        : sent.type === "add-song" && refused === null && this.#lookup?.command === sent.lookup;
-    if (!isLookupOver) return;
+    this.#refused = refused === null ? null : refusal(sent, refused);
+    if (sent.type === "add-song" && refused === null) this.#remember(sent);
+    if (sent.type !== "ask-link" || refused === null || this.#lookup?.command !== command) return;
     this.#stopTimeout();
     this.#lookup = null;
+  }
+
+  /** The results stay open for another song, so they show which ones are in already. */
+  #remember({ lookup, videoId }: Extract<FromPage, { type: "add-song" }>): void {
+    const current = this.#lookup;
+    if (current?.status !== "found" || current.command !== lookup) return;
+    if (current.added.includes(videoId)) return;
+    this.#lookup = { ...current, added: [...current.added, videoId] };
   }
 
   #timeOut(): void {

@@ -1,0 +1,149 @@
+/* One panel: the invite, and the pages that only have something to say. */
+.alone {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  font-size: 17px;
+}
+
+.alone main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 0 12px 12px;
+}
+
+.alone section {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 44px 48px;
+  border-radius: 36px;
+  background: var(--side);
+  color: var(--white-field);
+  text-align: center;
+}
+
+/* Wide enough for the three covers, so that they sit in the middle. */
+.alone .sleeves {
+  width: 256px;
+  margin-bottom: 26px;
+}
+
+.alone h1 {
+  font-size: clamp(38px, 4.6vw, 64px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.03;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.alone .lead {
+  max-width: 32em;
+  /* The refusal's reason sits in a block of its own, not straight in the centred column. */
+  margin: 10px auto 0;
+  color: var(--on-side-soft);
+  font-size: 19px;
+  text-wrap: pretty;
+}
+
+.alone .small {
+  max-width: 34em;
+  margin-top: 18px;
+  color: var(--on-side-soft);
+  font-size: 16px;
+}
+
+.alone form,
+.alone section > .btn.main {
+  margin-top: 26px;
+}
+
+/* Dark teal would be lost on the dark panel. */
+.alone .btn.main {
+  background: var(--white-field);
+  color: var(--white-field-ink);
+}
+
+.alone .btn.main:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--white-field) 88%, var(--white-field-ink));
+}
+
+.alone .to-home {
+  margin-top: 18px;
+  /* A link would otherwise take the browser's blue, which is lost on the dark panel. */
+  color: inherit;
+  text-decoration: underline;
+}
+
+/* The usual focus ring is faint on the dark panel. */
+.alone section :focus-visible {
+  outline-color: var(--white-field-focus);
+}
+
+/* In a chat app's browser: the way out, in place of Google's button. */
+.elsewhere {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.elsewhere .copy-link {
+  margin-top: 26px;
+}
+
+.elsewhere > .btn.plain {
+  margin-top: 12px;
+  text-decoration: underline;
+}
+
+.copy-link p:not(:empty) {
+  margin-top: 8px;
+}
+
+/* One press selects the whole link, for copying by hand. */
+.copy-link .link {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.alone .copy-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+}
+
+/* On Home it stands in the speaker panel, to the left like the rest. */
+.sign-in h3 {
+  font-family: "Bricolage Grotesque Variable", "Nunito Sans Variable", system-ui, sans-serif;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.sign-in .elsewhere {
+  align-items: flex-start;
+}
+
+.sign-in .elsewhere .copy-link {
+  margin-top: 18px;
+}
+
+/* A button without a background: its words line up with the column, not its edge. */
+.sign-in .elsewhere > .btn.plain {
+  margin-left: -22px;
+}
+
+@media (max-width: 860px) {
+  .alone main {
+    padding: 0 8px 8px;
+  }
+
+  .alone section {
+    padding: 30px 22px;
+    border-radius: 30px;
+  }
+}

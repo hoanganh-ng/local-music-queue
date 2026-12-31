@@ -1,59 +1,107 @@
 import { useLayoutEffect, useState } from "preact/hooks";
 import type { Environment } from "./environment.ts";
+import type { CodeRefusal } from "./join-panel.tsx";
+import { OnePanel } from "./one-panel.tsx";
 import { RoomContents } from "./room-contents.tsx";
 import { RoomVisit, type Target } from "./room-visit.ts";
-import { SignIn } from "./sign-in.tsx";
+import { elsewhereHeading, SignIn, useHeldBack } from "./sign-in.tsx";
+import { useSongColour } from "./use-song-colour.ts";
 import { wordsFor } from "./wording.ts";
 
-type Props = { environment: Environment; target: Target; showCode: (code: string) => void };
+type Props = {
+  environment: Environment;
+  target: Target;
+  showCode: (code: string) => void;
+  onRefused: (refusal: CodeRefusal) => void;
+};
 
-export function RoomPage({ environment, target, showCode }: Props) {
-  const visit = useVisit(environment, target, showCode);
+// Refusals about the code itself, which is better corrected where it is typed.
+const sentHome = ["no-such-room", "too-many-attempts"];
+
+export function RoomPage({ environment, target, showCode, onRefused }: Props) {
+  const visit = useVisit({ environment, target, showCode, onRefused });
+  const [isHeldBack, insist] = useHeldBack(environment.userAgent);
   if (visit === null) return null;
   const { state } = visit;
   const connection = state.phase === "connected" ? state.connection : null;
   const status = connection?.state.status;
+  // One panel for all of these, so that its status element stays and the next heading is heard.
+  const panel = (content: PanelContent) => <Panel environment={environment} {...content} />;
 
   if (state.phase === "sign-in" || status === "signed-out") {
-    const code = "code" in target ? target.code : connection?.state.view?.code;
-    return (
-      <main>
-        <h1>Sign in to join</h1>
-        <SignIn returnPath={code === undefined ? "/" : `/r/${encodeURIComponent(code)}`} />
-      </main>
-    );
+    return panel(invitation({ environment, code: visit.code, isHeldBack, insist }));
   }
   if (state.phase === "refused") {
-    return (
-      <Notice text={wordsFor(state.reason)}>
-        {state.reason === "try-again" && (
-          <button type="button" onClick={() => void visit.join()}>
-            Try again
-          </button>
-        )}
-      </Notice>
-    );
+    return panel({
+      heading: "Could not join the room",
+      reason: wordsFor(state.reason),
+      children: state.reason === "try-again" && (
+        <button type="button" class="btn main" onClick={() => void visit.join()}>
+          Try again
+        </button>
+      ),
+    });
   }
-  if (status === "ended") return <Notice text="The room has ended." />;
-  if (status === "not-a-member") return <Notice text="You are not in this room." />;
-  if (connection === null || connection.state.view === null) return <Notice text="Connecting…" />;
+  if (status === "ended") return panel({ heading: "The room has ended" });
+  if (status === "not-a-member") return panel({ heading: "You are not in this room" });
+  if (connection === null || connection.state.view === null) {
+    return panel({ heading: "Connecting…" });
+  }
   return (
-    <RoomContents connection={connection} view={connection.state.view} copy={environment.copy} />
+    <RoomContents connection={connection} view={connection.state.view} environment={environment} />
   );
 }
 
-function Notice({ text, children }: { text: string; children?: preact.ComponentChildren }) {
-  return (
-    <main>
-      <p role="status">{text}</p>
-      {children}
-      <a href="/">Home</a>
-    </main>
-  );
+type PanelContent = {
+  heading: string;
+  reason?: string;
+  children?: preact.ComponentChildren;
+};
+
+/** A panel in place of the room. It has no song, so it takes our own colour. */
+function Panel({ environment, ...content }: PanelContent & { environment: Environment }) {
+  useSongColour(environment, null);
+  return <OnePanel {...content} />;
+}
+
+type Invitation = {
+  environment: Environment;
+  /** Unknown when a session ends before a started room has shown itself. */
+  code: string | null;
+  isHeldBack: boolean;
+  insist: () => void;
+};
+
+function invitation({ environment, code, isHeldBack, insist }: Invitation): PanelContent {
+  const path = code === null ? "/" : `/r/${encodeURIComponent(code)}`;
+  const heading = code === null ? "Sign in" : `Join room ${code}`;
+  return {
+    heading: isHeldBack ? elsewhereHeading : heading,
+    children: (
+      <>
+        {!isHeldBack && <p class="lead">Sign in, then add songs for everyone to hear.</p>}
+        <SignIn
+          returnPath={path}
+          isHeldBack={isHeldBack}
+          insist={insist}
+          // From the code and not the address, so that no query text is passed on.
+          link={code === null ? window.location.origin : `${window.location.origin}${path}`}
+          code={code ?? undefined}
+          copy={environment.copy}
+        />
+        {!isHeldBack && (
+          <p class="small">
+            We keep your name and picture so people can see who added a song. We do not keep your
+            email.
+          </p>
+        )}
+      </>
+    ),
+  };
 }
 
 /** Keeps one visit for as long as the page shows its room, and draws again when it changes. */
-function useVisit(environment: Environment, target: Target, showCode: (code: string) => void) {
+function useVisit({ environment, target, showCode, onRefused }: Props) {
   const [visit, setVisit] = useState<RoomVisit | null>(null);
   const [, setChanges] = useState(0);
 
@@ -64,6 +112,10 @@ function useVisit(environment: Environment, target: Target, showCode: (code: str
     const follow = () => {
       stopFollowing();
       const { state } = opened;
+      if (state.phase === "refused" && sentHome.includes(state.reason) && "code" in target) {
+        onRefused({ code: target.code, reason: state.reason });
+        return;
+      }
       stopFollowing = state.phase === "connected" ? state.connection.onChange(changed) : () => {};
       changed();
     };

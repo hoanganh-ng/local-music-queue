@@ -13,6 +13,11 @@ export class Clock {
     };
   };
 
+  /** How many timers have yet to run. */
+  get pending(): number {
+    return this.#timers.filter((timer) => !timer.cancelled).length;
+  }
+
   advance(ms: number): void {
     const until = this.nowMs + ms;
     for (;;) {

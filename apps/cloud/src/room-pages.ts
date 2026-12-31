@@ -23,7 +23,12 @@ export async function openPage(
   const who = await keyedHash("who", identity.profile.id, key);
   const { client, server, page } = sockets.acceptPage(identity.profile, identity.expiresAt);
   server.serializeAttachment(page);
-  sockets.tellPage(server, { type: "welcome", who, expiresAt: identity.expiresAt });
+  sockets.tellPage(server, {
+    type: "welcome",
+    who,
+    expiresAt: identity.expiresAt,
+    now: Date.now(),
+  });
   const connected = await connectMember(deps, {
     room,
     profile: identity.profile,

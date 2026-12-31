@@ -367,6 +367,14 @@ test("connecting returns the person's own kept results and nobody else's", async
   expect(await connect(ann)).toMatchObject({ ok: true, results: null });
 });
 
+test("a view counts the reader's own waiting songs", async () => {
+  const p = await party();
+  await p.join(ann);
+  await p.join(ben);
+  await fillQueue(p);
+  expect((await viewOf(p, ann)).ownWaiting).toEqual({ count: 1, limit: 5 });
+});
+
 test("a view shows the songs, whose they are and what the reader may remove", async () => {
   const p = await party();
   await p.join(ann);
@@ -401,6 +409,7 @@ test("a view shows the songs, whose they are and what the reader may remove", as
     volume: 100,
     isAutoQueueOn: true,
     isSpeakerOnline: true,
+    ownWaiting: { count: 1, limit: 5 },
   });
   const owners = await viewOf(p, owner);
   expect(owners.waiting.map((song) => song.canRemove)).toEqual([true, true, true, true]);

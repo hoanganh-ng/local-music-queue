@@ -102,6 +102,12 @@
       "variant": "security"
     },
     {
+      "id": "browser-youtube",
+      "from": "browser",
+      "to": "youtube",
+      "label": "Song pictures"
+    },
+    {
       "id": "worker-google",
       "from": "worker",
       "to": "google",

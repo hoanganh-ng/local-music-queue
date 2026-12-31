@@ -1,5 +1,7 @@
 # Local Music Queue
 
+Its pages are called **Mueue**.
+
 One speaker, one room, everyone picks the music.
 
 Someone with a speaker starts a room. People around them scan a QR code, sign in with Google and add songs from YouTube. Everyone listens together. If nobody has time to pick, the app keeps the music going.
@@ -20,7 +22,7 @@ The first version is for the Product Owner and people they know. It plays sound 
 
 ## Status
 
-The first round is built and tested: a guest adds a song by its link and the speaker plays it. It runs at https://music-queue.somestuffs.workers.dev, for the Product Owner and people they know.
+The first round is built and tested: a guest adds a song by its link and the speaker plays it. The pages have the look of the [page design](docs/superpowers/specs/2026-12-31-page-design.md); search, votes and the other controls come next. It runs at https://music-queue.somestuffs.workers.dev, for the Product Owner and people they know.
 
 The speaker computer needs Brave and the package `xvfb`.
 
@@ -49,6 +51,8 @@ MUSIC_QUEUE_ADDRESS=http://localhost:8787 pnpm player
 ```
 
 The player shows a pairing code. Enter it on the Home page, then start a room.
+
+To look at every state of the pages without a cloud or player, run `pnpm --filter @lmq/web gallery`.
 
 ### Deploying
 

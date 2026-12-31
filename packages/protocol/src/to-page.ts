@@ -55,10 +55,16 @@ const roomView = v.object({
   volume,
   isAutoQueueOn: v.boolean(),
   isSpeakerOnline: v.boolean(),
+  ownWaiting: v.object({ count: nonnegativeInteger, limit: nonnegativeInteger }),
 });
 
 export const ToPage = v.variant("type", [
-  v.object({ type: v.literal("welcome"), who: id, expiresAt: nonnegativeInteger }),
+  v.object({
+    type: v.literal("welcome"),
+    who: id,
+    expiresAt: nonnegativeInteger,
+    now: nonnegativeInteger,
+  }),
   v.object({ type: v.literal("room"), view: roomView }),
   v.object({ type: v.literal("results"), lookup: id, videos: foundVideos }),
   v.object({

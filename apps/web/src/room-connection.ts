@@ -2,7 +2,7 @@ import type { RoomView } from "@lmq/core/usecases/room-view.ts";
 import { CLOSED, KEEP_ALIVE, parseMessage, reconnectDelay } from "@lmq/protocol/connection.ts";
 import type { FromPage } from "@lmq/protocol/from-page.ts";
 import { ToPage } from "@lmq/protocol/to-page.ts";
-import { type Lookup, PageActions } from "./page-actions.ts";
+import { type Lookup, PageActions, type Refusal } from "./page-actions.ts";
 
 export type Socket = { send(text: string): void; close(): void };
 export type SocketEvents = {
@@ -24,7 +24,8 @@ export type RoomState = {
   readonly status: Status;
   readonly view: RoomView | null;
   readonly lookup: Lookup;
-  readonly refused: string | null; // why the room would not do what was last asked
+  readonly refused: Refusal | null; // why the room would not do what was last asked
+  readonly cloudAheadMs: number; // how far the cloud's clock is ahead of this computer's
   readonly unanswered: readonly FromPage["type"][];
 };
 
@@ -36,6 +37,7 @@ export class RoomConnection {
   #status: Status = "connecting";
   #view: RoomView | null = null;
   #who: string | null = null;
+  #cloudAheadMs = 0;
   #socket: Socket | null = null;
   #generation = 0;
   #attempt = 0;
@@ -55,7 +57,9 @@ export class RoomConnection {
 
   get state(): RoomState {
     const { lookup, refused, unanswered } = this.#actions;
-    return { status: this.#status, view: this.#view, lookup, refused, unanswered };
+    const cloudAheadMs = this.#cloudAheadMs;
+    const status = this.#status;
+    return { status, view: this.#view, lookup, refused, cloudAheadMs, unanswered };
   }
 
   onChange(listener: () => void): () => void {
@@ -69,6 +73,11 @@ export class RoomConnection {
 
   add(videoId: string): void {
     if (!this.#isStopped) this.#deliver(this.#actions.add(videoId));
+  }
+
+  dismiss(): void {
+    this.#actions.dismiss();
+    this.#changed();
   }
 
   end(): void {
@@ -129,13 +138,14 @@ export class RoomConnection {
     }
     const message = typeof data === "string" ? parseMessage(ToPage, data) : null;
     if (message === null) return;
-    if (message.type === "welcome") this.#welcome(message.who);
+    if (message.type === "welcome") this.#welcome(message.who, message.now);
     else if (message.type === "room") this.#show(message.view as RoomView);
     else if (message.type === "room-ended") this.#finish("ended");
     else this.#actions.hear(message);
   }
 
-  #welcome(who: string): void {
+  #welcome(who: string, cloudNow: number): void {
+    this.#cloudAheadMs = cloudNow - this.#deps.now();
     // Nothing is repeated under another person's name.
     if (this.#who !== null && this.#who !== who) this.#actions.drop();
     this.#who = who;

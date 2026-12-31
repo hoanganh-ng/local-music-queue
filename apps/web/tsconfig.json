@@ -6,5 +6,5 @@
     "jsxImportSource": "preact",
     "types": []
   },
-  "include": ["src", "test"]
+  "include": ["src", "test", "gallery"]
 }

@@ -7,7 +7,11 @@ export type Reply<Value> =
   { readonly ok: true; readonly value: Value } | { readonly ok: false; readonly reason: string };
 
 const me = v.object({ name: v.string() });
-const speaker = v.object({ isPaired: v.boolean(), room: v.nullable(v.string()) });
+const speaker = v.object({
+  isPaired: v.boolean(),
+  isWaiting: v.boolean(),
+  room: v.nullable(v.object({ id: v.string(), code: v.string() })),
+});
 const room = v.object({ room: v.string() });
 const nothing = v.object({});
 const refusal = v.object({ refused: v.string() });

@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
+import { elapsedSeconds } from "../src/progress.ts";
 import { RoomConnection } from "../src/room-connection.ts";
 import { Clock } from "./clock.ts";
-import { roomView, StandInSocket, until, video } from "./stand-ins.ts";
+import { play, roomView, StandInSocket, until, video } from "./stand-ins.ts";
 
 const LINK = "https://youtu.be/A1b2C3d4E_5";
 
@@ -41,6 +42,10 @@ function found() {
   opened.socket().tell({ type: "answer", command: ask.command, refused: null });
   opened.socket().tell({ type: "results", lookup: ask.command, videos: [video()] });
   return { ...opened, lookup: ask.command };
+}
+
+function accept(socket: StandInSocket, sent: { command: string } | undefined) {
+  socket.tell({ type: "answer", command: sent?.command ?? "", refused: null });
 }
 
 const adds = (socket: StandInSocket) => socket.actions.filter((sent) => sent.type === "add-song");
@@ -133,7 +138,8 @@ test("a refused action is shown and never repeated", () => {
   connection.add(video().videoId);
   const [add] = adds(socket());
   socket().tell({ type: "answer", command: add?.command ?? "", refused: "limit-reached" });
-  expect(connection.state.refused).toBe("limit-reached");
+  const full = { action: "add-song", reason: "limit-reached", videoId: video().videoId };
+  expect(connection.state.refused).toEqual(full);
   expect(connection.state.lookup?.status).toBe("found");
   socket(1).drop();
   clock.advance(1_000);
@@ -141,14 +147,130 @@ test("a refused action is shown and never repeated", () => {
   expect(socket(2).actions).toEqual([]);
 });
 
-test("an added song is no longer offered", () => {
+test("results stay open after adding, and remember what was added", () => {
+  const { connection, socket } = found();
+  for (const times of [1, 2]) {
+    connection.add(video().videoId);
+    expect(adds(socket())).toHaveLength(times);
+    accept(socket(), adds(socket()).at(-1));
+    expect(connection.state.lookup).toMatchObject({
+      status: "found",
+      videos: [video()],
+      added: [video().videoId],
+    });
+  }
+});
+
+test("results sent again after a reconnect still know what was added", () => {
+  const { connection, clock, socket, lookup } = found();
+  connection.add(video().videoId);
+  accept(socket(), adds(socket())[0]);
+  socket(1).drop();
+  clock.advance(1_000);
+  socket(2).accept();
+  socket(2).tell({ type: "results", lookup, videos: [video()] });
+  expect(connection.state.lookup).toMatchObject({ added: [video().videoId] });
+});
+
+test("a new lookup has added nothing yet", () => {
   const { connection, socket } = found();
   connection.add(video().videoId);
-  const [add] = adds(socket());
-  socket().tell({ type: "answer", command: add?.command ?? "", refused: null });
+  accept(socket(), adds(socket())[0]);
+  connection.ask(LINK);
+  const command = socket().actions.at(-1)?.command ?? "";
+  socket().tell({ type: "results", lookup: command, videos: [video()] });
+  expect(connection.state.lookup).toMatchObject({ added: [] });
+});
+
+test("dismissing while the speaker is still looking lets the person ask again at once", () => {
+  const { connection, clock, socket } = open();
+  socket().accept();
+  connection.ask(LINK);
+  const [first] = socket().actions;
+  clock.advance(10_000);
+  connection.dismiss();
   expect(connection.state.lookup).toBeNull();
+  expect(connection.state.unanswered).toEqual([]);
+  connection.ask(LINK);
+  expect(socket().actions.map((sent) => sent.type)).toEqual(["ask-link", "ask-link"]);
+  const second = socket().actions[1];
+  accept(socket(), first);
+  socket().tell({ type: "results", lookup: first?.command ?? "", videos: [video()] });
+  clock.advance(5_000); // the first lookup's time is up, not the second's
+  expect(connection.state.lookup).toEqual({ status: "asking", command: second?.command });
+});
+
+test("a dismissed lookup is not asked again after a reconnect, and listeners hear of it", () => {
+  const { connection, clock, socket } = open();
+  socket().accept();
+  connection.ask(LINK);
+  socket(1).drop();
+  let changes = 0;
+  connection.onChange(() => changes++);
+  connection.dismiss();
+  expect(changes).toBe(1);
+  clock.advance(1_000);
+  socket(2).accept();
+  expect(socket(2).actions).toEqual([]);
+});
+
+test.each([null, "limit-reached"])(
+  "an add answered %s after dismissing does not bring the results back",
+  (refused) => {
+    const { connection, clock, socket } = found();
+    connection.add(video().videoId);
+    connection.dismiss();
+    socket(1).drop();
+    clock.advance(1_000);
+    socket(2).accept();
+    expect(adds(socket(2))).toEqual(adds(socket(1))); // it may already be in the queue
+    socket(2).tell({ type: "answer", command: adds(socket(2))[0]?.command ?? "", refused });
+    expect(connection.state.lookup).toBeNull();
+    expect(connection.state.refused).toEqual(
+      refused === null ? null : { action: "add-song", reason: refused, videoId: video().videoId },
+    );
+  },
+);
+
+test("a refusal says which action it was about", () => {
+  const { connection, socket } = found();
   connection.add(video().videoId);
-  expect(adds(socket())).toHaveLength(1);
+  const command = adds(socket())[0]?.command ?? "";
+  socket().tell({ type: "answer", command, refused: "limit-reached" });
+  const full = { action: "add-song", reason: "limit-reached", videoId: video().videoId };
+  expect(connection.state.refused).toEqual(full);
+  connection.dismiss();
+  expect(connection.state.refused).toBeNull();
+});
+
+test("dismissing keeps a refusal to end the room", () => {
+  const { connection, socket } = open();
+  socket().accept();
+  connection.end();
+  const command = socket().actions[0]?.command ?? "";
+  socket().tell({ type: "answer", command, refused: "forbidden" });
+  connection.dismiss();
+  expect(connection.state.refused).toEqual({ action: "end-room", reason: "forbidden" });
+});
+
+test("a computer whose clock is wrong still knows the cloud's time", () => {
+  const { connection, clock, socket } = open();
+  expect(connection.state.cloudAheadMs).toBe(0);
+  clock.nowMs = 500_000;
+  const cloudNow = 620_000;
+  socket().events.opened();
+  socket().tell({ type: "welcome", who: "person-1", expiresAt: 1, now: cloudNow });
+  socket().tell({ type: "room", view: roomView() as never });
+  expect(connection.state.cloudAheadMs).toBe(120_000);
+  const current = play({ measuredAt: cloudNow - 30_000 });
+  const now = clock.now() + connection.state.cloudAheadMs;
+  expect(elapsedSeconds(current, false, now)).toBe(30);
+  socket(1).drop();
+  expect(connection.state.cloudAheadMs).toBe(120_000);
+  clock.advance(1_000);
+  socket(2).events.opened();
+  socket(2).tell({ type: "welcome", who: "person-1", expiresAt: 1, now: clock.now() - 5_000 });
+  expect(connection.state.cloudAheadMs).toBe(-5_000);
 });
 
 test("a link the room would not accept is never sent", () => {
@@ -156,7 +278,7 @@ test("a link the room would not accept is never sent", () => {
   socket().accept();
   connection.ask(`${LINK}&x=${"a".repeat(2048)}`);
   expect(socket().sent).toEqual([]);
-  expect(connection.state.refused).toBe("link-too-long");
+  expect(connection.state.refused).toEqual({ action: "ask-link", reason: "link-too-long" });
 });
 
 test("a lookup without an answer for 15 seconds fails and is not asked again", () => {

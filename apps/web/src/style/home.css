@@ -1,0 +1,323 @@
+/* Home: joining on the left, the speaker on the right. */
+.home {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  font-size: 17px;
+}
+
+.home header {
+  gap: 12px;
+}
+
+.home header .home-link {
+  margin-right: auto;
+}
+
+.home .who {
+  overflow: hidden;
+  color: var(--soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home main {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 0 12px 12px;
+}
+
+.home main > section {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 44px 48px;
+  border-radius: 36px;
+}
+
+.home h1,
+.home h2 {
+  font-weight: 800;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.home h1 {
+  font-size: clamp(38px, 4.6vw, 64px);
+  letter-spacing: -0.025em;
+  line-height: 1.03;
+}
+
+.home h2 {
+  font-size: clamp(28px, 2.8vw, 38px);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.home .lead {
+  max-width: 32em;
+  margin-top: 10px;
+  font-size: 19px;
+}
+
+.join {
+  background: var(--side);
+  color: var(--white-field);
+}
+
+.join .lead {
+  color: var(--on-side-soft);
+}
+
+.join .sleeves {
+  margin-bottom: 26px;
+}
+
+.mine {
+  background: var(--card);
+}
+
+.mine .lead {
+  color: var(--soft);
+}
+
+/* The way back to the last room. */
+.btn.back {
+  justify-content: flex-start;
+  gap: 18px;
+  width: 100%;
+  max-width: 470px;
+  margin-top: 28px;
+  padding: 16px 22px;
+  border-radius: 28px;
+  background: var(--side-raised);
+  text-align: left;
+}
+
+.btn.back:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--side-raised-hover);
+}
+
+.back span {
+  flex: 1;
+  min-width: 0;
+}
+
+.back small {
+  display: block;
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.back b {
+  font-family: "Bricolage Grotesque Variable", "Nunito Sans Variable", system-ui, sans-serif;
+  font-size: 30px;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+}
+
+/* Code fields. */
+.codes {
+  max-width: 470px;
+  margin-top: 28px;
+}
+
+.back + .codes {
+  margin-top: 20px;
+}
+
+.codes label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+
+.codes .pill input {
+  height: 62px;
+  padding-left: 24px;
+  font-family: "Bricolage Grotesque Variable", "Nunito Sans Variable", system-ui, sans-serif;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.codes .pill input::placeholder {
+  font-weight: 600;
+}
+
+.codes .pill .btn {
+  min-height: 62px;
+  padding: 0 30px;
+  font-size: 18px;
+}
+
+/* The pairing field has an edge for the pale panel, and stays white. */
+.mine .pill {
+  background: var(--white-field);
+  color: var(--white-field-ink);
+}
+
+.mine .pill.is-edged input::placeholder {
+  color: var(--white-field-hint);
+}
+
+.mine .pill input {
+  height: 56px;
+  font-size: 26px;
+  letter-spacing: 0.08em;
+}
+
+.mine .pill .btn {
+  min-height: 56px;
+  padding: 0 24px;
+}
+
+.codes .error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-weight: 700;
+}
+
+.mine .codes .error {
+  color: var(--bad);
+}
+
+/* What the speaker is doing. */
+.state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  font-weight: 700;
+}
+
+.state::before {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  content: "";
+  box-shadow: inset 0 0 0 3px var(--edge);
+}
+
+.state.is-ready::before,
+.state.is-open::before {
+  background: var(--ready);
+  box-shadow: none;
+}
+
+.state.is-offline::before {
+  box-shadow: inset 0 0 0 3px var(--bad);
+}
+
+.mine .done {
+  margin-bottom: 8px;
+}
+
+.mine ol {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+  padding: 0;
+  counter-reset: step;
+  list-style: none;
+}
+
+.mine li {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  counter-increment: step;
+}
+
+.mine li p {
+  padding-top: 5px;
+}
+
+.mine li::before {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--next);
+  content: counter(step);
+  font-weight: 700;
+}
+
+.btn.huge {
+  align-self: flex-start;
+  min-height: 84px;
+  margin-top: 26px;
+  padding: 0 40px;
+  border-radius: 42px;
+  font-size: 23px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 26px;
+}
+
+/* Beside Check again it keeps its own width, on phones too. */
+.actions .btn.huge {
+  align-self: center;
+  margin-top: 0;
+}
+
+.sign-in {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-top: 26px;
+}
+
+.mine .notice {
+  margin-top: 22px;
+}
+
+@media (max-width: 860px) {
+  .home main {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 8px;
+    padding: 0 8px 8px;
+  }
+
+  .home main > section {
+    padding: 30px 22px;
+    border-radius: 30px;
+  }
+
+  .join .sleeves {
+    display: none;
+  }
+
+  .codes .pill .btn {
+    padding: 0 22px;
+  }
+
+  .codes .pill input {
+    padding-left: 18px;
+    font-size: 27px;
+  }
+
+  .mine .pill input {
+    font-size: 21px;
+    letter-spacing: 0.05em;
+  }
+
+  .btn.huge {
+    align-self: stretch;
+  }
+}

@@ -25,4 +25,18 @@ test("forgets one room, or all of them", () => {
 test("damaged saved rooms are ignored", () => {
   localStorage.setItem("rooms", "{");
   expect(rememberedRooms(localStorage).get("AAAAAA")).toBeNull();
+  expect(rememberedRooms(localStorage).last()).toBeNull();
+});
+
+test("the last room is the one opened most recently", () => {
+  const rooms = rememberedRooms(localStorage);
+  expect(rooms.last()).toBeNull();
+  rooms.remember("AAAAAA", "one");
+  rooms.remember("BBBBBB", "two");
+  rooms.remember("AAAAAA", "one");
+  expect(rooms.last()).toBe("AAAAAA");
+  rooms.forget("AAAAAA");
+  expect(rooms.last()).toBe("BBBBBB");
+  rooms.clear();
+  expect(rooms.last()).toBeNull();
 });

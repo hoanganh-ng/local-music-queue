@@ -42,6 +42,11 @@ export class RoomVisit {
     return this.#state;
   }
 
+  /** Unknown until a room opened by ID has shown itself. */
+  get code(): string | null {
+    return this.#code;
+  }
+
   onChange(listener: () => void): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
@@ -99,6 +104,8 @@ export class RoomVisit {
       this.#rooms.remember(view.code, room);
       this.#showCode(view.code);
     }
+    // Opened by ID and ended before its first view, so only the ID can name it.
+    if (status === "ended" && this.#code === null) this.#rooms.forgetRoom(room);
     const isGone = status === "ended" || status === "not-a-member";
     if (isGone && this.#code !== null) {
       // A remembered room may be an old one. A room seen ending is not one to join again.

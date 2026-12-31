@@ -41,19 +41,22 @@ afterEach(async () => {
 });
 
 test("the whole path from an unpaired player to reconnect after its owner starts a room", async () => {
-  expect(await speaker(owner)).toEqual({ isPaired: false, room: null });
+  expect(await speaker(owner)).toEqual({ isPaired: false, isWaiting: false, room: null });
   const { player, code } = await pairSpeaker(owner);
-  expect(await speaker(owner)).toEqual({ isPaired: true, room: null });
+  expect(await speaker(owner)).toEqual({ isPaired: true, isWaiting: true, room: null });
   await refusal(await api("/api/pair", guest, { code }), 409, "wrong-code");
 
   const id = await start(owner);
   expect(await player.next()).toEqual({ type: "reconnect" });
-  expect(await speaker(owner)).toEqual({ isPaired: true, room: id });
+  const joinCode = (await savedRoom(id)).record?.room.code ?? "";
+  expect(await speaker(owner)).toEqual({
+    isPaired: true,
+    isWaiting: false,
+    room: { id, code: joinCode },
+  });
   expect(await start(owner)).toBe(id);
-  expect(await speaker(guest)).toEqual({ isPaired: false, room: null });
+  expect(await speaker(guest)).toEqual({ isPaired: false, isWaiting: false, room: null });
 
-  const saved = (await savedRoom(id)).record;
-  const joinCode = saved?.room.code ?? "";
   await answer(await api("/api/join", guest, { code: typed(joinCode) }), 200, { room: id });
   expect((await savedRoom(id)).record?.room.members.members).toEqual(
     expect.arrayContaining([
@@ -149,7 +152,7 @@ test("starting with the player offline says player-offline", async () => {
   const { player } = await pairSpeaker(owner);
   await player.close();
   await refusal(await api("/api/rooms", owner), 409, "player-offline");
-  expect(await speaker(owner)).toEqual({ isPaired: true, room: null });
+  expect(await speaker(owner)).toEqual({ isPaired: true, isWaiting: false, room: null });
 });
 
 test("an old version sees the outdated close code", async () => {
@@ -207,7 +210,12 @@ test("a bearer for a different player cannot take over a paired player's identit
     }),
   );
   await offered(await connect(secret(2), { "x-verified": forged }));
-  expect(await speaker(owner)).toEqual({ isPaired: true, room: id });
+  const open = (await savedRoom(id)).record?.room.code ?? "";
+  expect(await speaker(owner)).toEqual({
+    isPaired: true,
+    isWaiting: false,
+    room: { id, code: open },
+  });
 });
 
 test("the Registry stores the SHA-256 of the original 32 bytes as lower-case hex", async () => {
@@ -263,7 +271,7 @@ test("pair, start and join use only the session's account and profile", async ()
   const spoof = { by: owner.id, attemptKey: "client-key", profile: owner };
   await answer(await api("/api/pair", guest, { ...spoof, code }), 200, {});
   expect(await player.next()).toEqual({ type: "waiting" });
-  expect(await speaker(owner)).toEqual({ isPaired: false, room: null });
+  expect(await speaker(owner)).toEqual({ isPaired: false, isWaiting: false, room: null });
   await refusal(await api("/api/rooms", owner, { profile: guest }), 409, "no-player");
   const id = await start(guest);
   const { record } = await savedRoom(id);

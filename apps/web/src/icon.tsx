@@ -1,0 +1,48 @@
+export type IconName = "search" | "alert" | "arrow" | "google";
+
+/** Always beside words or inside a labelled button, so screen readers skip it. */
+export function Icon({ name }: { name: IconName }) {
+  return (
+    <svg
+      class={name === "google" ? "icon" : "icon is-line"}
+      viewBox={name === "google" ? "0 0 48 48" : "0 0 24 24"}
+      aria-hidden="true"
+    >
+      {shapes[name]}
+    </svg>
+  );
+}
+
+// Google's mark keeps Google's own colours in light and dark.
+const shapes: Record<IconName, preact.ComponentChildren> = {
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6" />
+      <path d="M20 20l-4.5-4.5" />
+    </>
+  ),
+  alert: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7.5v5.5M12 16.4v.01" />
+    </>
+  ),
+  arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
+  google: (
+    <>
+      <path
+        fill="#4285F4"
+        d="M45.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8a10 10 0 01-4.4 6.6v5.5h7.1c4.2-3.8 6.6-9.5 6.6-16.1z"
+      />
+      <path
+        fill="#34A853"
+        d="M24 46c6 0 11-2 14.5-5.4l-7.1-5.5a13.2 13.2 0 01-19.6-6.9H4.5v5.7A22 22 0 0024 46z"
+      />
+      <path fill="#FBBC05" d="M11.8 28.2a13 13 0 010-8.4v-5.7H4.5a22 22 0 000 19.8z" />
+      <path
+        fill="#EA4335"
+        d="M24 10.7c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3A22 22 0 004.5 14.1l7.3 5.7A13 13 0 0124 10.7z"
+      />
+    </>
+  ),
+};
