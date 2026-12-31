@@ -65,6 +65,15 @@ test.each([
   { type: "remove-song", command, entry },
   { type: "move-song", command, entry, toIndex: 0 },
   { type: "end-room", command },
+  { type: "skip-song", command, play },
+  { type: "pause-room", command, play },
+  { type: "pause-room", command, play: null },
+  { type: "resume-room", command, play },
+  { type: "resume-room", command, play: null },
+  { type: "set-volume", command, percent: 40 },
+  { type: "open-vote", command, play },
+  { type: "cast-vote", command, play, choice: "skip" },
+  { type: "cast-vote", command, play, choice: "keep" },
 ] satisfies FromPage[])("round-trips the page's $type message", (message) => {
   expect(parseMessage(FromPage, JSON.stringify(message))).toEqual(message);
 });
@@ -88,6 +97,37 @@ test("refuses a missing entry", () => {
     parseMessage(FromPage, JSON.stringify({ type: "move-song", command, toIndex: 0 })),
   ).toBeNull();
 });
+
+test.each([-1, 101, 0.5])("refuses percent of %s", (percent) => {
+  expect(
+    parseMessage(FromPage, JSON.stringify({ type: "set-volume", command, percent })),
+  ).toBeNull();
+});
+
+test("refuses a choice of stop", () => {
+  expect(
+    parseMessage(FromPage, JSON.stringify({ type: "cast-vote", command, play, choice: "stop" })),
+  ).toBeNull();
+});
+
+test.each(["skip-song", "pause-room", "resume-room", "open-vote", "cast-vote"] as const)(
+  "refuses a missing play on %s",
+  (type) => {
+    const message = type === "cast-vote" ? { type, command, choice: "skip" } : { type, command };
+    expect(parseMessage(FromPage, JSON.stringify(message))).toBeNull();
+  },
+);
+
+test.each(["skip-song", "open-vote", "cast-vote"] as const)(
+  "refuses null for play on %s",
+  (type) => {
+    const message =
+      type === "cast-vote"
+        ? { type, command, play: null, choice: "skip" }
+        : { type, command, play: null };
+    expect(parseMessage(FromPage, JSON.stringify(message))).toBeNull();
+  },
+);
 
 test.each([
   { type: "welcome", who: "opaque-person", expiresAt, now: expiresAt },
