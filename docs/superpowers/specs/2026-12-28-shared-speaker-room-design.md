@@ -326,6 +326,7 @@ Core first, as the Product Owner asked. The rules for code and tests are in `doc
 2. **Domain.** Set up the project and its automatic checks. List all entities and what each is responsible for, then test and build them one at a time.
 3. **Use cases**, with in-memory stand-ins for everything outside.
 4. **Cloud, player and a plain page.** Connect everything until a song added on a phone is heard on the speaker. Then run the simulated party on the real Cloudflare account and compare its usage with the budget and estimates above. This decides whether the usage budget is met.
+   It is done in three rounds: the [first song](2026-12-31-first-song-design.md) end to end with an early usage check, then every remaining room feature and recovery, then the simulated party.
 5. **Approved page design, big screen, installer and update path.** Repeat the usage measurement before the first release.
 
 ## 12. Left to the builder
@@ -351,3 +352,4 @@ Known weaknesses that are accepted for the first version and not designed around
 | RC1 | Guests who have left still count for up to an hour, which makes a skip harder for a while. The owner can skip. | Architect; follows from the approved vote rule |
 | RC2 | A very long song holds the speaker until it ends, is voted out, or the owner skips it. | Architect |
 | RC3 | A song a person adds in the few seconds while an auto pick is starting waits for that auto song to finish. | Architect |
+| RC4 | If the service stops at an unlucky moment while two starts overlap, a room nobody can reach may keep the owner's ID, name and picture for up to 4 hours, then deletes itself. It holds no place or code. | Product Owner |
