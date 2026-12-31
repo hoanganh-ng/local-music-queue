@@ -1,0 +1,510 @@
+import {
+  evictDurableObject,
+  reset,
+  runDurableObjectAlarm,
+  runInDurableObject,
+} from "cloudflare:test";
+import { env } from "cloudflare:workers";
+import { pairingId, playerId, type RoomId } from "@lmq/core/domain/ids.ts";
+import { CLOSED, KEEP_ALIVE } from "@lmq/protocol/connection.ts";
+import { ToPage } from "@lmq/protocol/to-page.ts";
+import { ToPlayer } from "@lmq/protocol/to-player.ts";
+import { afterEach, expect, test, vi } from "vitest";
+import { playerForward } from "../src/player-identity.ts";
+import { RegistryObject } from "../src/registry-object.ts";
+import { keyedHash } from "../src/session.ts";
+import { profile, room, savedRegistry, savedRoom } from "./objects.ts";
+import {
+  closeSockets,
+  connect,
+  cookie,
+  join,
+  listen,
+  openPage,
+  pageRequest,
+  pairSpeaker,
+  secret,
+  start,
+} from "./sockets.ts";
+
+const owner = profile("test-owner");
+const guest = profile("test-guest");
+const outsider = profile("test-outsider");
+const videoId = "A1b2C3d4E_5";
+const found = {
+  videoId,
+  title: "Một bài hát 🎵",
+  channel: "Nhạc",
+  durationSeconds: 120,
+  isLive: false,
+};
+
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await closeSockets();
+  await reset();
+});
+
+test("a pasted link becomes a playback command", async () => {
+  const live = await liveRoom();
+  await unload(live.id);
+  live.page.socket.send(
+    JSON.stringify({ type: "ask-link", command: "ask-1", link: ` https://youtu.be/${videoId} ` }),
+  );
+  expect(await untilPage(live.page, "answer")).toEqual({
+    type: "answer",
+    command: "ask-1",
+    refused: null,
+  });
+  expect(await untilPlayer(live.player, "resolve")).toEqual({
+    type: "resolve",
+    lookup: "ask-1",
+    videoId,
+  });
+  await unload(live.id);
+
+  live.player.socket.send(JSON.stringify({ type: "found", lookup: "ask-1", videos: [found] }));
+  expect(await untilPage(live.page, "results")).toEqual({
+    type: "results",
+    lookup: "ask-1",
+    videos: [found],
+  });
+  await unload(live.id);
+
+  live.page.socket.send(
+    JSON.stringify({ type: "add-song", command: "add-1", lookup: "ask-1", videoId }),
+  );
+  expect(await untilPage(live.page, "answer")).toEqual({
+    type: "answer",
+    command: "add-1",
+    refused: null,
+  });
+  expect(await untilPlayer(live.player, "playback")).toMatchObject({
+    type: "playback",
+    play: { videoId },
+  });
+});
+
+test("a disconnect lost while unloaded is noticed at the next event", async () => {
+  const live = await liveRoom();
+  await evictDurableObject(room(live.id), { webSockets: "close" });
+  const lost = (await savedRoom(live.id)).record;
+  expect(lost?.player).not.toBeNull();
+  expect(here(lost, owner.id)).toBe(true);
+  expect(here(lost, guest.id)).toBe(true);
+
+  const again = await openPage(live.id, owner);
+  const view = await welcomeAndRoom(again);
+  expect(view.view.isSpeakerOnline).toBe(false);
+  const after = (await savedRoom(live.id)).record;
+  expect(after?.player).toBeNull();
+  expect(here(after, guest.id)).toBe(false);
+});
+
+test("a room that ends before the player's hello still sends the player away", async () => {
+  const { player: waiting } = await pairSpeaker(owner);
+  const id = await start(owner);
+  expect(await waiting.next()).toEqual({ type: "reconnect" });
+  await waiting.close();
+  const player = await connect(secret(1));
+  expect(await player.next()).toEqual({ type: "in-room", room: id });
+  await room(id).close(id);
+  expect(await player.next()).toEqual({ type: "room-ended" });
+  expect(await player.closed).toBe(CLOSED.roomEnded);
+});
+
+test("a player with a former pairing is refused at hello and can report nothing", async () => {
+  const live = await liveRoom();
+  const before = (await savedRoom(live.id)).record;
+  const id = (await savedRegistry()).record.registry.pairings.paired[0]?.[1];
+  if (id === undefined) throw new Error("No paired player");
+  const stranger = listen(
+    await room(live.id).fetch(
+      playerForward(`${env.PUBLIC_URL}/api/player`, playerId(id), pairingId("former-pairing")),
+    ),
+    ToPlayer,
+  );
+  expect(await stranger.next()).toEqual({ type: "in-room", room: live.id });
+  stranger.socket.send(JSON.stringify({ type: "hello", held: null }));
+  expect(await stranger.closed).toBe(CLOSED.notAMember);
+  expect((await savedRoom(live.id)).record).toEqual(before);
+});
+
+test("a page connecting during another event never sees an older view last", {
+  timeout: 30_000,
+}, async () => {
+  const live = await liveRoom({ guests: false });
+  const code = (await savedRoom(live.id)).record?.room.code ?? "";
+  const guests = await Promise.all(
+    Array.from({ length: 10 }, async (_, index) => {
+      const person = profile(`guest-${index}`);
+      await join(person, code);
+      return { person, page: await openPage(live.id, person).then(welcomeThen) };
+    }),
+  );
+  // Five rounds. In each, ten people add a song at the same moment as ten more pages connect.
+  for (let round = 0; round < 5; round++) {
+    for (const [index, { page }] of guests.entries()) {
+      await findSong(live, page, videoOf(round * 10 + index), `r${round}-${index}`);
+    }
+    const all = (round + 1) * 10;
+    const watching = [live.page, ...guests.map(({ page }) => page)].map((page) =>
+      countsUntil(page, all),
+    );
+    const connecting = guests.map(async ({ person, page }, index) => {
+      const opening = openPage(live.id, person);
+      sendAdd(page, videoOf(round * 10 + index), `r${round}-${index}`);
+      const opened = await opening;
+      const counts = await countsUntil(opened, all);
+      await opened.close();
+      return counts;
+    });
+    for (const counts of await Promise.all([...watching, ...connecting])) {
+      expect(counts).toEqual(counts.toSorted((x, y) => x - y));
+    }
+  }
+});
+
+test("two tabs keep a person here until both close", async () => {
+  const live = await liveRoom();
+  const second = await openPage(live.id, guest);
+  await welcomeAndRoom(second);
+  if (live.guestPage === null) throw new Error("No guest page");
+  await live.guestPage.close();
+  expect(here((await savedRoom(live.id)).record, guest.id)).toBe(true);
+  await second.close();
+  expect(here((await savedRoom(live.id)).record, guest.id)).toBe(false);
+});
+
+test("an outsider and another room's member are refused", async () => {
+  const live = await liveRoom();
+  const outsiderPage = await openPage(live.id, outsider);
+  expect(await outsiderPage.closed).toBe(CLOSED.notAMember);
+
+  const otherOwner = profile("other-owner");
+  const { player: otherWaiting } = await pairSpeaker(otherOwner, secret(2));
+  const otherId = await start(otherOwner);
+  expect(await otherWaiting.next()).toEqual({ type: "reconnect" });
+  const otherMember = await openPage(live.id, otherOwner);
+  expect(await otherMember.closed).toBe(CLOSED.notAMember);
+  expect(otherId).not.toBe(live.id);
+});
+
+test("a message after the session expired changes nothing and closes the page", async () => {
+  const live = await liveRoom({ pages: false });
+  const expiresAt = Date.now() + 1_500;
+  const page = listen(
+    await pageRequest(live.id, owner, { Cookie: await cookie(owner, expiresAt) }),
+    ToPage,
+  );
+  await welcomeAndRoom(page);
+  const before = (await savedRoom(live.id)).record;
+  await waitUntil(expiresAt);
+  page.socket.send(JSON.stringify({ type: "end-room", command: "end-late" }));
+  expect(await page.closed).toBe(CLOSED.sessionOver);
+  expect((await savedRoom(live.id)).record).toEqual(before);
+});
+
+test("ending a room tells pages and player, then leaves no storage", async () => {
+  const live = await liveRoom();
+  live.page.socket.send(JSON.stringify({ type: "end-room", command: "end-1" }));
+  expect(await lastPageMessage(live.page)).toEqual({ type: "room-ended" });
+  expect(await live.page.closed).toBe(CLOSED.roomEnded);
+  expect(await untilPlayer(live.player, "room-ended")).toEqual({ type: "room-ended" });
+  expect(await live.player.closed).toBe(CLOSED.roomEnded);
+  if (live.guestPage !== null) expect(await live.guestPage.closed).toBe(CLOSED.roomEnded);
+  await expectGone(live.id);
+
+  const again = await liveRoom({ paired: true });
+  vi.spyOn(RegistryObject.prototype, "releasePlace").mockRejectedValue(
+    new Error("Registry unavailable"),
+  );
+  again.page.socket.send(JSON.stringify({ type: "end-room", command: "end-2" }));
+  expect(await lastPageMessage(again.page)).toEqual({ type: "room-ended" });
+  expect(await again.page.closed).toBe(CLOSED.roomEnded);
+  const closing = await savedRoom(again.id);
+  expect(closing.record?.isClosing).toBe(true);
+  expect(closing.alarm).not.toBeNull();
+  vi.restoreAllMocks();
+  if ((await savedRoom(again.id)).record !== null) {
+    expect(await runDurableObjectAlarm(room(again.id))).toBe(true);
+  }
+  await expectGone(again.id);
+});
+
+test("a report repeated after a lost answer is received again and changes nothing", async () => {
+  const live = await liveRoom();
+  const play = await startSong(live);
+  live.player.socket.send(JSON.stringify({ type: "started", report: 1, play }));
+  expect(await untilPlayer(live.player, "received")).toEqual({ type: "received", report: 1 });
+  const started = (await savedRoom(live.id)).record;
+  expect(started?.room.playback.current?.hasStarted).toBe(true);
+  live.player.socket.send(JSON.stringify({ type: "started", report: 1, play }));
+  expect(await untilPlayer(live.player, "received")).toEqual({ type: "received", report: 1 });
+  expect((await savedRoom(live.id)).record?.room.playback.current).toEqual(
+    started?.room.playback.current,
+  );
+});
+
+test("a name with Vietnamese letters and an emoji arrives unchanged", async () => {
+  const named = { ...guest, name: "Nguyễn Ánh 🎵" };
+  const live = await liveRoom({ guests: false });
+  await join(named, (await savedRoom(live.id)).record?.room.code ?? "");
+  const guestPage = await openPage(live.id, named);
+  await welcomeAndRoom(guestPage);
+  await addSong(live, guestPage, videoId, "name");
+  const view = await untilPage(live.page, "room");
+  if (view?.type !== "room") throw new Error("No room view");
+  const song = view.view.current ?? view.view.waiting[0];
+  expect(song?.addedBy).toBe("Nguyễn Ánh 🎵");
+});
+
+test("welcome comes first even while another event is telling everyone", async () => {
+  const live = await liveRoom();
+  await findSong(live, live.page, videoId, "early");
+  const sign = crypto.subtle.sign.bind(crypto.subtle);
+  let isSlow = false;
+  vi.spyOn(crypto.subtle, "sign").mockImplementation(async (...args) => {
+    const signed = await sign(...args);
+    if (isSlow) await new Promise((resolve) => setTimeout(resolve, 50));
+    return signed;
+  });
+  const headers = { Cookie: await cookie(guest) };
+  isSlow = true;
+  const opening = pageRequest(live.id, null, headers);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  sendAdd(live.page, videoId, "early");
+  const page = listen(await opening, ToPage);
+  expect((await page.next())?.type).toBe("welcome");
+});
+
+test("a message that cannot be saved is not answered and closes the connection", async () => {
+  const live = await liveRoom();
+  await runInDurableObject(room(live.id), (_object, { storage }) => {
+    vi.spyOn(storage, "transactionSync").mockImplementation(() => {
+      throw new Error("Storage unavailable");
+    });
+  });
+  live.page.socket.send(JSON.stringify({ type: "end-room", command: "end-1" }));
+  expect(await live.page.closed).toBe(1011);
+  vi.restoreAllMocks();
+  const again = await openPage(live.id, owner);
+  expect((await welcomeAndRoom(again)).view.isSpeakerOnline).toBe(true);
+});
+
+test("messages sent just after a refused one are ignored", async () => {
+  const live = await liveRoom();
+  live.page.socket.send("{");
+  live.page.socket.send(JSON.stringify({ type: "end-room", command: "end-1" }));
+  expect(await live.page.closed).toBe(CLOSED.badMessage);
+  expect((await savedRoom(live.id)).record?.isClosing).toBe(false);
+});
+
+test("a page connection needs a session, our Origin and ignores a client's x-verified", async () => {
+  const live = await liveRoom();
+  expect((await pageRequest(live.id, null)).status).toBe(401);
+  expect((await pageRequest(live.id, owner, { Origin: "https://evil.example" })).status).toBe(403);
+  const page = await openPage(live.id, owner, { "x-verified": "bogus" });
+  expect(await page.next()).toMatchObject({
+    type: "welcome",
+    who: await keyedHash("who", owner.id, env.SESSION_KEY),
+  });
+});
+
+test("keep-alive is answered without a room event", async () => {
+  const live = await liveRoom();
+  live.page.socket.send(KEEP_ALIVE.ask);
+  expect(await untilRaw(live.page, KEEP_ALIVE.answer)).toBe(KEEP_ALIVE.answer);
+  live.player.socket.send(KEEP_ALIVE.ask);
+  expect(await untilRaw(live.player, KEEP_ALIVE.answer)).toBe(KEEP_ALIVE.answer);
+});
+
+test("a refused link is answered without asking the player", async () => {
+  const live = await liveRoom();
+  live.page.socket.send(
+    JSON.stringify({
+      type: "ask-link",
+      command: "bad-1",
+      link: `https://www.youtube.com/shorts/${videoId}`,
+    }),
+  );
+  expect(await untilPage(live.page, "answer")).toEqual({
+    type: "answer",
+    command: "bad-1",
+    refused: "not-a-video-link",
+  });
+});
+
+type Live = {
+  id: RoomId;
+  player: Player;
+  page: Page;
+  guestPage: Page | null;
+};
+
+type Page = Awaited<ReturnType<typeof openPage>>;
+type Player = Awaited<ReturnType<typeof connect>>;
+
+async function liveRoom(
+  options: { guests?: boolean; pages?: boolean; paired?: boolean } = {},
+): Promise<Live> {
+  let waiting: Player | undefined;
+  if (options.paired !== true) {
+    waiting = (await pairSpeaker(owner)).player;
+  } else {
+    waiting = await connect(secret(1));
+    expect(await waiting.next()).toEqual({ type: "waiting" });
+  }
+  const id = await start(owner);
+  expect(await waiting.next()).toEqual({ type: "reconnect" });
+  await waiting.close();
+  const player = await connect(secret(1));
+  expect(await player.next()).toEqual({ type: "in-room", room: id });
+  player.socket.send(JSON.stringify({ type: "hello", held: null }));
+  answerMixes(player);
+  if (options.pages === false) {
+    return { id, player, page: await openPage(id, owner).then(welcomeThen), guestPage: null };
+  }
+  if (options.guests !== false) {
+    await join(guest, (await savedRoom(id)).record?.room.code ?? "");
+  }
+  const page = await openPage(id, owner);
+  await welcomeAndRoom(page);
+  const guestPage = options.guests === false ? null : await openPage(id, guest).then(welcomeThen);
+  return { id, player, page, guestPage };
+}
+
+async function welcomeThen(page: Page) {
+  await welcomeAndRoom(page);
+  return page;
+}
+
+function answerMixes(player: Player) {
+  player.socket.addEventListener("message", ({ data }: MessageEvent) => {
+    if (typeof data !== "string") return;
+    if (data === KEEP_ALIVE.answer) return;
+    const message: unknown = JSON.parse(data);
+    if (
+      typeof message === "object" &&
+      message !== null &&
+      "type" in message &&
+      message.type === "find-mix" &&
+      "lookup" in message
+    ) {
+      player.socket.send(JSON.stringify({ type: "found", lookup: message.lookup, videos: null }));
+    }
+  });
+}
+
+async function unload(id: RoomId) {
+  await evictDurableObject(room(id));
+}
+
+async function welcomeAndRoom(page: Page) {
+  expect(await page.next()).toMatchObject({ type: "welcome" });
+  const view = await untilPage(page, "room");
+  if (view?.type !== "room") throw new Error("No room view");
+  return view;
+}
+
+async function untilPage(page: Page, type: string) {
+  for (;;) {
+    const message = await page.next();
+    if (message?.type === type) return message;
+  }
+}
+
+async function untilPlayer(player: Player, type: string) {
+  for (;;) {
+    const message = await player.next();
+    if (message?.type === type) return message;
+  }
+}
+
+function songCount(view: { waiting: readonly unknown[]; current: unknown }) {
+  return view.waiting.length + (view.current === null ? 0 : 1);
+}
+
+/** The number of songs in each view this page gets, up to the first with this many. */
+async function countsUntil(page: Page, songs: number): Promise<number[]> {
+  const counts: number[] = [];
+  while (counts.at(-1) !== songs) {
+    const message = await untilPage(page, "room");
+    if (message?.type === "room") counts.push(songCount(message.view));
+  }
+  return counts;
+}
+
+function videoOf(index: number) {
+  return `v${String(index).padStart(10, "0")}`;
+}
+
+async function addSong(live: Live, page: Page, id: string, command: string) {
+  await findSong(live, page, id, command);
+  sendAdd(page, id, command);
+  expect(await untilPage(page, "answer")).toMatchObject({ refused: null });
+}
+
+async function findSong(live: Live, page: Page, id: string, command: string) {
+  const link = `https://youtu.be/${id}`;
+  page.socket.send(JSON.stringify({ type: "ask-link", command: `${command}-ask`, link }));
+  const resolve = await untilPlayer(live.player, "resolve");
+  if (resolve?.type !== "resolve") throw new Error("No resolve");
+  const { lookup } = resolve;
+  const video = { videoId: id, title: id, channel: "C", durationSeconds: 90, isLive: false };
+  live.player.socket.send(JSON.stringify({ type: "found", lookup, videos: [video] }));
+  expect(await untilPage(page, "results")).toMatchObject({ lookup, videos: [{ videoId: id }] });
+}
+
+function sendAdd(page: Page, id: string, command: string) {
+  const lookup = `${command}-ask`;
+  page.socket.send(
+    JSON.stringify({ type: "add-song", command: `${command}-add`, lookup, videoId: id }),
+  );
+}
+
+async function startSong(live: Live) {
+  await addSong(live, live.page, videoId, "play");
+  const playback = await untilPlayer(live.player, "playback");
+  if (playback?.type !== "playback" || playback.play === null) throw new Error("No play");
+  return playback.play.id;
+}
+
+async function lastPageMessage(page: Page) {
+  let last = await page.next();
+  for (;;) {
+    const next = await Promise.race([page.next().catch(() => null), page.closed.then(() => null)]);
+    if (next === null) return last;
+    last = next;
+  }
+}
+
+function here(
+  record: { room: { members: { members: readonly { id: string; isHere: boolean }[] } } } | null,
+  person: string,
+) {
+  return record?.room.members.members.find((member) => member.id === person)?.isHere;
+}
+
+async function waitUntil(at: number) {
+  await new Promise((resolve) => setTimeout(resolve, Math.max(0, at - Date.now() + 20)));
+}
+
+async function expectGone(id: RoomId) {
+  for (let i = 0; i < 50; i++) {
+    const saved = await savedRoom(id);
+    if (saved.record === null) {
+      expect(saved).toEqual({ record: null, log: [], alarm: null });
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  expect(await savedRoom(id)).toEqual({ record: null, log: [], alarm: null });
+}
+
+async function untilRaw(socket: Page | Player, text: string) {
+  for (;;) {
+    const raw = await socket.raw();
+    if (raw === text) return raw;
+  }
+}

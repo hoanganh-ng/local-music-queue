@@ -1,6 +1,6 @@
 import { CLOSED, PLAYER_VERSION, PLAYER_VERSION_HEADER } from "@lmq/protocol/connection.ts";
 import { finishGoogleSignIn, startGoogleSignIn } from "./google-sign-in.ts";
-import { isWebSocket, playerForward, readPlayerId } from "./player-identity.ts";
+import { isWebSocket, pageForward, playerForward, readPlayerId } from "./player-identity.ts";
 import { registryOf, roomEntry } from "./room-entry.ts";
 import { clearSessionCookie, keyedHash, readSession } from "./session.ts";
 
@@ -37,11 +37,26 @@ export default {
         return orTryAgain(() => roomEntry(request, env, "join"));
       case "GET /api/player":
         return orTryAgain(() => connectPlayer(request, env));
-      default:
+      default: {
+        const page = /^\/api\/rooms\/([^/]+)\/page$/.exec(pathname);
+        if (request.method === "GET" && page !== null) {
+          return orTryAgain(() => connectPage(request, env, page[1] ?? ""));
+        }
         return new Response(null, { status: 404 });
+      }
     }
   },
 };
+
+async function connectPage(request: Request, env: Env, room: string): Promise<Response> {
+  if (!isWebSocket(request)) return new Response(null, { status: 426 });
+  if (!isFromOurPages(request, env.PUBLIC_URL)) return new Response(null, { status: 403 });
+  const session = await readSession(request, env.SESSION_KEY, Date.now());
+  if (session === null) return new Response(null, { status: 401 });
+  const deliberate = new URL(request.url).searchParams.get("deliberate") === "1";
+  const stub = env.ROOMS.get(env.ROOMS.idFromName(room));
+  return stub.fetch(pageForward(request.url, session, deliberate));
+}
 
 async function connectPlayer(request: Request, env: Env): Promise<Response> {
   if (!isWebSocket(request)) return new Response(null, { status: 426 });
