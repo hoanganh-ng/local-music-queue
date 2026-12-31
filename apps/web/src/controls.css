@@ -1,0 +1,228 @@
+/* What more than one page uses. Where each page puts these is that page's own business. */
+
+/* Buttons: round at rest, squarer while pressed. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 22px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--card);
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    border-radius 0.25s var(--spring),
+    transform 0.25s var(--spring),
+    background-color 0.2s;
+}
+
+.btn:hover:not(:disabled, [aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--card) 88%, var(--ink));
+}
+
+.btn:active:not(:disabled, [aria-disabled="true"]) {
+  border-radius: 12px;
+  transform: scale(0.96);
+}
+
+.btn.main {
+  background: var(--act);
+  color: var(--on);
+}
+
+.btn.main:hover:not(:disabled, [aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--act) 88%, var(--ink));
+}
+
+.btn.plain {
+  background: transparent;
+}
+
+.btn.plain:hover:not(:disabled, [aria-disabled="true"]) {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.btn:is(:disabled, [aria-disabled="true"]) {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* A field and its button in one rounded shape. White, for the dark side of a page. */
+.pill {
+  display: flex;
+  align-items: center;
+  padding: 7px;
+  border-radius: 38px;
+  background: var(--white-field);
+  color: var(--white-field-ink);
+}
+
+.pill input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  padding: 0 8px 0 20px;
+  border: 0;
+  background: transparent;
+  outline: 0;
+}
+
+.pill .btn {
+  min-height: 52px;
+  border-radius: 30px;
+}
+
+.pill:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.pill.is-wrong {
+  box-shadow: 0 0 0 4px var(--white-field-wrong);
+}
+
+/* On the page itself, a field needs an edge to be seen. */
+.pill.is-edged {
+  padding: 5px;
+  border: 2px solid var(--edge);
+  background: var(--field);
+  color: var(--ink);
+}
+
+.pill.is-edged.is-wrong {
+  border-color: var(--bad);
+  box-shadow: none;
+}
+
+.pill input::placeholder {
+  color: color-mix(in srgb, currentColor 55%, transparent);
+  opacity: 1;
+}
+
+.pill.is-edged input::placeholder {
+  color: var(--soft);
+}
+
+dialog {
+  width: min(440px, calc(100vw - 32px));
+  margin: auto;
+  padding: 28px;
+  border: 0;
+  border-radius: 36px;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+dialog::backdrop {
+  background: var(--shade);
+}
+
+dialog h2 {
+  margin-bottom: 6px;
+  font-size: 30px;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: 28px;
+  background: var(--next);
+}
+
+.notice strong {
+  display: block;
+  font-size: 18px;
+}
+
+.icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+.icon.is-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A picture that does not load leaves its space in a plain colour. */
+.song-picture {
+  display: block;
+  flex: none;
+  /* Keeps the shape in a row that would otherwise stretch it. */
+  height: fit-content;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  background: var(--next);
+  object-fit: cover;
+}
+
+.song-picture.is-small {
+  width: 88px;
+}
+
+.song-picture.is-large {
+  width: 100%;
+  border-radius: 28px;
+}
+
+.sleeves {
+  position: relative;
+  height: 120px;
+}
+
+.sleeves i {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  width: 160px;
+  height: 92px;
+  border-radius: 20px;
+  background: var(--sleeve-first);
+}
+
+.sleeves i:nth-child(2) {
+  left: 46px;
+  background: var(--sleeve-second);
+  transform: rotate(7deg);
+}
+
+.sleeves i:nth-child(3) {
+  left: 96px;
+  background: var(--sleeve-third);
+  transform: rotate(-6deg);
+}
+
+/* The logo. */
+.word {
+  display: inline-block;
+  font-family: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* The note has the letters' own measures: the height of the "u", the same stroke, flat cuts. */
+.word .note {
+  width: 0.556em;
+  height: 0.555em;
+  margin: 0 0.05em 0 0.035em;
+  overflow: visible;
+  vertical-align: -0.013em;
+  fill: var(--note, var(--act));
+}
+
+.home-link {
+  color: inherit;
+  text-decoration: none;
+}

@@ -25,7 +25,9 @@ function tab(path: string, routes: Record<string, Answer> = {}, isCopyRefused = 
   const copied: string[] = [];
   const clock = new Clock();
   const channel = openSessionChannel();
-  const cloud = { routes: { "GET /api/me": me, ...routes } as Record<string, Answer> };
+  const cloud: { routes: Record<string, Answer>; pixels?: Uint8ClampedArray } = {
+    routes: { "GET /api/me": me, ...routes },
+  };
   const environment: Environment = {
     fetch: async (address, init) => {
       const request = `${init?.method ?? "GET"} ${address}`;
@@ -42,6 +44,10 @@ function tab(path: string, routes: Record<string, Answer> = {}, isCopyRefused = 
     copy: async (text) => {
       if (isCopyRefused) throw new Error("Copying refused");
       copied.push(text);
+    },
+    readPicture: async () => {
+      if (cloud.pixels === undefined) throw new Error("No picture");
+      return cloud.pixels;
     },
     later: clock.later,
     now: clock.now,

@@ -4,9 +4,11 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "build": "vite build"
+    "build": "vite build --assetsInlineLimit 0"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "5.3.2",
+    "@fontsource-variable/nunito-sans": "5.3.1",
     "@lmq/core": "workspace:*",
     "@lmq/protocol": "workspace:*",
     "preact": "11.3.0",

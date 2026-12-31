@@ -1,0 +1,66 @@
+/* Every colour, the two letter faces and the motion rule. Each colour is (light, dark). */
+@import "@fontsource-variable/bricolage-grotesque/index.css";
+@import "@fontsource-variable/nunito-sans/index.css";
+
+:root {
+  color-scheme: light dark;
+
+  /* The hue and strength of the current song's picture. Script sets them on this element.
+     Lightness is fixed here, so that text stays readable whatever the picture. */
+  --h: 195;
+  --c: 0.07;
+
+  --ink: light-dark(#1b1b22, #f0f0f4);
+  --soft: light-dark(#53535f, #b9b9c4);
+  --edge: light-dark(#74747f, #8a8a97);
+  --on: light-dark(#fff, #15151a);
+  --bad: light-dark(#a3262a, #ffb4b0);
+  --bg: light-dark(
+    oklch(0.975 calc(var(--c) * 0.14) var(--h)),
+    oklch(0.17 calc(var(--c) * 0.22) var(--h))
+  );
+  --card: light-dark(
+    oklch(0.935 calc(var(--c) * 0.35) var(--h)),
+    oklch(0.245 calc(var(--c) * 0.35) var(--h))
+  );
+  --next: light-dark(
+    oklch(0.87 calc(var(--c) * 0.8) var(--h)),
+    oklch(0.35 calc(var(--c) * 0.7) var(--h))
+  );
+  --field: light-dark(
+    oklch(0.935 calc(var(--c) * 0.35) var(--h)),
+    oklch(0.245 calc(var(--c) * 0.35) var(--h))
+  );
+  --act: light-dark(
+    oklch(0.42 calc(var(--c) * 1.2) var(--h)),
+    oklch(0.85 calc(var(--c) * 0.9) var(--h))
+  );
+  /* The music side is dark in both, with light text on it. */
+  --side: light-dark(oklch(0.34 var(--c) var(--h)), oklch(0.34 var(--c) var(--h)));
+  /* The results panel, one step above the page. */
+  --raised: light-dark(
+    oklch(0.998 calc(var(--c) * 0.03) var(--h)),
+    oklch(0.315 calc(var(--c) * 0.5) var(--h))
+  );
+
+  /* The same in light and dark. */
+  --focus: light-dark(#5f86f0, #5f86f0);
+  --shade: light-dark(#0009, #0009);
+  --white-field: light-dark(#fff, #fff);
+  --white-field-ink: light-dark(#1b1b22, #1b1b22);
+  --white-field-wrong: light-dark(#ffb4b0, #ffb4b0);
+  --sleeve-first: light-dark(oklch(0.86 0.09 195), oklch(0.86 0.09 195));
+  --sleeve-second: light-dark(oklch(0.86 0.09 75), oklch(0.86 0.09 75));
+  --sleeve-third: light-dark(oklch(0.86 0.09 20), oklch(0.86 0.09 20));
+
+  --spring: cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
