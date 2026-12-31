@@ -14,7 +14,9 @@
     "test": "vitest run",
     "fix": "biome check --write",
     "player": "node apps/player/src/main.ts",
-    "build:web": "pnpm --filter @lmq/web build"
+    "build:web": "pnpm --filter @lmq/web build",
+    "dev": "pnpm build:web && pnpm --filter @lmq/cloud dev",
+    "deploy:cloud": "pnpm check && pnpm build:web && pnpm --filter @lmq/cloud deploy:cloud"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

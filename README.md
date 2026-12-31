@@ -20,7 +20,7 @@ The first version is for the Product Owner and people they know. It plays sound 
 
 ## Status
 
-The first round is built and tested: a guest adds a song by its link and the speaker plays it. It is not deployed yet.
+The first round is built and tested: a guest adds a song by its link and the speaker plays it. It runs at https://music-queue.somestuffs.workers.dev, for the Product Owner and people they know.
 
 The speaker computer needs Brave and the package `xvfb`.
 
@@ -31,7 +31,30 @@ pnpm install
 pnpm check
 ```
 
-Only deploying needs the Cloudflare account. Put its ID in `apps/cloud/.env`, which git ignores: `CLOUDFLARE_ACCOUNT_ID=<ID>`. `pnpm exec wrangler whoami` in `apps/cloud` shows it.
+### On this computer
+
+Put these in `apps/cloud/.dev.vars`, which git ignores:
+
+```sh
+PUBLIC_URL=http://localhost:8787
+SESSION_KEY=<any long random text>
+GOOGLE_CLIENT_SECRET=<from the Google console>
+```
+
+Then run the cloud with its pages, and the player in a second terminal:
+
+```sh
+pnpm dev
+MUSIC_QUEUE_ADDRESS=http://localhost:8787 pnpm player
+```
+
+The player shows a pairing code. Enter it on the Home page, then start a room.
+
+### Deploying
+
+`pnpm deploy:cloud` checks everything, builds the pages and deploys both. Only the Product Owner decides when.
+
+It needs the Wrangler profile `music-queue` and the account ID in `apps/cloud/.env`, which git ignores: `CLOUDFLARE_ACCOUNT_ID=<ID>`. `pnpm exec wrangler whoami` in `apps/cloud` shows both.
 
 ## Documents
 
