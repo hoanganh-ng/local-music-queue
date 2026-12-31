@@ -970,3 +970,44 @@ test("the queue cannot be arranged while the connection is lost", async () => {
   await until(() => offCount().length === 2);
   expect(sent(next)).toEqual([]);
 });
+
+/** A click as a browser reports it: `detail` counts a quick series, and is 0 for a key. */
+function clicked(page: Tab, name: string, detail: number) {
+  named(page, name)?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail }));
+}
+
+test("a quick second click does not remove the song that moved under the pointer", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  clicked(page, "Remove Beta", 1);
+  show(socket, { ...arranging, waiting: [alpha, gamma] });
+  await until(() => queue(page).length === 2);
+  reply(socket, sent(socket)[0]?.command ?? "");
+  clicked(page, "Remove Gamma", 2);
+  clicked(page, "Remove Gamma", 3);
+  expect(sent(socket)).toMatchObject([{ entry: "entry-Beta" }]);
+  clicked(page, "Remove Gamma", 1);
+  expect(sent(socket)).toMatchObject([{ entry: "entry-Beta" }, { entry: "entry-Gamma" }]);
+});
+
+test("a quick second click on an arrow does not move the displaced song back", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  clicked(page, "Move Gamma up", 1);
+  show(socket, { ...arranging, waiting: [alpha, gamma, beta] });
+  reply(socket, sent(socket)[0]?.command ?? "");
+  await until(() => said(page) === "Gamma, now 2nd in line.");
+  // Beta's arrow is now where Gamma's was.
+  clicked(page, "Move Beta up", 2);
+  expect(sent(socket)).toHaveLength(1);
+});
+
+test("key presses one after another all count", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  clicked(page, "Move Gamma up", 0);
+  show(socket, { ...arranging, waiting: [alpha, gamma, beta] });
+  reply(socket, sent(socket)[0]?.command ?? "");
+  await until(() => off(page, "Move Gamma up") === null);
+  clicked(page, "Move Gamma up", 0);
+  clicked(page, "Remove Alpha", 0);
+  clicked(page, "Remove Beta", 0);
+  expect(sent(socket)).toHaveLength(4);
+});

@@ -75,8 +75,10 @@ function RowButton({ icon, name, tip, isOff, press }: ButtonProps) {
       title={tip}
       // Never `disabled`, which would drop the focus.
       aria-disabled={isOff || undefined}
-      onClick={() => {
-        if (!isOff) press();
+      onClick={(e) => {
+        // The rows move after a press, so the second click of a quick pair would hit another
+        // song. A key press counts 0 and a single click 1.
+        if (!isOff && e.detail <= 1) press();
       }}
     >
       <Icon name={icon} />
