@@ -1,3 +1,5 @@
+import { CLOSED } from "@lmq/protocol/connection.ts";
+
 /** One state of a page: what the stand-in cloud answers, and what a person did to get there. */
 export type Scene = {
   readonly id: string;
@@ -9,6 +11,10 @@ export type Scene = {
   /** Typed into the field with this label, before pressing. */
   readonly typed?: readonly [label: string, text: string];
   readonly press?: string; // a button's words
+  readonly path?: string; // the address opened, "/" if none
+  readonly userAgent?: string; // an ordinary desktop browser if none
+  /** The room closes every connection with this code. Without it, none ever opens. */
+  readonly closes?: number;
   /** Timers never fire, so a state that passes by itself stays to be looked at. */
   readonly isHeld?: boolean;
 };
@@ -27,6 +33,15 @@ const ready = { isPaired: true, isWaiting: true, room: null };
 const away = { isPaired: true, isWaiting: false, room: null };
 const unpaired = { isPaired: false, isWaiting: false, room: null };
 const lastRoom = [["K7PX4M", "room-1"]] as const;
+
+const invite = "/r/K7PX4M";
+const inTelegram =
+  "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 Telegram-Android/11.2.0";
+
+function joining(status: number, body: object): Scene["cloud"] {
+  return { "POST /api/join": [status, body] };
+}
+const joined = joining(200, { room: "room-1" });
 
 export const scenes: readonly Scene[] = [
   { id: "signed-out", name: "Signed out", cloud: signedOut },
@@ -60,5 +75,35 @@ export const scenes: readonly Scene[] = [
     cloud: signedIn(ready, { "POST /api/rooms": [409, { refused: "service-full" }] }),
     remembered: lastRoom,
     press: "Start room",
+  },
+  {
+    id: "wrong-code",
+    name: "Wrong room code",
+    cloud: { ...signedOut, ...joining(409, { refused: "no-such-room" }) },
+    path: "/r/K7PX4N",
+  },
+  { id: "invite", name: "Invite link", cloud: joining(401, {}), path: invite },
+  {
+    id: "chat-app",
+    name: "Invite link in a chat app",
+    cloud: joining(401, {}),
+    path: invite,
+    userAgent: inTelegram,
+  },
+  { id: "chat-app-home", name: "Home in a chat app", cloud: signedOut, userAgent: inTelegram },
+  { id: "connecting", name: "Connecting", cloud: joined, path: invite },
+  { id: "ended", name: "Room ended", cloud: joined, path: invite, closes: CLOSED.roomEnded },
+  {
+    id: "not-a-member",
+    name: "Not in this room",
+    cloud: joined,
+    path: invite,
+    closes: CLOSED.notAMember,
+  },
+  {
+    id: "connection-problem",
+    name: "Connection problem",
+    cloud: joining(503, { refused: "try-again" }),
+    path: invite,
   },
 ];

@@ -1,6 +1,7 @@
 import type { RoomView, SongView } from "@lmq/core/usecases/room-view.ts";
 import { useState } from "preact/hooks";
 import { AddSong } from "./add-song.tsx";
+import { CopyLink } from "./copy-link.tsx";
 import type { RoomConnection, RoomState } from "./room-connection.ts";
 import { wordsFor } from "./wording.ts";
 
@@ -12,7 +13,7 @@ export function RoomContents({ connection, view, copy }: Props) {
     <main>
       <a href="/">Home</a>
       <h1>Room {view.code}</h1>
-      <CopyLink code={view.code} copy={copy} />
+      <CopyLink link={`${window.location.origin}/r/${view.code}`} copy={copy} />
       <Messages state={state} view={view} />
       <section>
         <h2>Now playing</h2>
@@ -70,27 +71,6 @@ function Messages({ state, view }: { state: RoomState; view: RoomView }) {
       {refused !== null && <p>{wordsFor(refused.reason)}</p>}
       {found !== "" && <p>{found}</p>}
     </div>
-  );
-}
-
-function CopyLink({ code, copy }: { code: string; copy: Props["copy"] }) {
-  const [shown, setShown] = useState<"copied" | "link" | null>(null);
-  const link = `${window.location.origin}/r/${code}`;
-  const onClick = () =>
-    copy(link).then(
-      () => setShown("copied"),
-      () => setShown("link"),
-    );
-  return (
-    <p>
-      <button type="button" onClick={onClick}>
-        Copy link
-      </button>{" "}
-      <span role="status">
-        {shown === "copied" && "Link copied."}
-        {shown === "link" && `Copy this link: ${link}`}
-      </span>
-    </p>
   );
 }
 

@@ -1,16 +1,18 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Environment } from "./environment.ts";
 import { HomePage } from "./home-page.tsx";
+import type { CodeRefusal } from "./join-panel.tsx";
 import { RoomPage } from "./room-page.tsx";
 import type { Target } from "./room-visit.ts";
 
 export type { Environment };
 
 export function App({ environment }: { environment: Environment }) {
-  const [target, setTarget] = useState(() => targetOf(window.location.pathname));
+  // A refused code is kept beside the target, only until the person goes somewhere else.
+  const [{ target, refusal }, setPlace] = useState(() => placeAt(window.location.pathname));
 
   useEffect(() => {
-    const read = () => setTarget(targetOf(window.location.pathname));
+    const read = () => setPlace(placeAt(window.location.pathname));
     window.addEventListener("popstate", read);
     return () => window.removeEventListener("popstate", read);
   }, []);
@@ -18,7 +20,7 @@ export function App({ environment }: { environment: Environment }) {
   const open = (next: Target) => {
     // A started room has no address until its first view gives the code.
     if ("code" in next) window.history.pushState(null, "", `/r/${encodeURIComponent(next.code)}`);
-    setTarget(next);
+    setPlace({ target: next, refusal: null });
   };
   const showCode = (code: string) => {
     const path = `/r/${code}`;
@@ -26,8 +28,22 @@ export function App({ environment }: { environment: Environment }) {
     else window.history.replaceState(null, "", path);
   };
 
-  if (target === null) return <HomePage environment={environment} open={open} refusal={null} />;
-  return <RoomPage environment={environment} target={target} showCode={showCode} />;
+  const refuse = (refused: CodeRefusal) => {
+    // Replaced, so that Back does not return to the refused link.
+    window.history.replaceState(null, "", "/");
+    setPlace({ target: null, refusal: refused });
+  };
+
+  if (target === null) {
+    return <HomePage environment={environment} open={open} refusal={refusal} />;
+  }
+  return (
+    <RoomPage environment={environment} target={target} showCode={showCode} onRefused={refuse} />
+  );
+}
+
+function placeAt(path: string): { target: Target | null; refusal: CodeRefusal | null } {
+  return { target: targetOf(path), refusal: null };
 }
 
 function targetOf(path: string): Target | null {

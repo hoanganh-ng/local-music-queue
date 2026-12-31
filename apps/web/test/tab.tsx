@@ -18,8 +18,13 @@ afterEach(() => {
 
 const me: Answer = [200, { name: "Anh", who: "person-1", expiresAt: 1 }];
 
+const desktop =
+  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+type Browser = { isCopyRefused?: boolean; userAgent?: string };
+
 /** One open tab, with a stand-in for the cloud. */
-export function tab(path: string, routes: Record<string, Route> = {}, isCopyRefused = false) {
+export function tab(path: string, routes: Record<string, Route> = {}, browser: Browser = {}) {
   window.history.replaceState(null, "", path);
   const requests: string[] = [];
   const bodies: unknown[] = [];
@@ -44,7 +49,7 @@ export function tab(path: string, routes: Record<string, Route> = {}, isCopyRefu
       return socket;
     },
     copy: async (text) => {
-      if (isCopyRefused) throw new Error("Copying refused");
+      if (browser.isCopyRefused) throw new Error("Copying refused");
       copied.push(text);
     },
     readPicture: async () => {
@@ -56,6 +61,7 @@ export function tab(path: string, routes: Record<string, Route> = {}, isCopyRefu
     random: () => 0,
     storage: localStorage,
     channel,
+    userAgent: browser.userAgent ?? desktop,
   };
   const root = document.createElement("div");
   document.body.append(root);

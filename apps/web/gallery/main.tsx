@@ -33,7 +33,11 @@ function environmentFor(shown: Scene): Environment {
       const [status, body] = shown.cloud[`${init?.method ?? "GET"} ${path}`] ?? [404];
       return new Response(body === undefined ? null : JSON.stringify(body), { status });
     },
-    openSocket: () => ({ send: () => {}, close: () => {} }),
+    openSocket: (_room, _deliberate, events) => {
+      const { closes } = shown;
+      if (closes !== undefined) window.setTimeout(() => events.closed(closes), 50);
+      return { send: () => {}, close: () => {} };
+    },
     copy: async () => {},
     readPicture: async () => {
       throw new Error("The gallery loads no pictures");
@@ -48,6 +52,7 @@ function environmentFor(shown: Scene): Environment {
     random: Math.random,
     storage: storageWith(shown.remembered ?? []),
     channel: { announceSignOut: () => {}, onSignedOut: () => () => {}, close: () => {} },
+    userAgent: shown.userAgent ?? navigator.userAgent,
   };
 }
 
@@ -73,6 +78,8 @@ function act(shown: Scene, tries = 50): void {
 
 const root = document.getElementById("app");
 if (root !== null && scene !== undefined) {
+  // The app reads the address once, so it is set before the first draw.
+  if (scene.path !== undefined) window.history.replaceState(null, "", scene.path);
   render(
     <>
       <App environment={environmentFor(scene)} />

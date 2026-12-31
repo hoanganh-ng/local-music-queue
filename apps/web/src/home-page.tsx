@@ -48,6 +48,7 @@ export function HomePage({ environment, open, refusal }: Props) {
           join={(code) => open({ code })}
         />
         <SpeakerPanel
+          environment={environment}
           visit={visit}
           hasFailedSignIn={window.location.search.includes("sign-in=failed")}
           openRoom={(room) => open({ room })}

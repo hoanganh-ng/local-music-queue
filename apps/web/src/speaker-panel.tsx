@@ -1,10 +1,16 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { CodeForm } from "./code-form.tsx";
+import type { Environment } from "./environment.ts";
 import { Icon } from "./icon.tsx";
-import { SignIn } from "./sign-in.tsx";
+import { elsewhereHeading, SignIn, useHeldBack } from "./sign-in.tsx";
 import type { HomeState, HomeVisit, Speaker } from "./use-home.ts";
 
-type Props = { visit: HomeVisit; hasFailedSignIn: boolean; openRoom: (room: string) => void };
+type Props = {
+  environment: Environment;
+  visit: HomeVisit;
+  hasFailedSignIn: boolean;
+  openRoom: (room: string) => void;
+};
 
 const states: Record<Speaker["status"], string> = {
   unpaired: "",
@@ -14,7 +20,7 @@ const states: Record<Speaker["status"], string> = {
   open: "Your room is open",
 };
 
-export function SpeakerPanel({ visit, hasFailedSignIn, openRoom }: Props) {
+export function SpeakerPanel({ environment, visit, hasFailedSignIn, openRoom }: Props) {
   const { account, notice } = visit.state;
   const speaker = account.phase === "signed-in" ? account.speaker : null;
   const panel = useHeadingFocus(speaker?.status ?? account.phase);
@@ -28,7 +34,9 @@ export function SpeakerPanel({ visit, hasFailedSignIn, openRoom }: Props) {
           <p class={`state is-${speaker.status}`}>{states[speaker.status]}</p>
         )}
       </div>
-      {account.phase === "signed-out" && <Invitation hasFailedSignIn={hasFailedSignIn} />}
+      {account.phase === "signed-out" && (
+        <Invitation environment={environment} hasFailedSignIn={hasFailedSignIn} />
+      )}
       {account.phase === "unknown" && <Unknown visit={visit} />}
       {speaker?.status === "unpaired" && <Pairing visit={visit} state={visit.state} />}
       {speaker?.status === "open" && (
@@ -50,7 +58,10 @@ function Heading({ children }: { children: preact.ComponentChildren }) {
   return <h2 tabIndex={-1}>{children}</h2>;
 }
 
-function Invitation({ hasFailedSignIn }: { hasFailedSignIn: boolean }) {
+type InvitationProps = { environment: Environment; hasFailedSignIn: boolean };
+
+function Invitation({ environment, hasFailedSignIn }: InvitationProps) {
+  const [isHeldBack, insist] = useHeldBack(environment.userAgent);
   return (
     <>
       <Heading>Have a speaker?</Heading>
@@ -58,7 +69,14 @@ function Invitation({ hasFailedSignIn }: { hasFailedSignIn: boolean }) {
         Start a room for the people around you. You need a Linux computer connected to the speaker.
       </p>
       <div class="sign-in">
-        <SignIn returnPath="/" />
+        {isHeldBack && <h3>{elsewhereHeading}</h3>}
+        <SignIn
+          returnPath="/"
+          isHeldBack={isHeldBack}
+          insist={insist}
+          link={window.location.origin}
+          copy={environment.copy}
+        />
         {hasFailedSignIn && <Problem text="Sign-in failed. Try again." />}
       </div>
     </>

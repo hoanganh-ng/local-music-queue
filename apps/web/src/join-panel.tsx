@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { CodeForm } from "./code-form.tsx";
 import { Icon } from "./icon.tsx";
 import { Sleeves } from "./sleeves.tsx";
@@ -14,8 +15,13 @@ type Props = {
 
 export function JoinPanel({ lastCode, refusal, join }: Props) {
   const isBack = lastCode !== null;
+  const panel = useRef<HTMLElement>(null);
+  // So that a screen reader reads the refused code and why. Only as Home opens.
+  useLayoutEffect(() => {
+    if (refusal !== null) panel.current?.querySelector("input")?.focus();
+  }, []);
   return (
-    <section class="join">
+    <section class="join" ref={panel}>
       <Sleeves />
       <h1>{isBack ? "Welcome back" : "Pick the music together"}</h1>
       <p class="lead">

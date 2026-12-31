@@ -14,4 +14,6 @@ export type Environment = {
   random: () => number;
   storage: Storage;
   channel: SessionChannel;
+  /** Tells a browser inside a chat app from an ordinary one. */
+  userAgent: string;
 };

@@ -44,6 +44,7 @@ const environment: Environment = {
   random: Math.random,
   storage: window.localStorage,
   channel: openSessionChannel(),
+  userAgent: navigator.userAgent,
 };
 
 const root = document.getElementById("app");
