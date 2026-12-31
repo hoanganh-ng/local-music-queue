@@ -6,7 +6,7 @@
 
 **Architecture:** The cloud tells pages four small things more. Decisions in the pages (colour, progress, results panel, last room) are plain tested functions and classes; components only draw. The style is plain CSS linked from `index.html`, driven by two custom properties, `--h` and `--c`, that come from the current song's picture.
 
-**Tech Stack:** As today: TypeScript strict, Preact 11.3, Valibot, Vite 8, Vitest 5, happy-dom. New, web only: `@fontsource-variable/bricolage-grotesque` 6.0.3 and `@fontsource-variable/nunito-sans` 6.0.2.
+**Tech Stack:** As today: TypeScript strict, Preact 11.3, Valibot, Vite 8, Vitest 5, happy-dom. New, web only: `@fontsource-variable/bricolage-grotesque` 5.3.2 and `@fontsource-variable/nunito-sans` 5.3.1.
 
 **Spec:** [Page design](../specs/2026-12-31-page-design.md), sections 5, 6 and 9, with the [Home](../specs/2026-12-31-page-design/home.html) and [Room](../specs/2026-12-31-page-design/room.html) mockups. Read [AGENTS.md](../../../AGENTS.md) and its reading list first.
 
