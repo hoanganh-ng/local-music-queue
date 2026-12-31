@@ -29,6 +29,7 @@ type WithoutBrands<T> = T extends string
 const command = "command-1";
 const lookup = "lookup-1";
 const play = "play-1";
+const entry = "entry-1";
 const videoId = "A1b2C3d4E_5";
 const song = { videoId, title: "Một bài hát 🎵", channel: "Music", durationSeconds: 190.5 };
 const video = { ...song, isLive: false };
@@ -61,9 +62,31 @@ test("core messages fit the schemas in the direction they travel", () => {
 test.each([
   { type: "find", command, text: `https://youtu.be/${videoId}` },
   { type: "add-song", command, lookup, videoId },
+  { type: "remove-song", command, entry },
+  { type: "move-song", command, entry, toIndex: 0 },
   { type: "end-room", command },
 ] satisfies FromPage[])("round-trips the page's $type message", (message) => {
   expect(parseMessage(FromPage, JSON.stringify(message))).toEqual(message);
+});
+
+test("accepts remove-song and move-song", () => {
+  const remove = { type: "remove-song" as const, command, entry };
+  const move = { type: "move-song" as const, command, entry, toIndex: 2 };
+  expect(parseMessage(FromPage, JSON.stringify(remove))).toEqual(remove);
+  expect(parseMessage(FromPage, JSON.stringify(move))).toEqual(move);
+});
+
+test.each([-1, 1.5])("refuses toIndex of %s", (toIndex) => {
+  expect(
+    parseMessage(FromPage, JSON.stringify({ type: "move-song", command, entry, toIndex })),
+  ).toBeNull();
+});
+
+test("refuses a missing entry", () => {
+  expect(parseMessage(FromPage, JSON.stringify({ type: "remove-song", command }))).toBeNull();
+  expect(
+    parseMessage(FromPage, JSON.stringify({ type: "move-song", command, toIndex: 0 })),
+  ).toBeNull();
 });
 
 test.each([

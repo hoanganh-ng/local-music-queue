@@ -1,9 +1,11 @@
-import { commandId, type RoomId, roomId } from "@lmq/core/domain/ids.ts";
+import { commandId, entryId, type RoomId, roomId } from "@lmq/core/domain/ids.ts";
 import { parseVideoId } from "@lmq/core/domain/song.ts";
 import { addSong } from "@lmq/core/usecases/add-song.ts";
 import { connectMember } from "@lmq/core/usecases/connect-member.ts";
 import { endRoom } from "@lmq/core/usecases/end-room.ts";
 import type { MemberRequest, RoomDeps } from "@lmq/core/usecases/messages.ts";
+import { moveSong } from "@lmq/core/usecases/move-song.ts";
+import { removeSong } from "@lmq/core/usecases/remove-song.ts";
 import { resolveLink } from "@lmq/core/usecases/resolve-link.ts";
 import { searchSongs } from "@lmq/core/usecases/search-songs.ts";
 import { CLOSED, parseMessage } from "@lmq/protocol/connection.ts";
@@ -79,16 +81,15 @@ export async function onPageMessage(
   };
   if (message.type === "find") await find(sockets, deps, socket, from, message.text);
   else if (message.type === "add-song") {
-    const videoId = parseVideoId(message.videoId);
-    if (videoId === null) {
-      socket.close(CLOSED.badMessage, "bad-message");
-      return;
-    }
+    await add(sockets, deps, socket, from, message.lookup, message.videoId);
+  } else if (message.type === "remove-song") {
+    answer(sockets, socket, from.command, await removeSong(deps, from, entryId(message.entry)));
+  } else if (message.type === "move-song") {
     answer(
       sockets,
       socket,
       from.command,
-      await addSong(deps, from, { lookup: commandId(message.lookup), videoId }),
+      await moveSong(deps, from, entryId(message.entry), message.toIndex),
     );
   } else await end(sockets, socket, from, deps);
 }
@@ -119,6 +120,27 @@ async function find(
     return;
   }
   answer(sockets, socket, from.command, await searchSongs(deps, from, wanted.text));
+}
+
+async function add(
+  sockets: RoomSockets,
+  deps: RoomDeps,
+  socket: WebSocket,
+  from: MemberRequest,
+  lookup: string,
+  rawVideoId: string,
+): Promise<void> {
+  const videoId = parseVideoId(rawVideoId);
+  if (videoId === null) {
+    socket.close(CLOSED.badMessage, "bad-message");
+    return;
+  }
+  answer(
+    sockets,
+    socket,
+    from.command,
+    await addSong(deps, from, { lookup: commandId(lookup), videoId }),
+  );
 }
 
 async function end(
