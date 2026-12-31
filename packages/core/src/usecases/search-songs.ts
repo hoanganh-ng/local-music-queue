@@ -1,9 +1,9 @@
 import type { Outcome } from "../domain/outcome.ts";
 import { askPlayer, type LookupRefusal } from "./ask-player.ts";
-import type { Deps, MemberRequest } from "./messages.ts";
+import type { MemberRequest, RoomDeps } from "./messages.ts";
 
 export function searchSongs(
-  deps: Deps,
+  deps: RoomDeps,
   from: MemberRequest,
   text: string,
 ): Promise<Outcome<LookupRefusal>> {

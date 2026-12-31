@@ -1,0 +1,73 @@
+import * as v from "valibot";
+import {
+  foundVideos,
+  id,
+  nonnegativeInteger,
+  roomEnded,
+  seconds,
+  songFields,
+  volume,
+} from "./fields.ts";
+
+const action = v.picklist([
+  "search",
+  "add-song",
+  "remove-any-song",
+  "skip-directly",
+  "vote",
+  "move-song",
+  "control-playback",
+  "switch-auto-queue",
+  "end-room",
+]);
+
+const songViewFields = {
+  entry: id,
+  song: v.object(songFields),
+  addedBy: v.nullable(v.pipe(v.string(), v.maxLength(100))),
+  isMine: v.boolean(),
+  canRemove: v.boolean(),
+};
+
+const roomView = v.object({
+  code: id,
+  role: v.picklist(["owner", "guest"]),
+  actions: v.pipe(v.array(action), v.readonly()),
+  voteBlocked: v.nullable(v.picklist(["too-few-guests", "already-kept"])),
+  current: v.nullable(
+    v.object({
+      ...songViewFields,
+      play: id,
+      isStarting: v.boolean(),
+      positionSeconds: seconds,
+      measuredAt: nonnegativeInteger,
+    }),
+  ),
+  waiting: v.pipe(v.array(v.object(songViewFields)), v.readonly()),
+  vote: v.nullable(
+    v.object({
+      closesAt: nonnegativeInteger,
+      totals: v.object({ skip: nonnegativeInteger, keep: nonnegativeInteger }),
+      mine: v.nullable(v.picklist(["skip", "keep"])),
+    }),
+  ),
+  pausedBecause: v.nullable(v.picklist(["owner", "failures"])),
+  volume,
+  isAutoQueueOn: v.boolean(),
+  isSpeakerOnline: v.boolean(),
+});
+
+export const ToPage = v.variant("type", [
+  v.object({ type: v.literal("welcome"), who: id, expiresAt: nonnegativeInteger }),
+  v.object({ type: v.literal("room"), view: roomView }),
+  v.object({ type: v.literal("results"), lookup: id, videos: foundVideos }),
+  v.object({
+    type: v.literal("lookup-failed"),
+    lookup: id,
+    reason: v.picklist(["timed-out", "player-failed"]),
+  }),
+  v.object({ type: v.literal("answer"), command: id, refused: v.nullable(v.string()) }),
+  roomEnded,
+]);
+
+export type ToPage = v.InferOutput<typeof ToPage>;

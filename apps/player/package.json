@@ -1,0 +1,11 @@
+{
+  "name": "@lmq/player",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "dependencies": {
+    "@lmq/core": "workspace:*",
+    "@lmq/protocol": "workspace:*",
+    "valibot": "1.6.0"
+  }
+}

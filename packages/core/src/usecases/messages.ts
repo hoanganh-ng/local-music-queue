@@ -11,7 +11,9 @@ import type {
 import type { FoundVideo, VideoId } from "../domain/song.ts";
 import type { Connections, Delivery } from "../ports/connections.ts";
 import type { Players } from "../ports/players.ts";
+import type { RegistrySteps } from "../ports/registry-steps.ts";
 import type { RegistryStore } from "../ports/registry-store.ts";
+import type { RoomSteps } from "../ports/room-steps.ts";
 import type { RoomStore } from "../ports/room-store.ts";
 import type { LogLine } from "./log-line.ts";
 import type { RoomView, ScreenView } from "./room-view.ts";
@@ -55,10 +57,21 @@ export type Deps = {
   readonly connections: Connections;
   readonly delivery: Delivery<RoomMessage>;
   readonly players: Players;
+  readonly roomSteps: RoomSteps;
+  readonly registrySteps: RegistrySteps;
   readonly now: () => EpochMs;
   readonly newId: () => string;
   readonly randomBytes: () => Uint8Array;
 };
+
+export type RoomDeps = Pick<
+  Deps,
+  "rooms" | "connections" | "delivery" | "registrySteps" | "now" | "newId"
+>;
+export type RegistryDeps = Pick<
+  Deps,
+  "registry" | "players" | "roomSteps" | "now" | "newId" | "randomBytes"
+>;
 
 // The person, connection and pairing below come from the adapter's verified connection, never from
 // message text. The command comes from the page and is new for each deliberate action.

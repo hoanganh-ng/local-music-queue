@@ -2,14 +2,14 @@ import type { PlayId } from "../domain/ids.ts";
 import { type Outcome, refuse } from "../domain/outcome.ts";
 import { isAllowed } from "../domain/permissions.ts";
 import type { Room } from "../domain/room.ts";
-import type { Deps, MemberRequest } from "./messages.ts";
+import type { MemberRequest, RoomDeps } from "./messages.ts";
 import { runMemberAction } from "./run-room-event.ts";
 
 type OpenVoteRefusal = "forbidden" | Extract<ReturnType<Room["openVote"]>, { ok: false }>["reason"];
 
 /** `seen` is the play on the guest's page, so a late tap cannot open a vote on the song after it. */
 export function openVote(
-  deps: Deps,
+  deps: RoomDeps,
   from: MemberRequest,
   seen: PlayId,
 ): Promise<Outcome<OpenVoteRefusal | "room-ended" | "not-a-member">> {

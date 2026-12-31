@@ -170,3 +170,13 @@ test("one failed cleanup is made good before the service is answered", async () 
   expect(p.world.rooms.size).toBe(0);
   expect(places(p.world)).toEqual([]);
 });
+
+test("closing is not reported as done while the place cannot be released", async () => {
+  const p = await party();
+  p.world.isRegistryDown = true;
+  await expect(closeRoom(p.world.deps, p.room)).rejects.toThrow();
+  p.world.isRegistryDown = false;
+  expect(p.world.record(p.room).isClosing).toBe(true);
+  await p.world.advance(CLEANUP_RETRY_MS);
+  expect(p.world.rooms.has(p.room)).toBe(false);
+});

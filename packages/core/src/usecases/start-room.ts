@@ -4,13 +4,9 @@ import { CLEANUP_RETRY_MS, CODE_ATTEMPTS, ROOM_CODE_LENGTH } from "../domain/lim
 import type { Profile } from "../domain/members.ts";
 import type { OpenRoom } from "../domain/open-rooms.ts";
 import { type Outcome, refuse } from "../domain/outcome.ts";
-import { Room } from "../domain/room.ts";
-import type { RoomRecord } from "../ports/room-store.ts";
 import { changeRegistry } from "./change-registry.ts";
 import { closeRoom } from "./close-room.ts";
-import type { Deps } from "./messages.ts";
-import { RoomWork } from "./room-work.ts";
-import { runRoomEvent } from "./run-room-event.ts";
+import type { RegistryDeps } from "./messages.ts";
 import { settleStart } from "./settle-start.ts";
 
 type Reserved = {
@@ -25,7 +21,7 @@ type Reserved = {
  * cannot be created again, however late a call arrives.
  */
 export async function startRoom(
-  deps: Deps,
+  deps: RegistryDeps,
   owner: Profile,
 ): Promise<
   Outcome<
@@ -50,15 +46,16 @@ export async function startRoom(
 }
 
 /** If not, this room is gone or another attempt settled it, so the owner may begin again. */
-async function isUsable(deps: Deps, owner: Profile, reserved: Reserved): Promise<boolean> {
+async function isUsable(deps: RegistryDeps, owner: Profile, reserved: Reserved): Promise<boolean> {
   const { id } = reserved.place;
   if (reserved.state === "published") {
-    const live = await runRoomEvent(deps, id, () => ({ ok: true }));
-    if (!live.ok) await closeRoom(deps, id);
-    return live.ok;
+    const live = await deps.roomSteps.isLive(id);
+    if (!live) await closeRoom(deps, id);
+    return live;
   }
   if (reserved.state === "starting") return settleStart(deps, id);
-  const [created] = await Promise.allSettled([createRoom(deps, owner, reserved)]);
+  const { place, pairing } = reserved;
+  const [created] = await Promise.allSettled([deps.roomSteps.create({ place, owner, pairing })]);
   // Settled even if creating failed: the room may have been stored, or its place must go back.
   const isSettled = await settleStart(deps, id);
   if (!isSettled && created.status === "rejected") throw created.reason;
@@ -66,7 +63,7 @@ async function isUsable(deps: Deps, owner: Profile, reserved: Reserved): Promise
 }
 
 function reserve(
-  deps: Deps,
+  deps: RegistryDeps,
   ownerId: PersonId,
 ): Promise<Outcome<"no-player" | "player-offline" | "service-full" | "code-taken", Reserved>> {
   return changeRegistry(deps, ({ registry, pairingIds, starting, now }) => {
@@ -83,36 +80,4 @@ function reserve(
     const existing = starting.has(place.id) ? "starting" : "published";
     return { ok: true, place, pairing, state: isNew ? "new" : existing };
   });
-}
-
-function createRoom(deps: Deps, owner: Profile, { place, pairing }: Reserved): Promise<void> {
-  return deps.rooms.change(place.id, (saved) => {
-    if (saved !== null) throw new Error("Room ID is already used");
-    const now = deps.now();
-    const work = new RoomWork(emptyRecord(Room.open({ ...place, now }), pairing), now, deps.newId);
-    work.log(work.room.arrive(owner, now));
-    // Here only once a page connects. The speaker's absence is no loss, so it is not logged.
-    work.room.leave(owner.id, now);
-    work.room.playerLost(now);
-    const { record, log, wakeAt } = work.finish([]);
-    return { save: { record, log }, wakeAt, reply: undefined };
-  });
-}
-
-function emptyRecord(room: Room, pairing: PairingId): RoomRecord {
-  return {
-    room: room.toSnapshot(),
-    pairing,
-    player: null,
-    hasHadPlayer: false,
-    commandNumber: 0,
-    lookupCount: 0,
-    positionReport: 0,
-    logCount: 0,
-    lookups: [],
-    results: [],
-    askedAt: [],
-    commands: [],
-    isClosing: false,
-  };
 }

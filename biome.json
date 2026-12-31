@@ -1,6 +1,14 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "files": { "includes": ["packages/**/*.ts", "apps/**/*.ts", "apps/**/*.tsx"] },
+  "files": {
+    "includes": [
+      "packages/**/*.ts",
+      "apps/**/*.ts",
+      "apps/**/*.tsx",
+      "apps/player/src/*.js",
+      "!apps/cloud/worker-configuration.d.ts"
+    ]
+  },
   "formatter": { "indentStyle": "space", "lineWidth": 100 },
   "linter": {
     "rules": {

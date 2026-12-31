@@ -1,12 +1,12 @@
 import { type Outcome, refuse } from "../domain/outcome.ts";
 import { changePairing } from "./change-pairing.ts";
-import type { Deps } from "./messages.ts";
+import type { RegistryDeps } from "./messages.ts";
 import type { Claim } from "./pair-player.ts";
 import type { Confirmed } from "./read-pairing.ts";
 
 /** Ends the owner's room and pairs the player showing this code instead of the confirmed one. */
 export function replacePlayer(
-  deps: Deps,
+  deps: RegistryDeps,
   claim: Claim,
   seen: Confirmed,
 ): Promise<Outcome<"too-many-attempts" | "wrong-code" | "has-player" | "stale-confirmation">> {

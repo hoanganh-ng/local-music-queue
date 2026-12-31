@@ -2,13 +2,13 @@ import type { EntryId } from "../domain/ids.ts";
 import { type Outcome, refuse } from "../domain/outcome.ts";
 import { isAllowed } from "../domain/permissions.ts";
 import type { Room } from "../domain/room.ts";
-import type { Deps, MemberRequest } from "./messages.ts";
+import type { MemberRequest, RoomDeps } from "./messages.ts";
 import { runMemberAction } from "./run-room-event.ts";
 
 type MoveRefusal = "not-waiting" | "auto-pick" | "forbidden";
 
 export function moveSong(
-  deps: Deps,
+  deps: RoomDeps,
   from: MemberRequest,
   id: EntryId,
   toIndex: number,

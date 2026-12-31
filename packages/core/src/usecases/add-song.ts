@@ -3,7 +3,7 @@ import { type Outcome, refuse } from "../domain/outcome.ts";
 import { isAllowed } from "../domain/permissions.ts";
 import { type FoundVideo, toSong, type VideoId } from "../domain/song.ts";
 import type { RoomRecord } from "../ports/room-store.ts";
-import type { Deps, MemberRequest } from "./messages.ts";
+import type { MemberRequest, RoomDeps } from "./messages.ts";
 import { runMemberAction } from "./run-room-event.ts";
 
 type Chosen = { readonly lookup: CommandId; readonly videoId: VideoId };
@@ -12,7 +12,7 @@ type AddRefusal =
 
 /** The song comes from what the speaker found for this person, never from the request. */
 export function addSong(
-  deps: Deps,
+  deps: RoomDeps,
   from: MemberRequest,
   pick: Chosen,
 ): Promise<Outcome<AddRefusal | "room-ended" | "not-a-member">> {

@@ -1,0 +1,8 @@
+{
+  "name": "@lmq/protocol",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": { "./*": "./src/*" },
+  "dependencies": { "valibot": "1.6.0" }
+}

@@ -3,11 +3,11 @@ import type { EpochMs, PlayerId } from "../domain/ids.ts";
 import { CODE_ATTEMPTS, PAIRING_CODE_LENGTH } from "../domain/limits.ts";
 import { type Outcome, refuse } from "../domain/outcome.ts";
 import { changeRegistry } from "./change-registry.ts";
-import type { Deps } from "./messages.ts";
+import type { RegistryDeps } from "./messages.ts";
 
 /** The player asks for itself: the adapter has verified which player this is. */
 export function offerPairingCode(
-  deps: Deps,
+  deps: RegistryDeps,
   player: PlayerId,
 ): Promise<
   Outcome<"already-paired" | "unavailable", { readonly code: Code; readonly expiresAt: EpochMs }>

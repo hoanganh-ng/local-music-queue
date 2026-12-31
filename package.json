@@ -9,10 +9,12 @@
   "scripts": {
     "check": "pnpm check:style && pnpm check:types && pnpm check:layers && pnpm test",
     "check:style": "biome ci",
-    "check:types": "tsc -p packages/core && tsc -p packages/core/tsconfig.test.json",
-    "check:layers": "depcruise --config .dependency-cruiser.cjs packages",
+    "check:types": "tsc -p packages/core && tsc -p packages/core/tsconfig.test.json && tsc -p packages/protocol && tsc -p apps/cloud && tsc -p apps/web && tsc -p apps/player && tsc -p apps/player/tsconfig.page.json",
+    "check:layers": "depcruise --config .dependency-cruiser.cjs packages apps",
     "test": "vitest run",
-    "fix": "biome check --write"
+    "fix": "biome check --write",
+    "player": "node apps/player/src/main.ts",
+    "build:web": "pnpm --filter @lmq/web build"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

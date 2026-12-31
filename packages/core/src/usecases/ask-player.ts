@@ -5,7 +5,7 @@ import { type Outcome, refuse } from "../domain/outcome.ts";
 import { isAllowed } from "../domain/permissions.ts";
 import type { VideoId } from "../domain/song.ts";
 import type { PersonLookup, RoomRecord } from "../ports/room-store.ts";
-import type { Deps, MemberRequest, RoomMessage } from "./messages.ts";
+import type { MemberRequest, RoomDeps, RoomMessage } from "./messages.ts";
 import { runMemberAction } from "./run-room-event.ts";
 
 export type LookupRefusal =
@@ -13,7 +13,7 @@ export type LookupRefusal =
 
 /** Saves who asked, then sends the player the message. A null video means a search. */
 export function askPlayer(
-  deps: Deps,
+  deps: RoomDeps,
   from: MemberRequest,
   videoId: VideoId | null,
   message: RoomMessage,

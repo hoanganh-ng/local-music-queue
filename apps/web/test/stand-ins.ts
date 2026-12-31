@@ -1,0 +1,97 @@
+import type { RoomView } from "@lmq/core/usecases/room-view.ts";
+import { KEEP_ALIVE, parseMessage } from "@lmq/protocol/connection.ts";
+import { FromPage } from "@lmq/protocol/from-page.ts";
+import type { ToPage } from "@lmq/protocol/to-page.ts";
+import type { Socket, SocketEvents } from "../src/room-connection.ts";
+
+/** The other end of one page connection. The test plays the room. */
+export class StandInSocket implements Socket {
+  readonly sent: string[] = [];
+  isClosed = false;
+
+  readonly deliberate: boolean;
+  readonly events: SocketEvents;
+  readonly room: string;
+
+  constructor(deliberate: boolean, events: SocketEvents, room = "") {
+    this.deliberate = deliberate;
+    this.events = events;
+    this.room = room;
+  }
+
+  send(text: string): void {
+    this.sent.push(text);
+  }
+
+  close(): void {
+    this.isClosed = true;
+  }
+
+  get actions(): FromPage[] {
+    return this.sent.flatMap((text) => {
+      const message = parseMessage(FromPage, text);
+      return message === null ? [] : [message];
+    });
+  }
+
+  tell(message: ToPage): void {
+    this.events.received(JSON.stringify(message));
+  }
+
+  pong(): void {
+    this.events.received(KEEP_ALIVE.answer);
+  }
+
+  /** The room accepts: open, say who the page is, show the room. */
+  accept(who = "person-1", view: RoomView = roomView()): void {
+    this.events.opened();
+    this.tell({ type: "welcome", who, expiresAt: 1 });
+    this.tell({ type: "room", view: view as Extract<ToPage, { type: "room" }>["view"] });
+  }
+
+  drop(code = 1006): void {
+    this.events.closed(code);
+  }
+}
+
+export function video(title = "First Song") {
+  return {
+    videoId: "A1b2C3d4E_5",
+    title,
+    channel: "A Channel",
+    durationSeconds: 200,
+    isLive: false,
+  };
+}
+
+export function song(title: string, addedBy: string | null) {
+  const { isLive: _, ...details } = video(title);
+  return { entry: `entry-${title}`, song: details, addedBy, isMine: false, canRemove: false };
+}
+
+export function roomView(changes: Record<string, unknown> = {}): RoomView {
+  const view = {
+    code: "ABCDEF",
+    role: "guest",
+    actions: ["search", "add-song", "vote"],
+    voteBlocked: null,
+    current: null,
+    waiting: [],
+    vote: null,
+    pausedBecause: null,
+    volume: 100,
+    isAutoQueueOn: true,
+    isSpeakerOnline: true,
+    ...changes,
+  };
+  return view as unknown as RoomView;
+}
+
+/** Lets promises run until the condition holds. */
+export async function until(condition: () => boolean): Promise<void> {
+  for (let turn = 0; turn < 500; turn++) {
+    if (condition()) return;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  throw new Error("The condition never held");
+}

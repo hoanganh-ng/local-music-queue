@@ -20,7 +20,9 @@ The first version is for the Product Owner and people they know. It plays sound 
 
 ## Status
 
-Domain core built and tested. Nothing to run yet.
+The first round is built and tested: a guest adds a song by its link and the speaker plays it. It is not deployed yet.
+
+The speaker computer needs Brave and the package `xvfb`.
 
 With Node.js 24 and pnpm 11.4.0, install dependencies and run the checks.
 
@@ -28,6 +30,8 @@ With Node.js 24 and pnpm 11.4.0, install dependencies and run the checks.
 pnpm install
 pnpm check
 ```
+
+Only deploying needs the Cloudflare account. Put its ID in `apps/cloud/.env`, which git ignores: `CLOUDFLARE_ACCOUNT_ID=<ID>`. `pnpm exec wrangler whoami` in `apps/cloud` shows it.
 
 ## Documents
 

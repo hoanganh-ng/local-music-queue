@@ -23,9 +23,13 @@ import type { PlayerNotice } from "../../src/ports/players.ts";
 import type { RegistryRecord, RegistryStore } from "../../src/ports/registry-store.ts";
 import type { LogEntry, RoomRecord, RoomStore } from "../../src/ports/room-store.ts";
 import { addSong } from "../../src/usecases/add-song.ts";
+import { closeOwnRoom } from "../../src/usecases/close-own-room.ts";
 import { connectMember } from "../../src/usecases/connect-member.ts";
 import { connectPlayer, type HeldPlay } from "../../src/usecases/connect-player.ts";
+import { createRoom } from "../../src/usecases/create-room.ts";
+import { isRoomLive } from "../../src/usecases/is-room-live.ts";
 import { joinRoom } from "../../src/usecases/join-room.ts";
+import { letIn } from "../../src/usecases/let-in.ts";
 import type {
   Deps,
   MemberRequest,
@@ -35,6 +39,7 @@ import type {
 import { offerPairingCode } from "../../src/usecases/offer-pairing-code.ts";
 import { pairPlayer } from "../../src/usecases/pair-player.ts";
 import { receiveLookup } from "../../src/usecases/receive-lookup.ts";
+import { releasePlace } from "../../src/usecases/release-place.ts";
 import { runPlayerReport } from "../../src/usecases/run-room-event.ts";
 import { searchSongs } from "../../src/usecases/search-songs.ts";
 import { startRoom } from "../../src/usecases/start-room.ts";
@@ -86,7 +91,8 @@ export class World {
     registryWrites: 0,
   };
   failNext: "room.change" | "room.remove" | "registry.change" | null = null;
-  /** Port calls that store, remove or send something, counting the first one refused by a stop. */
+  isRegistryDown = false;
+  /** Stores, sends and step crossings, including attempts refused by a stop. */
   steps = 0;
   /** Every step after this many rejects, like a stopped process. */
   stopAfter: number = Number.POSITIVE_INFINITY;
@@ -95,7 +101,7 @@ export class World {
   #draws = 0;
 
   constructor() {
-    this.deps = {
+    this.deps = this.#withSteps({
       rooms: this.#roomStore(),
       registry: this.#registryStore(),
       connections: { inRoom: (room) => this.open.filter((page) => page.room === room) },
@@ -116,7 +122,37 @@ export class World {
       now: () => this.now,
       newId: () => `id-${++this.#ids}`,
       randomBytes: () => distinctBytes(++this.#draws),
+    });
+  }
+
+  with(changes: Partial<Deps>): Deps {
+    return this.#withSteps(this.deps, changes);
+  }
+
+  #withSteps(base: Omit<Deps, "roomSteps" | "registrySteps">, changes: Partial<Deps> = {}): Deps {
+    const deps: Deps = {
+      ...base,
+      ...changes,
+      roomSteps: changes.roomSteps ?? {
+        create: (room) => this.#cross(() => createRoom(deps, room)),
+        isLive: (id) => this.#cross(() => isRoomLive(deps, id)),
+        letIn: (id, profile) => this.#cross(() => letIn(deps, id, profile)),
+        close: (id) => this.#cross(() => closeOwnRoom(deps, id)),
+      },
+      registrySteps: changes.registrySteps ?? {
+        releasePlace: (id) => this.#cross(() => releasePlace(deps, id)),
+      },
     };
+    return deps;
+  }
+
+  async #cross<T>(run: () => Promise<T>): Promise<T> {
+    this.#step();
+    try {
+      return await run();
+    } finally {
+      this.#step();
+    }
   }
 
   #roomStore(): RoomStore {
@@ -158,6 +194,7 @@ export class World {
   #registryStore(): RegistryStore {
     return {
       change: async (apply) => {
+        if (this.isRegistryDown) throw new Error("Failed registry.change");
         this.count.registryReads++;
         const change = apply(roundTrip(this.registry));
         this.#failIfAsked("registry.change");

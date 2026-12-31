@@ -1,14 +1,14 @@
 import type { PlayId } from "../domain/ids.ts";
 import { type Outcome, refuse } from "../domain/outcome.ts";
 import { isAllowed } from "../domain/permissions.ts";
-import type { Deps, MemberRequest } from "./messages.ts";
+import type { MemberRequest, RoomDeps } from "./messages.ts";
 import { runMemberAction } from "./run-room-event.ts";
 
 type SkipRefusal = "forbidden" | "nothing-playing" | "stale-play";
 
 /** `seen` is the play on the owner's page, so a late tap cannot skip the song after it. */
 export function skipSong(
-  deps: Deps,
+  deps: RoomDeps,
   from: MemberRequest,
   seen: PlayId,
 ): Promise<Outcome<SkipRefusal | "room-ended" | "not-a-member">> {

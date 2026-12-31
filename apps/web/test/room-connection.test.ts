@@ -1,0 +1,343 @@
+import { expect, test } from "vitest";
+import { RoomConnection } from "../src/room-connection.ts";
+import { Clock } from "./clock.ts";
+import { roomView, StandInSocket, until, video } from "./stand-ins.ts";
+
+const LINK = "https://youtu.be/A1b2C3d4E_5";
+
+function open(options: { signedOut?: () => boolean } = {}) {
+  const clock = new Clock();
+  const sockets: StandInSocket[] = [];
+  let checks = 0;
+  const connection = new RoomConnection({
+    openSocket: (deliberate, events) => {
+      const socket = new StandInSocket(deliberate, events);
+      sockets.push(socket);
+      return socket;
+    },
+    isSignedOut: async () => {
+      checks++;
+      return options.signedOut?.() ?? false;
+    },
+    later: clock.later,
+    now: clock.now,
+    random: () => 0,
+  });
+  const socket = (number = sockets.length): StandInSocket => {
+    const found = sockets[number - 1];
+    if (found === undefined) throw new Error("No such socket");
+    return found;
+  };
+  return { connection, clock, sockets, socket, checks: () => checks };
+}
+
+/** A connection with a found song, ready to add. */
+function found() {
+  const opened = open();
+  opened.socket().accept();
+  opened.connection.ask(LINK);
+  const [ask] = opened.socket().actions;
+  if (ask === undefined) throw new Error("Nothing asked");
+  opened.socket().tell({ type: "answer", command: ask.command, refused: null });
+  opened.socket().tell({ type: "results", lookup: ask.command, videos: [video()] });
+  return { ...opened, lookup: ask.command };
+}
+
+const adds = (socket: StandInSocket) => socket.actions.filter((sent) => sent.type === "add-song");
+
+test("two quick clicks on Add send one action", () => {
+  const { connection, socket, lookup } = found();
+  connection.add(video().videoId);
+  connection.add(video().videoId);
+  expect(adds(socket())).toEqual([
+    { type: "add-song", command: expect.any(String), lookup, videoId: video().videoId },
+  ]);
+});
+
+test("a reconnect repeats an unanswered add once with the same command", () => {
+  const { connection, clock, socket, sockets } = found();
+  connection.add(video().videoId);
+  const [first] = adds(socket(1));
+  socket(1).drop(1011);
+  clock.advance(1_000);
+  socket(2).accept();
+  socket(2).tell({ type: "room", view: roomView() as never }); // a later view sends nothing
+  expect(adds(socket(2))).toEqual([first]);
+  expect(sockets).toHaveLength(2);
+});
+
+test("a different person after expiry repeats nothing", () => {
+  const { connection, clock, socket } = found();
+  connection.add(video().videoId);
+  socket(1).drop(4001);
+  clock.advance(1_000);
+  socket(2).accept("person-2");
+  expect(socket(2).actions).toEqual([]);
+  expect(connection.state.lookup).toBeNull();
+  expect(connection.state.unanswered).toEqual([]);
+});
+
+test("a different person after a lost connection repeats nothing", () => {
+  const { connection, clock, socket } = found();
+  connection.add(video().videoId);
+  socket(1).drop();
+  clock.advance(1_000);
+  socket(2).accept("person-2");
+  expect(socket(2).actions).toEqual([]);
+});
+
+test("an expired session drops actions even for the same person", () => {
+  const { connection, clock, socket } = found();
+  connection.add(video().videoId);
+  socket(1).drop(4001);
+  clock.advance(1_000);
+  socket(2).accept("person-1");
+  expect(socket(2).actions).toEqual([]);
+});
+
+test("ending the room shows that it ended and never sends end-room again", () => {
+  const { connection, clock, socket, sockets } = open();
+  socket().accept();
+  connection.end();
+  socket().tell({ type: "room-ended" });
+  socket().drop(4004);
+  connection.end();
+  connection.wake();
+  clock.advance(600_000);
+  expect(connection.state.status).toBe("ended");
+  expect(sockets).toHaveLength(1);
+  expect(socket().actions.filter((sent) => sent.type === "end-room")).toHaveLength(1);
+});
+
+test("an end-room lost with a 1011 close is repeated", () => {
+  const { connection, clock, socket } = open();
+  socket().accept();
+  connection.end();
+  socket(1).drop(1011);
+  clock.advance(1_000);
+  socket(2).accept();
+  expect(socket(2).actions).toEqual(socket(1).actions);
+});
+
+test("a close for a bad message is not answered by sending it again", () => {
+  const { connection, clock, socket } = found();
+  connection.add(video().videoId);
+  socket(1).drop(4010);
+  clock.advance(1_000);
+  socket(2).accept();
+  expect(socket(2).actions).toEqual([]);
+});
+
+test("a refused action is shown and never repeated", () => {
+  const { connection, clock, socket } = found();
+  connection.add(video().videoId);
+  const [add] = adds(socket());
+  socket().tell({ type: "answer", command: add?.command ?? "", refused: "limit-reached" });
+  expect(connection.state.refused).toBe("limit-reached");
+  expect(connection.state.lookup?.status).toBe("found");
+  socket(1).drop();
+  clock.advance(1_000);
+  socket(2).accept();
+  expect(socket(2).actions).toEqual([]);
+});
+
+test("an added song is no longer offered", () => {
+  const { connection, socket } = found();
+  connection.add(video().videoId);
+  const [add] = adds(socket());
+  socket().tell({ type: "answer", command: add?.command ?? "", refused: null });
+  expect(connection.state.lookup).toBeNull();
+  connection.add(video().videoId);
+  expect(adds(socket())).toHaveLength(1);
+});
+
+test("a link the room would not accept is never sent", () => {
+  const { connection, socket } = open();
+  socket().accept();
+  connection.ask(`${LINK}&x=${"a".repeat(2048)}`);
+  expect(socket().sent).toEqual([]);
+  expect(connection.state.refused).toBe("link-too-long");
+});
+
+test("a lookup without an answer for 15 seconds fails and is not asked again", () => {
+  const { connection, clock, socket } = open();
+  socket().accept();
+  connection.ask(LINK);
+  clock.advance(14_999);
+  expect(connection.state.lookup?.status).toBe("asking");
+  clock.advance(1);
+  expect(connection.state.lookup).toMatchObject({ status: "failed", reason: "timed-out" });
+  expect(connection.state.unanswered).toEqual([]);
+  socket(1).drop();
+  clock.advance(1_000);
+  socket(2).accept();
+  expect(socket(2).actions).toEqual([]);
+});
+
+test("results of a lookup this page did not ask for are ignored", () => {
+  const { connection, socket } = open();
+  socket().accept();
+  socket().tell({ type: "results", lookup: "another-tab", videos: [video()] });
+  socket().tell({ type: "lookup-failed", lookup: "another-tab", reason: "player-failed" });
+  expect(connection.state.lookup).toBeNull();
+});
+
+test("a failed lookup says why", () => {
+  const { connection, socket } = open();
+  socket().accept();
+  connection.ask(LINK);
+  const command = socket().actions[0]?.command ?? "";
+  socket().tell({ type: "lookup-failed", lookup: command, reason: "player-failed" });
+  expect(connection.state.lookup).toMatchObject({ status: "failed", reason: "player-failed" });
+});
+
+test("a first attempt that never opened is repeated as deliberate", async () => {
+  const { clock, socket, sockets, checks } = open();
+  socket().drop();
+  await until(() => checks() === 1);
+  await Promise.resolve();
+  clock.advance(1_000);
+  expect(sockets.map((each) => each.deliberate)).toEqual([true, true]);
+});
+
+test("after a connection has opened, later ones are not deliberate", () => {
+  const { clock, socket } = open();
+  socket(1).accept();
+  socket(1).drop();
+  clock.advance(1_000);
+  expect(socket(1).deliberate).toBe(true);
+  expect(socket(2).deliberate).toBe(false);
+});
+
+test("a refused connection with an expired session shows signed out", async () => {
+  const { connection, clock, socket, sockets } = open({ signedOut: () => true });
+  socket().drop();
+  await until(() => connection.state.status === "signed-out");
+  clock.advance(600_000);
+  expect(sockets).toHaveLength(1);
+});
+
+test("a refused connection with a valid session is tried again", async () => {
+  const { connection, clock, socket, sockets, checks } = open();
+  socket().drop();
+  await until(() => checks() === 1);
+  await Promise.resolve();
+  clock.advance(999);
+  expect(sockets).toHaveLength(1);
+  clock.advance(1);
+  expect(sockets).toHaveLength(2);
+  expect(connection.state.status).toBe("connecting");
+});
+
+test("a room that accepts and then closes is asked less and less often", () => {
+  const { clock, socket, sockets } = open();
+  for (const [index, delay] of [1_000, 1_000, 2_000, 4_000].entries()) {
+    socket(index + 1).accept();
+    socket(index + 1).drop(1011);
+    clock.advance(delay - 1);
+    expect(sockets).toHaveLength(index + 1);
+    clock.advance(1);
+    expect(sockets).toHaveLength(index + 2);
+  }
+  socket(5).accept();
+  clock.advance(60_000);
+  expect(socket(5).sent).toEqual(["ping"]);
+  socket(5).pong();
+  socket(5).drop(1011);
+  clock.advance(1_000);
+  expect(sockets).toHaveLength(6);
+});
+
+test("a connection that no longer answers is replaced", () => {
+  const { clock, socket, sockets } = open();
+  socket().accept();
+  clock.advance(70_000);
+  expect(socket(1).isClosed).toBe(true);
+  clock.advance(1_000);
+  expect(sockets).toHaveLength(2);
+});
+
+test("wake() skips the waiting time", () => {
+  const { connection, clock, socket, sockets } = open();
+  socket().accept();
+  socket().drop();
+  connection.wake();
+  expect(sockets).toHaveLength(2);
+  clock.advance(600);
+  connection.wake();
+  expect(sockets).toHaveLength(2);
+});
+
+test("wake() checks an open connection with a keep-alive", () => {
+  const { connection, clock, socket, sockets } = open();
+  socket().accept();
+  connection.wake();
+  connection.wake();
+  expect(socket().sent).toEqual(["ping"]);
+  clock.advance(10_000);
+  expect(socket(1).isClosed).toBe(true);
+  clock.advance(1_000);
+  expect(sockets).toHaveLength(2);
+});
+
+test("wake() fails a lookup that waited while the computer slept", () => {
+  const { connection, clock, socket } = open();
+  socket().accept();
+  connection.ask(LINK);
+  clock.nowMs += 20_000; // timers stand still in a sleeping computer
+  connection.wake();
+  expect(connection.state.lookup).toMatchObject({ status: "failed", reason: "timed-out" });
+});
+
+test("a deliberate action while waiting to reconnect goes at once", () => {
+  const { connection, socket, sockets } = open();
+  socket().accept();
+  socket().drop();
+  connection.ask(LINK);
+  expect(sockets).toHaveLength(2);
+  socket(2).accept();
+  expect(socket(2).actions).toMatchObject([{ type: "ask-link", link: LINK }]);
+});
+
+test("a person the room does not know is not tried again", () => {
+  const { connection, clock, socket, sockets } = open();
+  socket().events.opened();
+  socket().drop(4003);
+  clock.advance(600_000);
+  expect(connection.state.status).toBe("not-a-member");
+  expect(sockets).toHaveLength(1);
+});
+
+test("close() stops everything", () => {
+  const { connection, clock, socket, sockets } = open();
+  socket().accept();
+  connection.close();
+  socket().drop();
+  clock.advance(600_000);
+  connection.wake();
+  expect(socket().isClosed).toBe(true);
+  expect(sockets).toHaveLength(1);
+});
+
+test("an answer after the page gave up is ignored", () => {
+  const { connection, clock, socket } = open();
+  socket().accept();
+  connection.ask(LINK);
+  const command = socket().actions[0]?.command ?? "";
+  clock.advance(15_000);
+  socket().tell({ type: "results", lookup: command, videos: [video()] });
+  expect(connection.state.lookup).toMatchObject({ status: "failed", reason: "timed-out" });
+});
+
+test("wake() leaves a connection that is still opening alone", () => {
+  const { connection, clock, socket, sockets } = open();
+  socket(1).accept();
+  socket(1).drop();
+  clock.advance(1_000);
+  connection.wake();
+  socket(2).accept();
+  clock.advance(59_999);
+  expect(socket(2).sent).toEqual([]);
+  expect(socket(2).isClosed).toBe(false);
+  expect(sockets).toHaveLength(2);
+});

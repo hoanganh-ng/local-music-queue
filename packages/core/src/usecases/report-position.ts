@@ -1,6 +1,6 @@
 import type { PlayId } from "../domain/ids.ts";
 import type { Outcome } from "../domain/outcome.ts";
-import type { Deps, PlayerSource } from "./messages.ts";
+import type { PlayerSource, RoomDeps } from "./messages.ts";
 import { runPlayerReport } from "./run-room-event.ts";
 
 /** The number rises within one player connection, so a repeated or older report is recognised. */
@@ -11,7 +11,7 @@ export type PositionReport = {
 };
 
 export function reportPosition(
-  deps: Deps,
+  deps: RoomDeps,
   from: PlayerSource,
   at: PositionReport,
 ): Promise<Outcome<"room-ended" | "not-the-player">> {

@@ -123,6 +123,7 @@ Both reconnect with growing, slightly random delays of 1 to 30 seconds. Keep-ali
 
 - **Songs:** `yt-dlp` gives the details of one video ID. Arguments go as a list, after a marker that ends options. If the player has no `yt-dlp` of its own, it downloads the official release and checks its published checksum. Automatic updates come in round 2.
 - **Sound:** the player serves one page on `127.0.0.1` and opens it in Brave with its own profile folder. The page holds YouTube's player, receives commands from the player program and reports back. The address contains a random part and the program checks the `Host` header, so other pages on the machine cannot control it.
+- **Window:** Brave runs as an ordinary browser with a window, never headless or remotely controlled, because YouTube then stops every song within a minute. The window opens on a screen in memory (`Xvfb`), with or without a monitor, so nobody can minimise or close it. The page closes its own window when the player stops, or 10 seconds after the player has died.
 - **Profile:** for the snap package of Brave, a folder under `~/snap/brave/common/`. If the player cannot use a separate profile, it refuses to start.
 - **Commands:** it follows the highest number in the current connection to a room, leaves a play it already holds running, and never restarts one it finished. It obeys pause and volume from the start, although round 1 pages do not offer them.
 - **Failures:** it sends one of a fixed set of plain reasons, such as "This song cannot be played outside YouTube". It never sends raw error text, because everyone in the room can read the reason.
@@ -134,7 +135,7 @@ Both reconnect with growing, slightly random delays of 1 to 30 seconds. Keep-ali
 |---|---|
 | Address | `https://music-queue.somestuffs.workers.dev`, kept in one setting |
 | Sign-in return address | the address plus `/auth/google/callback`; locally `http://localhost:8787/auth/google/callback` |
-| Cloudflare account | the Product Owner's second account, through the Wrangler profile `music-queue`, with its account ID in the project configuration |
+| Cloudflare account | the Product Owner's second account, through the Wrangler profile `music-queue`, with its account ID in the ignored file `apps/cloud/.env`, because the repository is public |
 | Google client ID | `41890163747-bbn3hoikqmiqij672eso84vaf411pmjh.apps.googleusercontent.com`, in the project configuration; not secret |
 | Google client secret, session key | Cloudflare secrets, typed in by the Product Owner. Locally in an ignored `.dev.vars` file. |
 

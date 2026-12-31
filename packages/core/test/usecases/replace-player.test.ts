@@ -75,15 +75,17 @@ async function overtakenAtTheEnd(run: Run, s: Ready, other: () => Promise<unknow
   expect(await run(undisturbed)).toEqual({ ok: true });
   let left = undisturbed.world.count.registryReads - before;
   const { registry } = s.world.deps;
-  const result = await run(s, {
-    ...s.world.deps,
-    registry: {
-      change: async (apply) => {
-        if (--left === 0) await other();
-        return registry.change(apply);
+  const result = await run(
+    s,
+    s.world.with({
+      registry: {
+        change: async (apply) => {
+          if (--left === 0) await other();
+          return registry.change(apply);
+        },
       },
-    },
-  });
+    }),
+  );
   expect(left).toBe(0);
   return result;
 }
@@ -221,8 +223,7 @@ test.each(changes)(
     };
     const { rooms } = w.deps;
     let calls = 0;
-    const deps: Deps = {
-      ...w.deps,
+    const deps = w.with({
       rooms: {
         ...rooms,
         change: async (id, apply) => {
@@ -233,7 +234,7 @@ test.each(changes)(
           return reply;
         },
       },
-    };
+    });
     expect(await startRoom(deps, owner)).toMatchObject({ ok: false });
     expect(formers).toHaveLength(1);
     await w.advance(CLEANUP_RETRY_MS);
@@ -280,8 +281,7 @@ test.each(published)(
       const s = await confirm(w);
       await new Promise<void>((hasLooked) => {
         let uses = 0;
-        const deps: Deps = {
-          ...w.deps,
+        const deps = w.with({
           registry: {
             change: async (apply) => {
               if (++uses === 2) {
@@ -303,7 +303,7 @@ test.each(published)(
               return rooms.remove(id);
             },
           },
-        };
+        });
         changing = run(s, deps).catch(async (error: unknown) => {
           answers.push(String(error));
           await askAgain(s);
@@ -311,8 +311,7 @@ test.each(published)(
       });
     };
     let isFirst = true;
-    const slow: Deps = {
-      ...w.deps,
+    const slow = w.with({
       rooms: {
         ...rooms,
         change: async (id, apply) => {
@@ -323,7 +322,7 @@ test.each(published)(
           return rooms.change(id, apply);
         },
       },
-    };
+    });
     const starting: ReturnType<typeof startRoom> = startRoom(slow, owner);
     expect(await starting).toMatchObject({ ok: true });
     await changing;

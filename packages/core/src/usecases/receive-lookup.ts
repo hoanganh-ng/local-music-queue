@@ -3,7 +3,7 @@ import { RESULTS_KEPT_MS, RESULTS_PER_LOOKUP } from "../domain/limits.ts";
 import type { Outcome } from "../domain/outcome.ts";
 import type { FoundVideo } from "../domain/song.ts";
 import type { PersonLookup } from "../ports/room-store.ts";
-import type { Deps, PlayerSource } from "./messages.ts";
+import type { PlayerSource, RoomDeps } from "./messages.ts";
 import type { RoomWork } from "./room-work.ts";
 import { runPlayerReport } from "./run-room-event.ts";
 
@@ -14,7 +14,7 @@ export type LookupAnswer = {
 
 /** An answer to a lookup that is unknown, already answered or timed out changes nothing. */
 export function receiveLookup(
-  deps: Deps,
+  deps: RoomDeps,
   from: PlayerSource,
   answer: LookupAnswer,
 ): Promise<Outcome<"room-ended" | "not-the-player">> {
