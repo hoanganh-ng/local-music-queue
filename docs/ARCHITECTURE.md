@@ -74,6 +74,7 @@ Object-oriented where it helps, not everywhere. Everything is typed.
 - One file, one action, named as a verb: `add-song.ts`, `open-vote.ts`.
 - A use case is a function that receives its ports.
 - Load only what is needed, check permission (hiding a button is not enough), apply the domain rule. Save and announce only real changes, and announce only after saving succeeds.
+- A room and the Registry each change only their own record. To affect the other, a use case asks for a named step through a port.
 - Every playback command and report names the play it refers to. Repeated or late ones change nothing.
 
 ## Cloudflare free plan
