@@ -12,6 +12,7 @@ import type { PlaySnapshot } from "@lmq/core/domain/play.ts";
 import type { QueueEntry } from "@lmq/core/domain/queue.ts";
 import type { RoomSnapshot } from "@lmq/core/domain/room.ts";
 import { type FoundVideo, parseVideoId, type Song, type VideoId } from "@lmq/core/domain/song.ts";
+import type { VotingSnapshot } from "@lmq/core/domain/voting.ts";
 import type { MixLookup, PersonLookup, ResultSet, RoomRecord } from "@lmq/core/ports/room-store.ts";
 import { isRoomCode } from "./registry-record-shape.ts";
 import {
@@ -81,7 +82,7 @@ const roomSnapshot = shape<RoomSnapshot>({
     pausedBecause: nullable(oneOf("owner", "failures")),
     failuresInARow: isNumber,
   }),
-  voting: shape({
+  voting: shape<VotingSnapshot>({
     current: nullable(
       shape({
         playId: isId<PlayId>,
@@ -91,6 +92,7 @@ const roomSnapshot = shape<RoomSnapshot>({
       }),
     ),
     keptPlayId: nullable(isId<PlayId>),
+    keptTotals: optional(nullable(shape({ skip: isNumber, keep: isNumber }))),
     openedAt: arrayOf(pairOf(isId<PersonId>, isNumber)),
   }),
   volume: isNumber,

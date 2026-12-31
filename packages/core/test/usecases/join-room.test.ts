@@ -405,6 +405,7 @@ test("a view shows the songs, whose they are and what the reader may remove", as
       { entry: "o2", song: aSong("o2"), addedBy: "Olga", isMine: false, canRemove: false },
     ],
     vote: null,
+    kept: null,
     pausedBecause: null,
     volume: 100,
     isAutoQueueOn: true,
@@ -467,7 +468,7 @@ test("a vote shows totals to all, and a choice only to the person who made it", 
   await arrange(p, ({ room, now }) => {
     expect(room.openVote(playId("play-1"), ann.id, now)).toMatchObject({ ok: true });
   });
-  const vote = { closesAt: w.now + VOTE_LENGTH_MS, totals: { skip: 1, keep: 0 } };
+  const vote = { closesAt: w.now + VOTE_LENGTH_MS, totals: { skip: 1, keep: 0 }, skipsNeeded: 2 };
   expect((await viewOf(p, ann)).vote).toEqual({ ...vote, mine: "skip" });
   expect((await viewOf(p, ben)).vote).toEqual({ ...vote, mine: null });
   expect((await viewOf(p, owner)).vote).toEqual({ ...vote, mine: null });
@@ -518,6 +519,7 @@ test("reading a view opens no vote", async () => {
   expect(p.world.record(p.room).room.voting).toEqual({
     current: null,
     keptPlayId: null,
+    keptTotals: null,
     openedAt: [],
   });
 });

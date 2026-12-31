@@ -6,22 +6,26 @@ import { type Choice, SkipVote, type SkipVoteSnapshot, type VoteTotals } from ".
 export type VotingSnapshot = {
   readonly current: SkipVoteSnapshot | null;
   readonly keptPlayId: PlayId | null;
+  readonly keptTotals?: VoteTotals | null;
   readonly openedAt: readonly (readonly [PersonId, EpochMs])[];
 };
 
 export class Voting {
   #current: SkipVote | null;
   #keptPlayId: PlayId | null;
+  #keptTotals: VoteTotals | null;
   readonly #openedAt: Map<PersonId, EpochMs>;
 
   private constructor(snapshot: VotingSnapshot) {
     this.#current = snapshot.current === null ? null : SkipVote.restore(snapshot.current);
     this.#keptPlayId = snapshot.keptPlayId;
+    // Older rooms saved the kept play without its totals.
+    this.#keptTotals = snapshot.keptTotals ?? null;
     this.#openedAt = new Map(snapshot.openedAt);
   }
 
   static empty(): Voting {
-    return new Voting({ current: null, keptPlayId: null, openedAt: [] });
+    return new Voting({ current: null, keptPlayId: null, keptTotals: null, openedAt: [] });
   }
 
   static restore(s: VotingSnapshot): Voting {
@@ -32,12 +36,17 @@ export class Voting {
     return {
       current: this.#current?.toSnapshot() ?? null,
       keptPlayId: this.#keptPlayId,
+      keptTotals: this.#keptTotals,
       openedAt: [...this.#openedAt],
     };
   }
 
   get current(): SkipVote | null {
     return this.#current;
+  }
+
+  keptTotals(playId: PlayId): VoteTotals | null {
+    return playId === this.#keptPlayId ? this.#keptTotals : null;
   }
 
   open(vote: {
@@ -85,6 +94,7 @@ export class Voting {
     }
     if (result === "keep") {
       this.#keptPlayId = vote.playId;
+      this.#keptTotals = vote.totals;
     }
     this.#current = null;
     return { result, playId: vote.playId, totals: vote.totals };

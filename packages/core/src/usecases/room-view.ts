@@ -9,6 +9,7 @@ import type { QueueEntry } from "../domain/queue.ts";
 import { Room, type RoomSnapshot } from "../domain/room.ts";
 import { type Choice, SkipVote, type VoteTotals } from "../domain/skip-vote.ts";
 import type { Song } from "../domain/song.ts";
+import { Voting } from "../domain/voting.ts";
 import type { RoomRecord } from "../ports/room-store.ts";
 
 export type SongView = {
@@ -26,7 +27,11 @@ export type PlayView = SongView & {
   readonly measuredAt: EpochMs;
 };
 
-export type VoteView = { readonly closesAt: EpochMs; readonly totals: VoteTotals };
+export type VoteView = {
+  readonly closesAt: EpochMs;
+  readonly totals: VoteTotals;
+  readonly skipsNeeded: number;
+};
 
 export type RoomView = {
   readonly code: Code;
@@ -36,6 +41,7 @@ export type RoomView = {
   readonly current: PlayView | null;
   readonly waiting: readonly SongView[];
   readonly vote: (VoteView & { readonly mine: Choice | null }) | null;
+  readonly kept: VoteTotals | null;
   readonly pausedBecause: PauseReason | null;
   readonly volume: number;
   readonly isAutoQueueOn: boolean;
@@ -69,6 +75,7 @@ export function roomView(record: RoomRecord, person: PersonId, now: EpochMs): Ro
       canRemove: mayRemove(role, person, entry),
     })),
     vote: vote && { ...voteView(vote), mine: vote.choiceOf(person) },
+    kept: keptOf(room),
     pausedBecause: playback.pausedBecause,
     volume,
     isAutoQueueOn: autoQueue.isEnabled,
@@ -128,8 +135,13 @@ function runningVote({ voting }: RoomSnapshot): SkipVote | null {
   return voting.current && SkipVote.restore(voting.current);
 }
 
-function voteView({ closesAt, totals }: SkipVote): VoteView {
-  return { closesAt, totals };
+function voteView({ closesAt, totals, skipsNeeded }: SkipVote): VoteView {
+  return { closesAt, totals, skipsNeeded };
+}
+
+function keptOf({ playback, voting }: RoomSnapshot): VoteTotals | null {
+  const play = playback.current;
+  return play === null ? null : Voting.restore(voting).keptTotals(play.id);
 }
 
 /**

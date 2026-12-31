@@ -66,3 +66,28 @@ test("survives being saved and restored", () => {
   open(ana, T0);
   expect(Voting.restore(roundTrip(v.toSnapshot())).toSnapshot()).toEqual(v.toSnapshot());
 });
+
+test("the totals of a kept play survive saving, and belong to that play only", () => {
+  const cat = personId("cat");
+  const dan = personId("dan");
+  v.open({ playId: play1, openedBy: ana, guests: [ana, ben, cat, dan], now: T0 });
+  v.current?.cast(ben, "keep", T0);
+  v.current?.cast(cat, "keep", T0);
+  v.current?.cast(dan, "keep", T0);
+  expect(v.settle(T0 + 30 * SECOND)?.result).toBe("keep");
+  expect(v.keptTotals(play1)).toEqual({ skip: 1, keep: 3 });
+  const restored = Voting.restore(roundTrip(v.toSnapshot()));
+  expect(restored.keptTotals(play1)).toEqual({ skip: 1, keep: 3 });
+  expect(restored.keptTotals(play2)).toBeNull();
+});
+
+test("a vote saved before totals were kept still loads", () => {
+  open(ana, T0);
+  expect(v.settle(T0 + 30 * SECOND)?.result).toBe("keep");
+  const { keptTotals: _, ...older } = v.toSnapshot();
+  const restored = Voting.restore(older);
+  expect(restored.keptTotals(play1)).toBeNull();
+  expect(
+    restored.open({ playId: play1, openedBy: ben, guests: [ana, ben], now: T0 + MINUTE }),
+  ).toEqual({ ok: false, reason: "already-kept" });
+});

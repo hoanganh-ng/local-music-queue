@@ -52,6 +52,7 @@ const guest = {
   current: playing(uptown),
   waiting,
   vote: null,
+  kept: null,
   pausedBecause: null,
   volume: 70,
   isAutoQueueOn: true,
