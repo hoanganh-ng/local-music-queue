@@ -14,7 +14,9 @@ type Props = {
 };
 
 export function Volume({ connection, volume, isAway, later }: Props) {
-  const { shown, move, choose, letGo } = useOwnValue(connection, volume, later);
+  const { shown, isMoving, move, choose, letGo } = useOwnValue(connection, volume, later);
+  // A move that began before the connection was lost is still the person's wish.
+  const isRefused = () => isAway && !isMoving();
   return (
     <label class="volume">
       <Icon name="sound" />
@@ -29,11 +31,11 @@ export function Volume({ connection, volume, isAway, later }: Props) {
         style={{ "--at": `${shown}%` }}
         onInput={(e) => {
           // A range cannot be made read-only, so a move is put back.
-          if (isAway) e.currentTarget.value = String(shown);
+          if (isRefused()) e.currentTarget.value = String(shown);
           else move(e.currentTarget.valueAsNumber);
         }}
         onChange={(e) => {
-          if (!isAway) choose(e.currentTarget.valueAsNumber);
+          if (!isRefused()) choose(e.currentTarget.valueAsNumber);
         }}
         onPointerUp={(e) => letGo(e.currentTarget.valueAsNumber)}
         onPointerCancel={(e) => letGo(e.currentTarget.valueAsNumber)}
@@ -54,6 +56,7 @@ function useOwnValue(connection: RoomConnection, volume: number, later: Environm
   }
   const shown = own ?? volume;
 
+  const isMoving = () => movedFrom.current !== null;
   const move = (value: number) => {
     movedFrom.current ??= shown;
     setOwn(value);
@@ -75,5 +78,5 @@ function useOwnValue(connection: RoomConnection, volume: number, later: Environm
     movedFrom.current = null;
     setSent((count) => count + 1);
   };
-  return { shown, move, choose, letGo };
+  return { shown, isMoving, move, choose, letGo };
 }

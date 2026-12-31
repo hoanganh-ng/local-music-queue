@@ -971,9 +971,17 @@ test("the queue cannot be arranged while the connection is lost", async () => {
   expect(sent(next)).toEqual([]);
 });
 
-/** A click as a browser reports it: `detail` counts a quick series, and is 0 for a key. */
-function clicked(page: Tab, name: string, detail: number) {
-  named(page, name)?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail }));
+let clickedAt = 0;
+
+/**
+ * A click as a browser reports it: `detail` counts a quick series, and is 0 for a key. A touch
+ * screen may count every tap 1, so only the time since the last one tells a quick second tap.
+ */
+function clicked(page: Tab, name: string, detail: number, afterMs = detail > 1 ? 100 : 1_000) {
+  clickedAt += afterMs;
+  const event = new MouseEvent("click", { bubbles: true, detail });
+  Object.defineProperty(event, "timeStamp", { value: clickedAt });
+  named(page, name)?.dispatchEvent(event);
 }
 
 test("a quick second click does not remove the song that moved under the pointer", async () => {
@@ -1541,3 +1549,191 @@ test("the vote's icons are named for screen readers", async () => {
     expect(side?.textContent).toBe(count);
   }
 });
+
+test("a quick double tap on Skip skips one song, and a later tap counts", async () => {
+  const { page, socket } = await room({ ...dj, current: first });
+  clicked(page, "Skip", 1);
+  show(socket, { ...dj, current: second });
+  await until(() => heading(page) === "Next Song");
+  reply(socket, socket.actions[0]?.command ?? "");
+  await until(() => off(page, "Skip") === null);
+  clicked(page, "Skip", 1, 200);
+  expect(socket.actions).toHaveLength(1);
+  // Each ignored tap moves the time on, so a fast series is one press.
+  for (let tap = 0; tap < 3; tap++) clicked(page, "Skip", 1, 400);
+  expect(socket.actions).toHaveLength(1);
+  clicked(page, "Skip", 1, 500);
+  expect(socket.actions).toMatchObject([{ play: "play-1" }, { play: "play-2" }]);
+});
+
+test("a series that the browser starts counting anew is still one press", async () => {
+  const { page, socket } = await room({ ...dj, current: first });
+  clicked(page, "Skip", 1);
+  reply(socket, socket.actions[0]?.command ?? "");
+  await until(() => off(page, "Skip") === null);
+  // Chromium counts 1, 2, 3 and then 1 again.
+  clicked(page, "Skip", 2, 200);
+  clicked(page, "Skip", 3, 200);
+  clicked(page, "Skip", 1, 200);
+  expect(socket.actions).toHaveLength(1);
+});
+
+test("a quick double tap on Remove removes one song, though another has moved there", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  clicked(page, "Remove Beta", 1);
+  show(socket, { ...arranging, waiting: [alpha, gamma] });
+  reply(socket, sent(socket)[0]?.command ?? "");
+  await until(() => queue(page).length === 2);
+  clicked(page, "Remove Gamma", 1, 200);
+  expect(sent(socket)).toMatchObject([{ entry: "entry-Beta" }]);
+  clicked(page, "Remove Gamma", 1, 500);
+  expect(sent(socket)).toHaveLength(2);
+});
+
+test("a quick double tap on a queue arrow moves once", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  clicked(page, "Move Gamma up", 1);
+  show(socket, { ...arranging, waiting: [alpha, gamma, beta] });
+  reply(socket, sent(socket)[0]?.command ?? "");
+  await until(() => said(page) === "Gamma, now 2nd in line.");
+  clicked(page, "Move Beta up", 1, 200); // now under the finger
+  expect(sent(socket)).toHaveLength(1);
+});
+
+/** A step of a drag: the slider moves, and nothing is let go. */
+function dragTo(page: Tab, value: number) {
+  const input = slider(page);
+  if (input === null) throw new Error("No slider");
+  input.value = `${value}`;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+test("a drag let go while the connection is lost is sent after it returns", async () => {
+  const { page, socket } = await room({ ...dj, current: first, volume: 80 });
+  dragTo(page, 60);
+  socket.drop();
+  await until(() => slider(page)?.getAttribute("aria-disabled") === "true");
+  dragTo(page, 40);
+  expect(slider(page)?.value).toBe("40");
+  slider(page)?.dispatchEvent(new Event("pointerup", { bubbles: true }));
+  slider(page)?.dispatchEvent(new Event("change", { bubbles: true }));
+  page.clock.advance(1_000);
+  const again = await page.socket(2);
+  again.accept("person-1", roomView({ ...dj, current: first, volume: 80 }));
+  await until(() => slider(page)?.getAttribute("aria-disabled") === null);
+  expect(again.actions).toMatchObject([{ type: "set-volume", percent: 40 }]);
+  expect(slider(page)?.value).toBe("40");
+  reply(again, again.actions[0]?.command ?? "");
+  show(again, { ...dj, current: first, volume: 25 });
+  await until(() => slider(page)?.value === "25");
+});
+
+test("a drag back to where it began while the connection is lost sends nothing", async () => {
+  const { page, socket } = await room({ ...dj, current: first, volume: 80 });
+  dragTo(page, 60);
+  socket.drop();
+  await until(() => slider(page)?.getAttribute("aria-disabled") === "true");
+  dragTo(page, 80);
+  slider(page)?.dispatchEvent(new Event("pointerup", { bubbles: true }));
+  page.clock.advance(1_000);
+  const again = await page.socket(2);
+  again.accept("person-1", roomView({ ...dj, current: first, volume: 30 }));
+  await until(() => slider(page)?.value === "30");
+  expect(again.actions).toEqual([]);
+});
+
+const third = { ...play({ title: "Third Song" }), play: "play-3" };
+const over = "That song is already over.";
+
+/** Skip on the first song, refused as stale. */
+async function staleSkip(viewFirst: boolean) {
+  const { page, socket } = await room({ ...dj, current: first });
+  const skip = await pressed(page, socket, "Skip");
+  if (viewFirst) show(socket, { ...dj, current: second });
+  reply(socket, skip?.command ?? "", "stale-play");
+  await until(() => playbackStatus(page)?.textContent === over);
+  return { page, socket };
+}
+
+/** Shows the view and waits for the page to have drawn it. */
+async function moveTo(page: Tab, socket: StandInSocket, current: typeof first) {
+  show(socket, { ...dj, current });
+  await until(() => heading(page) === current.song.title);
+}
+
+test("a refusal that arrives after the next song stays until the song changes again", async () => {
+  const { page, socket } = await staleSkip(true);
+  show(socket, { ...dj, current: second, volume: 30 });
+  await until(() => slider(page)?.value === "30");
+  expect(playbackStatus(page)?.textContent).toBe(over);
+  await moveTo(page, socket, third);
+  expect(playbackStatus(page)?.textContent).toBe("");
+  await moveTo(page, socket, second); // gone for good
+  expect(playbackStatus(page)?.textContent).toBe("");
+});
+
+test("a refusal that arrives before the next song goes with it", async () => {
+  const { page, socket } = await staleSkip(false);
+  await moveTo(page, socket, second);
+  expect(playbackStatus(page)?.textContent).toBe("");
+  await moveTo(page, socket, first);
+  expect(playbackStatus(page)?.textContent).toBe("");
+});
+
+test("a refusal goes when nothing plays any more, or something plays again", async () => {
+  const { page, socket } = await staleSkip(false);
+  show(socket, dj);
+  await until(() => heading(page) === "Pick a song");
+  expect(playbackStatus(page)?.textContent).toBe("");
+  show(socket, { ...dj, pausedBecause: "owner" });
+  const resume = await pressed(page, socket, "Resume");
+  reply(socket, resume?.command ?? "", "not-paused");
+  await until(() => playbackStatus(page)?.textContent === "The music is already playing.");
+  await moveTo(page, socket, second);
+  expect(playbackStatus(page)?.textContent).toBe("");
+});
+
+const running = "Someone else started a vote. Choose below.";
+
+test.each(["before", "after"])(
+  "the vote-running line, the view %s it, goes with the vote",
+  async (order) => {
+    const { page, socket } = await room({ current: first });
+    offer(page)?.click();
+    const command = socket.actions[0]?.command ?? "";
+    if (order === "before") show(socket, voting());
+    reply(socket, command, "vote-running");
+    await until(() => playbackStatus(page)?.textContent === running);
+    if (order === "after") show(socket, voting());
+    await until(() => block(page, "Skip") !== null);
+    expect(playbackStatus(page)?.textContent).toBe(running);
+    // On a laptop the blocks are below the words.
+    const line = one(page, ".now .refused") as HTMLElement;
+    const blocks = one(page, ".vote") as HTMLElement;
+    expect(line.compareDocumentPosition(blocks)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    show(socket, { current: first, kept: { skip: 1, keep: 3 }, voteBlocked: "already-kept" });
+    await until(() => block(page, "Skip") === null);
+    expect(playbackStatus(page)?.textContent).toBe("");
+    show(socket, voting());
+    await until(() => block(page, "Skip") !== null);
+    expect(playbackStatus(page)?.textContent).toBe("");
+  },
+);
+
+test.each([
+  ["a ring", true, false],
+  ["no ring, as after a tap", false, true],
+])(
+  "the focus of a gone control with %s scrolls only for the keyboard",
+  async (_, isRinged, stays) => {
+    const { page, socket } = await room(voting({ mine: "keep" }));
+    const keep = block(page, "Keep") as HTMLElement;
+    keep.focus();
+    vi.spyOn(keep, "matches").mockImplementation((s) => s === ":focus-visible" && isRinged);
+    const title = one(page, "h1") as HTMLElement;
+    const focus = vi.spyOn(title, "focus");
+    show(socket, { current: first });
+    await until(() => block(page, "Keep") === null);
+    expect(focus.mock.calls).toEqual([[{ preventScroll: stays }]]);
+  },
+);

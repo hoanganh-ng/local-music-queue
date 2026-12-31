@@ -47,13 +47,16 @@ export function useMusicFocus() {
   // Read while drawing, when the control is still there.
   const active = document.activeElement;
   const held = active && side.current?.contains(active) ? active : null;
+  // A keyboard user is followed to where the focus goes. After a tap the page stays put.
+  const isRinged = held?.matches(":focus-visible") ?? false;
 
   useLayoutEffect(() => {
     const now = document.activeElement;
     // A focus that something else has taken meanwhile is left there.
     if (held === null || held.isConnected || (now && now !== document.body && now !== held)) return;
     const own = side.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    (own ?? side.current?.querySelector<HTMLElement>("h1"))?.focus();
+    const target = own ?? side.current?.querySelector<HTMLElement>("h1");
+    target?.focus({ preventScroll: !isRinged });
   });
 
   return side;

@@ -46,8 +46,9 @@ export function CurrentSong({ connection, view, environment }: Props) {
       )}
       <KeptLine kept={view.kept} />
       <OwnerControls connection={connection} view={view} environment={environment} />
-      <SkipVote connection={connection} view={view} environment={environment} />
+      {/* Above the vote, which its words may point to. */}
       <PlaybackLine connection={connection} view={view} />
+      <SkipVote connection={connection} view={view} environment={environment} />
       <VoteNews view={view} />
     </section>
   );
