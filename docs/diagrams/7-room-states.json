@@ -1,0 +1,228 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "States of a room",
+    "locale": "en",
+    "output": ".archify/diagrams/7-room-states.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/hoanganh-ng/local-music-queue",
+      "revision": "568066ef2e836b2541fa3637b1c9e5267518a0fc"
+    }
+  },
+  "mainPath": [
+    "reserved",
+    "offline",
+    "online",
+    "closing",
+    "closed"
+  ],
+  "states": [
+    {
+      "id": "reserved",
+      "type": "start",
+      "label": "Place reserved",
+      "sublabel": "not usable yet",
+      "detail": "The Registry holds a place and a code. Nobody can use the room yet.",
+      "sources": [
+        {
+          "path": "packages/core/src/usecases/start-room.ts",
+          "line": 68
+        }
+      ]
+    },
+    {
+      "id": "offline",
+      "type": "waiting",
+      "label": "Open, no speaker",
+      "sublabel": "people can add songs",
+      "detail": "Every new room starts here. No new song starts.",
+      "sources": [
+        {
+          "path": "packages/core/src/domain/room.ts",
+          "line": 290
+        }
+      ]
+    },
+    {
+      "id": "online",
+      "type": "active",
+      "label": "Open, speaker on",
+      "sublabel": "songs play",
+      "detail": "The owner's speaker is connected.",
+      "sources": [
+        {
+          "path": "packages/core/src/usecases/connect-player.ts",
+          "line": 16
+        }
+      ]
+    },
+    {
+      "id": "closing",
+      "type": "waiting",
+      "label": "Closing",
+      "sublabel": "changes nothing more",
+      "detail": "Pages and speaker are told that the room ended.",
+      "sources": [
+        {
+          "path": "packages/core/src/usecases/run-room-event.ts",
+          "line": 13
+        }
+      ]
+    },
+    {
+      "id": "closed",
+      "type": "success",
+      "label": "Closed",
+      "sublabel": "place free, data gone",
+      "detail": "A room ID is never used again.",
+      "sources": [
+        {
+          "path": "packages/core/src/usecases/finish-closing.ts",
+          "line": 9
+        }
+      ]
+    },
+    {
+      "id": "released",
+      "type": "failure",
+      "label": "Not started",
+      "sublabel": "place given back",
+      "detail": "The owner may try again, which makes a new room.",
+      "sources": [
+        {
+          "path": "packages/core/src/usecases/settle-start.ts",
+          "line": 11
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "reserved-offline",
+      "from": "reserved",
+      "to": "offline",
+      "label": "room created",
+      "detail": "The Registry publishes the room after seeing that it is live.",
+      "citations": [
+        {
+          "path": "packages/core/src/usecases/settle-start.ts",
+          "line": 12
+        }
+      ]
+    },
+    {
+      "id": "reserved-released",
+      "from": "reserved",
+      "to": "released",
+      "label": "room not created",
+      "detail": "The place goes back. If the first attempt stopped halfway, the Registry finishes it on its next wake-up.",
+      "citations": [
+        {
+          "path": "packages/core/src/usecases/settle-start.ts",
+          "line": 16
+        },
+        {
+          "path": "packages/core/src/usecases/wake-registry.ts",
+          "line": 7
+        }
+      ],
+      "variant": "security"
+    },
+    {
+      "id": "offline-online",
+      "from": "offline",
+      "to": "online",
+      "label": "speaker connects",
+      "detail": "Only the player paired with the owner is accepted.",
+      "citations": [
+        {
+          "path": "packages/core/src/usecases/connect-player.ts",
+          "line": 24
+        }
+      ]
+    },
+    {
+      "id": "online-offline",
+      "from": "online",
+      "to": "offline",
+      "label": "speaker disconnects",
+      "detail": "An old connection that was replaced cannot do this.",
+      "citations": [
+        {
+          "path": "packages/core/src/usecases/disconnect-player.ts",
+          "line": 6
+        }
+      ]
+    },
+    {
+      "id": "online-closing",
+      "from": "online",
+      "to": "closing",
+      "label": "owner ends it or 12 h idle",
+      "detail": "Also when the owner replaces or unpairs the player.",
+      "citations": [
+        {
+          "path": "packages/core/src/usecases/end-room.ts",
+          "line": 6
+        },
+        {
+          "path": "packages/core/src/domain/room-schedule.ts",
+          "line": 18
+        },
+        {
+          "path": "packages/core/src/usecases/unpair-player.ts",
+          "line": 8
+        }
+      ]
+    },
+    {
+      "id": "offline-closing",
+      "from": "offline",
+      "to": "closing",
+      "label": "same, or 4 h no speaker",
+      "detail": "The owner ends it, 12 hours pass without activity, the pairing ends, or the speaker stays away for 4 hours.",
+      "citations": [
+        {
+          "path": "packages/core/src/domain/room-schedule.ts",
+          "line": 21
+        },
+        {
+          "path": "packages/core/src/usecases/end-room.ts",
+          "line": 6
+        }
+      ]
+    },
+    {
+      "id": "closing-closed",
+      "from": "closing",
+      "to": "closed",
+      "label": "place released",
+      "detail": "The Registry releases the place first, then the room deletes its data. If that fails, the room tries again later.",
+      "citations": [
+        {
+          "path": "packages/core/src/usecases/finish-closing.ts",
+          "line": 14
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Nothing stays half done",
+      "items": [
+        "A saved wake-up finishes a start or an ending that stopped halfway."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "In round 1",
+      "items": [
+        "These rules are built, not yet on Cloudflare.",
+        "Replacing or unpairing a player comes in round 2."
+      ]
+    }
+  ]
+}
