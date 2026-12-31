@@ -29,6 +29,8 @@ pnpm install
 pnpm check
 ```
 
+Only deploying needs the Cloudflare account. Put its ID in `apps/cloud/.env`, which git ignores: `CLOUDFLARE_ACCOUNT_ID=<ID>`. `pnpm exec wrangler whoami` in `apps/cloud` shows it.
+
 ## Documents
 
 | Read | For |

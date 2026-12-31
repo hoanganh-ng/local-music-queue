@@ -134,7 +134,7 @@ Both reconnect with growing, slightly random delays of 1 to 30 seconds. Keep-ali
 |---|---|
 | Address | `https://music-queue.somestuffs.workers.dev`, kept in one setting |
 | Sign-in return address | the address plus `/auth/google/callback`; locally `http://localhost:8787/auth/google/callback` |
-| Cloudflare account | the Product Owner's second account, through the Wrangler profile `music-queue`, with its account ID in the project configuration |
+| Cloudflare account | the Product Owner's second account, through the Wrangler profile `music-queue`, with its account ID in the ignored file `apps/cloud/.env`, because the repository is public |
 | Google client ID | `41890163747-bbn3hoikqmiqij672eso84vaf411pmjh.apps.googleusercontent.com`, in the project configuration; not secret |
 | Google client secret, session key | Cloudflare secrets, typed in by the Product Owner. Locally in an ignored `.dev.vars` file. |
 

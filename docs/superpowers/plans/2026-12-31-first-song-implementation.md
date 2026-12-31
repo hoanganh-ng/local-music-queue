@@ -151,7 +151,7 @@ Every schema is a Valibot `variant` on `type` with a type of the same name. Unkn
 
 **Interfaces — Produces**
 
-- `wrangler.jsonc`: name `music-queue`, `account_id` of the account that `pnpm exec wrangler whoami` shows for profile `music-queue`, `compatibility_date` `2026-12-01`, `nodejs_compat` off, SQLite classes `RoomObject` (`ROOMS`) and `RegistryObject` (`REGISTRY`), vars `PUBLIC_URL` and `GOOGLE_CLIENT_ID` with the values in section 8 of the specification, required secrets `GOOGLE_CLIENT_SECRET` and `SESSION_KEY`.
+- `wrangler.jsonc`: name `music-queue`, no `account_id` (the Product Owner keeps it out of the public repository: it is `CLOUDFLARE_ACCOUNT_ID` in the ignored `apps/cloud/.env`), `compatibility_date` `2026-12-01`, `nodejs_compat` off, SQLite classes `RoomObject` (`ROOMS`) and `RegistryObject` (`REGISTRY`), vars `PUBLIC_URL` and `GOOGLE_CLIENT_ID` with the values in section 8 of the specification, required secrets `GOOGLE_CLIENT_SECRET` and `SESSION_KEY`.
 - `createRoomStorage(storage: DurableObjectStorage): RoomStore & { load(): RoomRecord | null }`
 - `createRegistryStorage(storage: DurableObjectStorage): RegistryStore`
 - `RoomObject` RPC methods: `create`, `isLive`, `letIn`, `close`, exactly `RoomSteps`. `RegistryObject` RPC method: `releasePlace`. The one Registry is `REGISTRY.idFromName("registry")`; a room is `ROOMS.idFromName(roomId)`.
