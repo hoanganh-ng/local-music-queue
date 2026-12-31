@@ -192,7 +192,7 @@ test("dismissing while the speaker is still looking lets the person ask again at
   expect(connection.state.lookup).toBeNull();
   expect(connection.state.unanswered).toEqual([]);
   connection.ask(LINK);
-  expect(socket().actions.map((sent) => sent.type)).toEqual(["ask-link", "ask-link"]);
+  expect(socket().actions.map((sent) => sent.type)).toEqual(["find", "find"]);
   const second = socket().actions[1];
   accept(socket(), first);
   socket().tell({ type: "results", lookup: first?.command ?? "", videos: [video()] });
@@ -278,7 +278,7 @@ test("a link the room would not accept is never sent", () => {
   socket().accept();
   connection.ask(`${LINK}&x=${"a".repeat(2048)}`);
   expect(socket().sent).toEqual([]);
-  expect(connection.state.refused).toEqual({ action: "ask-link", reason: "link-too-long" });
+  expect(connection.state.refused).toEqual({ action: "find", reason: "search-too-long" });
 });
 
 test("a lookup without an answer for 15 seconds fails and is not asked again", () => {
@@ -418,7 +418,7 @@ test("a deliberate action while waiting to reconnect goes at once", () => {
   connection.ask(LINK);
   expect(sockets).toHaveLength(2);
   socket(2).accept();
-  expect(socket(2).actions).toMatchObject([{ type: "ask-link", link: LINK }]);
+  expect(socket(2).actions).toMatchObject([{ type: "find", text: LINK }]);
 });
 
 test("a person the room does not know is not tried again", () => {
@@ -462,4 +462,50 @@ test("wake() leaves a connection that is still opening alone", () => {
   expect(socket(2).sent).toEqual([]);
   expect(socket(2).isClosed).toBe(false);
   expect(sockets).toHaveLength(2);
+});
+
+test("a move lost with the connection is repeated once with the same command", () => {
+  const { connection, clock, socket } = open();
+  socket().accept();
+  connection.move("entry-1", 2);
+  connection.move("entry-2", 0); // one move at a time
+  const [first] = socket(1).actions;
+  expect(socket(1).actions).toEqual([
+    { type: "move-song", command: expect.any(String), entry: "entry-1", toIndex: 2 },
+  ]);
+  socket(1).drop(1011);
+  clock.advance(1_000);
+  socket(2).accept();
+  socket(2).tell({ type: "room", view: roomView() as never });
+  expect(socket(2).actions).toEqual([first]);
+  accept(socket(2), first);
+  expect(connection.state.arranged).toEqual({ action: "move-song", entry: "entry-1" });
+  connection.move("entry-2", 0);
+  expect(connection.state.arranged).toBeNull();
+});
+
+test("a second remove of the same song is not sent, one of another song is", () => {
+  const { connection, socket } = open();
+  socket().accept();
+  connection.remove("entry-1");
+  connection.remove("entry-1");
+  connection.remove("entry-2");
+  const sent = socket().actions;
+  expect(sent).toMatchObject([
+    { type: "remove-song", entry: "entry-1" },
+    { type: "remove-song", entry: "entry-2" },
+  ]);
+  accept(socket(), sent[0]);
+  expect(connection.state.arranged).toEqual({ action: "remove-song", entry: "entry-1" });
+});
+
+test("closing the results keeps a refusal about the queue", () => {
+  const { connection, socket } = open();
+  socket().accept();
+  connection.remove("entry-1");
+  const command = socket().actions[0]?.command ?? "";
+  socket().tell({ type: "answer", command, refused: "not-waiting" });
+  connection.dismiss();
+  const refusal = { action: "remove-song", reason: "not-waiting", entry: "entry-1" };
+  expect(connection.state.refused).toEqual(refusal);
 });

@@ -1,5 +1,6 @@
 import { useRef, useState } from "preact/hooks";
 import { Modal } from "./modal.tsx";
+import { OpeningButton } from "./opening-button.tsx";
 import type { Refusal } from "./page-actions.ts";
 import type { RoomConnection } from "./room-connection.ts";
 import { wordsFor } from "./wording.ts";
@@ -18,10 +19,7 @@ export function EndRoom({ connection }: { connection: RoomConnection }) {
   };
   return (
     <div class="leave">
-      <span>Done for today?</span>
-      <button type="button" class="btn" ref={opener} onClick={open}>
-        End room
-      </button>
+      <OpeningButton icon="end" words="End room" opener={opener} onClick={open} />
       <Modal isOpen={isOpen} heading="End this room?" opener={opener} close={() => setOpen(false)}>
         <p>The music stops and the room is removed for everyone. Waiting songs are lost.</p>
         {isNews && (

@@ -14,7 +14,16 @@ export const ToPlayer = v.variant("type", [
     volume,
   }),
   v.object({ type: v.literal("resolve"), lookup: id, videoId }),
-  v.object({ type: v.literal("search"), lookup: id, text: v.string() }),
+  v.object({
+    type: v.literal("search"),
+    lookup: id,
+    text: v.pipe(
+      v.string(),
+      v.minLength(1),
+      v.maxLength(200),
+      v.check((text) => !/\p{Cc}/u.test(text)),
+    ),
+  }),
   v.object({ type: v.literal("find-mix"), lookup: id, seed: videoId }),
   roomEnded,
   v.object({ type: v.literal("received"), report: sequence }),

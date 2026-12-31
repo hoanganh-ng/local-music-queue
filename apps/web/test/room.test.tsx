@@ -30,10 +30,10 @@ function show(socket: StandInSocket, changes: Record<string, unknown>) {
   socket.tell({ type: "room", view: roomView(changes) as View as never });
 }
 
-/** Sends a link and answers its ID. */
-async function ask(page: Tab, socket: StandInSocket) {
+/** Sends words or a link and answers the lookup's ID. */
+async function ask(page: Tab, socket: StandInSocket, text = link) {
   const before = socket.actions.length;
-  await page.submit("Add a song", link, "Find");
+  await page.submit("Add a song", text, "Search");
   await until(() => socket.actions.length > before);
   return socket.actions.at(-1)?.command ?? "";
 }
@@ -84,7 +84,7 @@ test("sign in, open a link, join, paste, add, and see the song waiting", async (
   socket.accept("person-1", roomView({ waiting: [theirs] }));
 
   const lookup = await ask(page, socket);
-  expect(socket.actions[0]).toMatchObject({ type: "ask-link", link });
+  expect(socket.actions[0]).toMatchObject({ type: "find", text: link });
   socket.tell({ type: "answer", command: lookup, refused: null });
   socket.tell({ type: "results", lookup, videos: [video("My Song")] });
   await until(() => page.button("Add") !== undefined);
@@ -190,7 +190,7 @@ test("a refused link is explained in the panel", async () => {
   const status = one(page, '.field [role="status"]');
   expect(status?.textContent).toBe("");
   const command = await ask(page, socket);
-  await until(() => panel(page).includes("Looking up the song…"));
+  await until(() => panel(page).includes("Searching…"));
   expect(page.button("Close")).toBeDefined();
   socket.tell({ type: "answer", command, refused: "not-a-video-link" });
   await until(() => panel(page).includes("That is not a link to a YouTube video."));
@@ -202,17 +202,17 @@ test("a lookup that fails or finds nothing is explained in the panel", async () 
   const first = await ask(page, socket);
   socket.tell({ type: "answer", command: first, refused: null });
   socket.tell({ type: "lookup-failed", lookup: first, reason: "player-failed" });
-  await until(() => panel(page).includes("The speaker could not look up that song."));
+  await until(() => panel(page).includes("The speaker could not search. Try again."));
   const second = await ask(page, socket);
   socket.tell({ type: "results", lookup: second, videos: [] });
   await until(() => panel(page).includes("Nothing was found."));
 });
 
-test("Find is off while a lookup is unanswered, and the field keeps its text", async () => {
+test("Search is off while a lookup is unanswered, and the field keeps its text", async () => {
   const { page, socket } = await room();
   await ask(page, socket);
-  await until(() => page.button("Find")?.getAttribute("aria-disabled") === "true");
-  expect(page.button("Find")?.disabled).toBe(false);
+  await until(() => page.button("Search")?.getAttribute("aria-disabled") === "true");
+  expect(page.button("Search")?.disabled).toBe(false);
   field(page)?.closest("form")?.requestSubmit();
   show(socket, { waiting: [song("Other", "Minh")] });
   await until(() => queue(page).length === 1);
@@ -230,7 +230,79 @@ test("finding another link replaces the results, typing alone does not", async (
   expect(rows(page)).toHaveLength(1);
   await ask(page, socket);
   await until(() => rows(page).length === 0);
-  expect(panel(page)).toContain("Looking up the song…");
+  expect(panel(page)).toContain("Searching…");
+});
+
+test("words are sent as typed and ten results can be added one after another", async () => {
+  const { page, socket } = await room();
+  const videos = Array.from({ length: 10 }, (_, n) => video(`Bài ${n + 1}`, `A1b2C3d4E_${n}`));
+  const lookup = await ask(page, socket, "sơn tùng");
+  expect(socket.actions[0]).toMatchObject({ type: "find", text: "sơn tùng" });
+  socket.tell({ type: "answer", command: lookup, refused: null });
+  socket.tell({ type: "results", lookup, videos });
+  await until(() => rows(page).length === 10);
+  for (const title of ["Bài 1", "Bài 3"]) {
+    named(page, `Add ${title}`)?.click();
+    await until(() => socket.actions.at(-1)?.type === "add-song");
+    answerAdd(socket);
+    await until(() => named(page, `Added ${title}`) !== undefined);
+  }
+  const added = socket.actions.flatMap((each) => (each.type === "add-song" ? [each.videoId] : []));
+  expect(added).toEqual(["A1b2C3d4E_0", "A1b2C3d4E_2"]);
+  expect(rows(page)).toHaveLength(10);
+  expect(named(page, "Added Bài 1")).toBeDefined();
+  expect(named(page, "Add Bài 2")).toBeDefined();
+});
+
+test("a search without results says that live streams are left out", async () => {
+  const { page, socket } = await room();
+  const lookup = await ask(page, socket, "lofi radio");
+  socket.tell({ type: "answer", command: lookup, refused: null });
+  socket.tell({ type: "results", lookup, videos: [] });
+  await until(() => panel(page) === "Nothing was found. Live streams are left out.");
+  expect(page.button("Close")).toBeDefined();
+});
+
+test("a new search replaces the results of the last one", async () => {
+  const { page, socket } = await room();
+  await found(page, socket, [video("Old One"), video("Old Two", "B1b2C3d4E_5")]);
+  const lookup = await ask(page, socket, "something else");
+  await until(() => panel(page).includes("Searching…"));
+  expect(rows(page)).toEqual([]);
+  socket.tell({ type: "answer", command: lookup, refused: null });
+  socket.tell({ type: "results", lookup, videos: [video("New One", "C1b2C3d4E_5")] });
+  await until(() => rows(page).length === 1);
+  expect(page.root.querySelector(".results")?.textContent).not.toContain("Old");
+});
+
+/** A screen of which the on-screen keyboard can take a part. */
+function screen(height: number) {
+  return Object.assign(new EventTarget(), { height, scale: 1 });
+}
+
+test("the results are told how much of the screen the keyboard leaves", async () => {
+  const seen = screen(800);
+  vi.stubGlobal("visualViewport", seen);
+  const { page, socket } = await room();
+  const height = () => document.documentElement.style.getPropertyValue("--seen");
+  expect(height()).toBe("");
+  await found(page, socket);
+  await until(() => height() === "800px");
+  seen.height = 420;
+  seen.dispatchEvent(new Event("resize"));
+  expect(height()).toBe("420px");
+  // Zooming in shows less of the page, but takes none of the screen away.
+  Object.assign(seen, { height: 210, scale: 2 });
+  seen.dispatchEvent(new Event("resize"));
+  expect(height()).toBe("420px");
+  await page.click("Close");
+  await until(() => height() === "");
+  vi.unstubAllGlobals();
+});
+
+test("the words about searching", () => {
+  expect(wordsFor("search-again")).toBe("Search again, then add the song.");
+  expect(wordsFor("too-many-lookups")).toBe("Too many searches. Wait a minute.");
 });
 
 test("at the limit Add is off and the page says why", async () => {
@@ -254,7 +326,7 @@ test("the song that fills the limit keeps the focus on its button", async () => 
   expect(document.activeElement).toBe(button);
   expect(button?.disabled).toBe(false);
   answerAdd(socket);
-  await until(() => button?.textContent === "Added");
+  await until(() => button?.title === "Added");
   expect(document.activeElement).toBe(button);
   expect(button?.disabled).toBe(false);
 });
@@ -270,6 +342,10 @@ test("a refusal at the limit names the room's number", async () => {
 
 test("the words for the limit name no number, which only the room knows", () => {
   expect(wordsFor("limit-reached")).not.toMatch(/\d/);
+});
+
+test("too long a search is told to use fewer words", () => {
+  expect(wordsFor("search-too-long")).toBe("That is too long. Use fewer words.");
 });
 
 test("a refusal shows at its song's row", async () => {
@@ -308,8 +384,8 @@ test("a queue that had the focus hands it to the field", async () => {
 const isOff = (page: Tab) => [
   field(page)?.readOnly,
   field(page)?.getAttribute("aria-disabled"),
-  page.button("Find")?.getAttribute("aria-disabled"),
-  field(page)?.disabled || page.button("Find")?.disabled,
+  page.button("Search")?.getAttribute("aria-disabled"),
+  field(page)?.disabled || page.button("Search")?.disabled,
 ];
 
 test("adding is not available while the speaker is away or the connection is lost", async () => {
@@ -319,26 +395,28 @@ test("adding is not available while the speaker is away or the connection is los
   show(socket, {});
   await until(() => field(page)?.readOnly === false);
   expect(isOff(page)).toEqual([false, null, null, false]);
-  expect(field(page)?.placeholder).toBe("Paste a YouTube link");
-  expect([field(page)?.type, field(page)?.inputMode]).toEqual(["text", "url"]);
+  expect(field(page)?.placeholder).toBe("Search or paste a link");
+  expect(field(page)?.type).toBe("text");
+  expect(field(page)?.getAttribute("enterkeyhint")).toBe("search");
+  expect(field(page)?.hasAttribute("inputmode")).toBe(false);
   socket.drop();
   await until(() => field(page)?.readOnly === true);
   expect(isOff(page)).toEqual([true, "true", "true", false]);
 });
 
-test.each(["Add a song", "Find"])("%s keeps the focus when the speaker goes", async (which) => {
+test.each(["Add a song", "Search"])("%s keeps the focus when the speaker goes", async (which) => {
   const { page, socket } = await room();
   const input = field(page);
   if (input == null) throw new Error("No field");
   input.value = link;
-  const held = which === "Find" ? page.button("Find") : input;
+  const held = which === "Search" ? page.button("Search") : input;
   held?.focus();
   show(socket, { isSpeakerOnline: false });
   await until(() => input.placeholder === "Not available right now");
   expect(document.activeElement).toBe(held);
   expect(isOff(page)[3]).toBe(false);
   input.closest("form")?.requestSubmit();
-  page.button("Find")?.click();
+  page.button("Search")?.click();
   expect(socket.actions).toEqual([]);
 });
 
@@ -535,7 +613,7 @@ test("controls that do not work yet are absent", async () => {
   const names = [...page.root.querySelectorAll("button, input")].map(
     (each) => each.getAttribute("aria-label") ?? each.textContent,
   );
-  for (const absent of ["Skip", "Pause", "Remove", "Unpair", "Search", "Move"]) {
+  for (const absent of ["Skip", "Pause", "Unpair"]) {
     expect(names.filter((name) => name?.includes(absent))).toEqual([]);
   }
   expect(page.root.querySelector('input[type="range"], [role="switch"]')).toBeNull();
@@ -567,6 +645,49 @@ test("the owner ends the room after confirming, and can try again when refused",
   expect(one(page, "dialog[open]")?.textContent).not.toContain("went wrong");
   await page.click("End room", "dialog");
   expect(socket.actions).toHaveLength(2);
+});
+
+/** A button by the name a screen reader gives it. */
+const named = (page: Tab, name: string) =>
+  [...page.root.querySelectorAll("button")].find(
+    (each) => (each.getAttribute("aria-label") ?? each.textContent) === name,
+  );
+/** Its name, its tooltip and whether it shows an icon. */
+const iconOf = (page: Tab, name: string) => {
+  const button = named(page, name);
+  return [
+    button !== undefined,
+    button?.getAttribute("title"),
+    button?.querySelector("svg") != null,
+  ];
+};
+
+test("icon buttons keep their names", async () => {
+  const { page, socket } = await room(owner);
+  expect(iconOf(page, "Search")).toEqual([true, "Search", true]);
+  // These open to show their words, so they need no tooltip.
+  expect(iconOf(page, "Invite")).toEqual([true, null, true]);
+  expect(iconOf(page, "End room")).toEqual([true, null, true]);
+  expect(page.text()).not.toContain("Done for today?");
+  await ask(page, socket);
+  const lookup = socket.actions.at(-1)?.command ?? "";
+  socket.tell({ type: "answer", command: lookup, refused: null });
+  socket.tell({ type: "results", lookup, videos: [video("My Song")] });
+  await until(() => rows(page).length === 1);
+  expect(iconOf(page, "Close")).toEqual([true, "Close", true]);
+  expect(iconOf(page, "Add My Song")).toEqual([true, "Add", true]);
+  named(page, "Add My Song")?.click();
+  await until(() => socket.actions.at(-1)?.type === "add-song");
+  answerAdd(socket);
+  await until(() => named(page, "Added My Song") !== undefined);
+  expect(iconOf(page, "Added My Song")).toEqual([true, "Added", true]);
+});
+
+test("the words of an opening button are not read twice", async () => {
+  const { page } = await room();
+  const button = named(page, "Invite");
+  expect(button?.getAttribute("aria-label")).toBe("Invite");
+  expect(button?.querySelector('[aria-hidden="true"]:not(svg)')?.textContent).toBe("Invite");
 });
 
 test("Invite shows the code and copies the link", async () => {
@@ -629,4 +750,365 @@ test("new songs pop in and moved ones slide, unless motion is reduced", async ()
   await until(() => queue(page).length === 1);
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(animate).not.toHaveBeenCalled();
+});
+
+const arranging = {
+  role: "owner",
+  actions: ["search", "add-song", "remove-any-song", "move-song", "end-room"],
+};
+/** A waiting song the person may remove. */
+const mayGo = (title: string, addedBy: string | null = "Minh") => ({
+  ...song(title, addedBy),
+  canRemove: true,
+});
+const [alpha, beta, gamma] = [mayGo("Alpha"), mayGo("Beta"), mayGo("Gamma")];
+const three = [alpha, beta, gamma];
+const sent = (socket: StandInSocket) =>
+  socket.actions.filter((each) => each.type === "remove-song" || each.type === "move-song");
+const names = (page: Tab, inside = ".queue button") =>
+  [...page.root.querySelectorAll(inside)].map((each) => each.getAttribute("aria-label"));
+const queueStatus = (page: Tab) => one(page, '.list section [role="status"]');
+const said = (page: Tab) => queueStatus(page)?.textContent ?? "";
+const off = (page: Tab, name: string) => named(page, name)?.getAttribute("aria-disabled");
+const focused = () => document.activeElement?.getAttribute("aria-label");
+
+/** Focuses and presses, as a keyboard does, and answers the command the page sent. */
+async function press(page: Tab, socket: StandInSocket, name: string) {
+  const before = sent(socket).length;
+  named(page, name)?.focus();
+  named(page, name)?.click();
+  await until(() => sent(socket).length > before);
+  return sent(socket).at(-1)?.command ?? "";
+}
+
+function reply(socket: StandInSocket, command: string, refused: string | null = null) {
+  socket.tell({ type: "answer", command, refused });
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+test("a guest can remove only what the room says", async () => {
+  const { page } = await room({ waiting: [mayGo("Mine", "Anh"), song("Theirs", "Minh")] });
+  expect(names(page)).toEqual(["Remove Mine"]);
+  expect(iconOf(page, "Remove Mine")).toEqual([true, "Remove", true]);
+});
+
+test("removing sends the entry, and the focus goes to the next song", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  const status = queueStatus(page);
+  expect(status?.textContent).toBe("");
+  const command = await press(page, socket, "Remove Beta");
+  expect(sent(socket)).toMatchObject([{ type: "remove-song", entry: "entry-Beta" }]);
+  show(socket, { ...arranging, waiting: [alpha, gamma] });
+  reply(socket, command);
+  await until(() => said(page) === "Removed Beta.");
+  expect(focused()).toBe("Remove Gamma");
+  expect(queueStatus(page)).toBe(status);
+  expect(status?.querySelector("p")?.className).toBe("spoken");
+});
+
+test("an answer before the new view says the same and keeps the focus", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  const removal = await press(page, socket, "Remove Alpha");
+  reply(socket, removal);
+  await settle();
+  expect(said(page)).toBe(""); // the song is still shown
+  show(socket, { ...arranging, waiting: [beta, gamma] });
+  await until(() => said(page) === "Removed Alpha.");
+  expect(focused()).toBe("Remove Beta");
+
+  const move = await press(page, socket, "Move Gamma up");
+  reply(socket, move);
+  await settle();
+  expect(said(page)).toBe(""); // not the old place
+  show(socket, { ...arranging, waiting: [gamma, beta] });
+  await until(() => said(page) === "Gamma, now 1st in line.");
+  expect(focused()).toBe("Move Gamma up");
+});
+
+test("what was said does not change when the queue changes later", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  const command = await press(page, socket, "Move Gamma up");
+  show(socket, { ...arranging, waiting: [alpha, gamma, beta] });
+  reply(socket, command);
+  await until(() => said(page) === "Gamma, now 2nd in line.");
+  show(socket, { ...arranging, waiting: [gamma, beta] });
+  await until(() => queue(page).length === 2);
+  expect(said(page)).toBe("Gamma, now 2nd in line.");
+});
+
+test("removing the last song puts the focus on the heading", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: [alpha] });
+  const command = await press(page, socket, "Remove Alpha");
+  show(socket, arranging);
+  reply(socket, command);
+  await until(() => said(page) === "Removed Alpha.");
+  expect(document.activeElement?.textContent).toBe("Up next");
+});
+
+test("the owner moves a song with the arrows, and the focus stays on the arrow", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  const command = await press(page, socket, "Move Gamma up");
+  expect(sent(socket)).toMatchObject([{ type: "move-song", entry: "entry-Gamma", toIndex: 1 }]);
+  const arrow = document.activeElement;
+  show(socket, { ...arranging, waiting: [alpha, gamma, beta] });
+  reply(socket, command);
+  await until(() => said(page) === "Gamma, now 2nd in line.");
+  expect(document.activeElement).toBe(arrow);
+  await press(page, socket, "Move Gamma down");
+  expect(sent(socket).at(-1)).toMatchObject({ entry: "entry-Gamma", toIndex: 2 });
+});
+
+test("a second press before the answer sends nothing", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  await press(page, socket, "Move Gamma up");
+  await until(() => off(page, "Move Beta up") === "true");
+  named(page, "Move Gamma up")?.click();
+  named(page, "Move Beta up")?.click();
+  named(page, "Remove Alpha")?.click();
+  named(page, "Remove Alpha")?.click();
+  expect(sent(socket).map((each) => each.type)).toEqual(["move-song", "remove-song"]);
+});
+
+test("the first song cannot go up nor the last down, and a lone song has no arrows", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  expect(names(page)).toEqual(
+    ["Alpha", "Beta", "Gamma"].flatMap((title) => [
+      `Move ${title} up`,
+      `Move ${title} down`,
+      `Remove ${title}`,
+    ]),
+  );
+  expect(iconOf(page, "Move Alpha up")).toEqual([true, "Move up", true]);
+  expect(iconOf(page, "Move Alpha down")).toEqual([true, "Move down", true]);
+  expect([off(page, "Move Alpha up"), off(page, "Move Gamma down")]).toEqual(["true", "true"]);
+  expect([off(page, "Move Alpha down"), off(page, "Move Gamma up")]).toEqual([null, null]);
+  named(page, "Move Alpha up")?.click();
+  named(page, "Move Gamma down")?.click();
+  expect(sent(socket)).toEqual([]);
+  show(socket, { ...arranging, waiting: [alpha] });
+  await until(() => queue(page).length === 1);
+  expect(names(page)).toEqual(["Remove Alpha"]);
+});
+
+test("an automatic song has no arrows", async () => {
+  // The room keeps at most one, and only when nobody's song waits. The page need not know that.
+  const { page } = await room({ ...arranging, waiting: [mayGo("Alpha"), mayGo("Picked", null)] });
+  expect(names(page)).toEqual([
+    "Move Alpha up",
+    "Move Alpha down",
+    "Remove Alpha",
+    "Remove Picked",
+  ]);
+});
+
+test.each([
+  ["not-waiting", "That song is no longer waiting."],
+  ["auto-pick", "Automatic songs cannot be moved."],
+])("a refused move says %s above the queue", async (reason, words) => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  const command = await press(page, socket, "Move Beta up");
+  reply(socket, command, reason);
+  await until(() => said(page) === words);
+  expect(queueStatus(page)?.querySelector("p")?.className).toBe("refused");
+});
+
+test("a song that has just started is said to be no longer waiting", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  const command = await press(page, socket, "Remove Alpha");
+  show(socket, { ...arranging, current: play({ title: "Alpha" }), waiting: [beta, gamma] });
+  reply(socket, command, "not-waiting");
+  await until(() => said(page) === "That song is no longer waiting.");
+  expect(rows(page)).toEqual([]);
+  expect(panel(page)).toBe("");
+  expect(page.button("Close")).toBeUndefined();
+  expect(list(page)?.inert).toBe(false);
+  expect(focused()).toBe("Remove Beta");
+  // It goes with the next action.
+  await press(page, socket, "Remove Beta");
+  await until(() => said(page) === "");
+});
+
+test("the focus stays in the list when someone else removes the row", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  named(page, "Move Beta down")?.focus();
+  show(socket, { ...arranging, waiting: [alpha, gamma] });
+  await until(() => queue(page).length === 2);
+  expect(focused()).toBe("Move Gamma down");
+  // The row at the end has gone, so the focus goes to the new last one.
+  show(socket, { ...arranging, waiting: [beta, alpha] });
+  await until(() => queue(page)[0]?.startsWith("Beta") === true);
+  expect(focused()).toBe("Move Alpha down");
+  // A lone song has no arrows.
+  show(socket, { ...arranging, waiting: [alpha] });
+  await until(() => queue(page).length === 1);
+  expect(document.activeElement?.textContent).toBe("Up next");
+});
+
+test("a focus outside the queue is left where it is", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  page.button("Invite")?.focus();
+  show(socket, { ...arranging, waiting: [beta] });
+  await until(() => queue(page).length === 1);
+  expect(document.activeElement).toBe(page.button("Invite"));
+});
+
+test("the queue cannot be arranged while the connection is lost", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  const all = () => [...page.root.querySelectorAll(".queue button")];
+  const offCount = () => all().filter((each) => each.getAttribute("aria-disabled") === "true");
+  show(socket, { ...arranging, waiting: three, isSpeakerOnline: false });
+  await until(() => warning(page).includes("The speaker is offline"));
+  expect(offCount()).toHaveLength(2); // the two ends
+  socket.drop();
+  await until(() => offCount().length === 9);
+  expect(all().some((each) => (each as HTMLButtonElement).disabled)).toBe(false);
+  for (const each of all()) (each as HTMLButtonElement).click();
+  page.clock.advance(1_000);
+  const next = await page.socket(2);
+  next.accept("person-1", roomView({ ...arranging, waiting: three }));
+  await until(() => offCount().length === 2);
+  expect(sent(next)).toEqual([]);
+});
+
+/** A click as a browser reports it: `detail` counts a quick series, and is 0 for a key. */
+function clicked(page: Tab, name: string, detail: number) {
+  named(page, name)?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail }));
+}
+
+test("a quick second click does not remove the song that moved under the pointer", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  clicked(page, "Remove Beta", 1);
+  show(socket, { ...arranging, waiting: [alpha, gamma] });
+  await until(() => queue(page).length === 2);
+  reply(socket, sent(socket)[0]?.command ?? "");
+  clicked(page, "Remove Gamma", 2);
+  clicked(page, "Remove Gamma", 3);
+  expect(sent(socket)).toMatchObject([{ entry: "entry-Beta" }]);
+  clicked(page, "Remove Gamma", 1);
+  expect(sent(socket)).toMatchObject([{ entry: "entry-Beta" }, { entry: "entry-Gamma" }]);
+});
+
+test("a quick second click on an arrow does not move the displaced song back", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  clicked(page, "Move Gamma up", 1);
+  show(socket, { ...arranging, waiting: [alpha, gamma, beta] });
+  reply(socket, sent(socket)[0]?.command ?? "");
+  await until(() => said(page) === "Gamma, now 2nd in line.");
+  // Beta's arrow is now where Gamma's was.
+  clicked(page, "Move Beta up", 2);
+  expect(sent(socket)).toHaveLength(1);
+});
+
+test("key presses one after another all count", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  clicked(page, "Move Gamma up", 0);
+  show(socket, { ...arranging, waiting: [alpha, gamma, beta] });
+  reply(socket, sent(socket)[0]?.command ?? "");
+  await until(() => off(page, "Move Gamma up") === null);
+  clicked(page, "Move Gamma up", 0);
+  clicked(page, "Remove Alpha", 0);
+  clicked(page, "Remove Beta", 0);
+  expect(sent(socket)).toHaveLength(4);
+});
+
+/** A key going down on the focused button. Unless the page stops it, a browser presses the button. */
+function keyDown(key: string, repeat: boolean) {
+  const button = document.activeElement as HTMLButtonElement;
+  const event = new KeyboardEvent("keydown", { key, repeat, bubbles: true, cancelable: true });
+  const isAllowed = button.dispatchEvent(event);
+  if (isAllowed && key === "Enter") button.click();
+  return isAllowed;
+}
+
+test("holding Enter on Remove removes one song", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  named(page, "Remove Alpha")?.focus();
+  keyDown("Enter", false);
+  await until(() => sent(socket).length === 1);
+  show(socket, { ...arranging, waiting: [beta, gamma] });
+  reply(socket, sent(socket)[0]?.command ?? "");
+  await until(() => focused() === "Remove Beta");
+  keyDown("Enter", true);
+  keyDown("Enter", true);
+  expect(sent(socket)).toHaveLength(1);
+});
+
+test("a held key presses a row's button once, and a held Tab still moves on", async () => {
+  const { page } = await room({ ...arranging, waiting: three });
+  for (const name of ["Move Beta up", "Move Beta down", "Remove Beta"]) {
+    named(page, name)?.focus();
+    expect([keyDown("Enter", true), keyDown(" ", true)]).toEqual([false, false]);
+    expect([keyDown(" ", false), keyDown("Tab", true)]).toEqual([true, true]);
+  }
+});
+
+test("an accepted removal does not take back the refusal of an earlier one", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  const first = await press(page, socket, "Remove Alpha");
+  const second = await press(page, socket, "Remove Beta");
+  show(socket, { ...arranging, waiting: [gamma] });
+  reply(socket, first, "not-waiting");
+  await until(() => said(page) === "That song is no longer waiting.");
+  reply(socket, second);
+  await until(() => said(page).includes("Removed Beta."));
+  const lines = [...(queueStatus(page)?.querySelectorAll("p") ?? [])];
+  expect(lines.map((line) => [line.className, line.textContent])).toEqual([
+    ["refused", "That song is no longer waiting."],
+    ["spoken", "Removed Beta."],
+  ]);
+  // The next action takes the refusal with it.
+  await press(page, socket, "Remove Gamma");
+  await until(() => said(page) === "");
+});
+
+test.each([
+  ["the next one further on", ["mine", "theirs", "mine", "theirs"], 0, "Remove 3"],
+  ["the nearest one before", ["mine", "theirs", "mine", "theirs", "mine"], 4, "Remove 3"],
+  ["the nearest, not the first", ["mine", "mine", "theirs", "mine", "theirs"], 3, "Remove 2"],
+])("after a removal the focus goes to %s", async (_, owners, gone, expected) => {
+  const waiting = owners.map((whose, at) =>
+    whose === "mine" ? mayGo(`${at + 1}`, "Anh") : song(`${at + 1}`, "Minh"),
+  );
+  const { page, socket } = await room({ waiting });
+  const command = await press(page, socket, `Remove ${gone + 1}`);
+  show(socket, { waiting: waiting.toSpliced(gone, 1) });
+  reply(socket, command);
+  await until(() => said(page) === `Removed ${gone + 1}.`);
+  expect(focused()).toBe(expected);
+});
+
+test("the heading and what the search says stay above the rows together", async () => {
+  const heights: (() => void)[] = [];
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(measure: () => void) {
+        heights.push(measure);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  let height = 90;
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(() => height);
+  const { page, socket } = await room({ ownWaiting: { count: 5, limit: 5 } });
+  const status = one(page, '.field [role="status"]');
+  await found(page, socket);
+  const top = one(page, ".results .stays");
+  expect(top?.querySelector(".head h2")).not.toBeNull();
+  expect(top?.querySelector('[role="status"]')).toBe(status);
+  expect(status?.textContent).toContain("You have 5 waiting.");
+  const padding = () => one(page, ".results")?.style.scrollPaddingTop;
+  await until(() => heights.length > 0);
+  heights.at(-1)?.();
+  expect(padding()).toBe("130px");
+  height = 130; // the line has wrapped
+  heights.at(-1)?.();
+  expect(padding()).toBe("170px");
+  await page.click("Close");
+  await until(() => rows(page).length === 0);
+  expect(one(page, '.field [role="status"]')).toBe(status);
+  expect(status?.closest(".field")?.lastElementChild?.getAttribute("style") ?? "").toBe("");
+  vi.unstubAllGlobals();
 });

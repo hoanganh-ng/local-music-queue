@@ -14,6 +14,7 @@ export type Scene = {
   readonly typed?: readonly [label: string, text: string];
   readonly press?: string; // a button's words
   readonly after?: readonly string[]; // buttons pressed after that one
+  readonly focus?: string; // the name of a button to hold the focus
   /** The room shows this as soon as the page connects, and its song pictures are real. */
   readonly view?: object;
   /** What the room answers to each message from the page. */

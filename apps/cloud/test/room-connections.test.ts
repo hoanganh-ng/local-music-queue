@@ -49,7 +49,7 @@ test("a pasted link becomes a playback command", async () => {
   const live = await liveRoom();
   await unload(live.id);
   live.page.socket.send(
-    JSON.stringify({ type: "ask-link", command: "ask-1", link: ` https://youtu.be/${videoId} ` }),
+    JSON.stringify({ type: "find", command: "ask-1", text: ` https://youtu.be/${videoId} ` }),
   );
   expect(await untilPage(live.page, "answer")).toEqual({
     type: "answer",
@@ -331,13 +331,132 @@ test("keep-alive is answered without a room event", async () => {
   expect(await untilRaw(live.player, KEEP_ALIVE.answer)).toBe(KEEP_ALIVE.answer);
 });
 
+test("find with words reaches the player as search and its results reach the page", async () => {
+  const live = await liveRoom();
+  live.page.socket.send(JSON.stringify({ type: "find", command: "words-1", text: "sơn tùng" }));
+  expect(await untilPage(live.page, "answer")).toEqual({
+    type: "answer",
+    command: "words-1",
+    refused: null,
+  });
+  expect(await untilPlayer(live.player, "search")).toEqual({
+    type: "search",
+    lookup: "words-1",
+    text: "sơn tùng",
+  });
+  live.player.socket.send(JSON.stringify({ type: "found", lookup: "words-1", videos: [found] }));
+  expect(await untilPage(live.page, "results")).toEqual({
+    type: "results",
+    lookup: "words-1",
+    videos: [found],
+  });
+});
+
+test("text that is only spaces is answered as try-again", async () => {
+  const live = await liveRoom();
+  live.page.socket.send(JSON.stringify({ type: "find", command: "empty-1", text: " \n " }));
+  expect(await untilPage(live.page, "answer")).toEqual({
+    type: "answer",
+    command: "empty-1",
+    refused: "try-again",
+  });
+});
+
+test("the owner moves and removes a waiting song, and every page sees the new order", async () => {
+  const live = await liveRoom();
+  if (live.guestPage === null) throw new Error("No guest page");
+  await addSong(live, live.page, videoOf(0), "play");
+  await addSong(live, live.page, videoOf(1), "one");
+  await addSong(live, live.page, videoOf(2), "two");
+  await addSong(live, live.page, videoOf(3), "three");
+  const before = await waitingOf(live.guestPage, 3);
+  const first = before[0];
+  const second = before[1];
+  const third = before[2];
+  if (first === undefined || second === undefined || third === undefined) {
+    throw new Error("Need three waiting songs");
+  }
+
+  live.page.socket.send(
+    JSON.stringify({ type: "move-song", command: "move-1", entry: third.entry, toIndex: 0 }),
+  );
+  // The view is sent before the answer, so it is read first.
+  expect(titlesOf(await waitingOf(live.page, 3))).toEqual([
+    third.song.title,
+    first.song.title,
+    second.song.title,
+  ]);
+  expect(await untilPage(live.page, "answer")).toEqual({
+    type: "answer",
+    command: "move-1",
+    refused: null,
+  });
+  expect(titlesOf(await waitingOf(live.guestPage, 3))).toEqual([
+    third.song.title,
+    first.song.title,
+    second.song.title,
+  ]);
+
+  // After the move the second waiting song is the one that was first.
+  live.page.socket.send(
+    JSON.stringify({ type: "remove-song", command: "remove-1", entry: first.entry }),
+  );
+  expect(titlesOf(await waitingOf(live.page, 2))).toEqual([third.song.title, second.song.title]);
+  expect(await untilPage(live.page, "answer")).toEqual({
+    type: "answer",
+    command: "remove-1",
+    refused: null,
+  });
+  expect(titlesOf(await waitingOf(live.guestPage, 2))).toEqual([
+    third.song.title,
+    second.song.title,
+  ]);
+});
+
+test("a guest's request to remove someone else's song is refused", async () => {
+  const live = await liveRoom();
+  if (live.guestPage === null) throw new Error("No guest page");
+  await addSong(live, live.page, videoOf(0), "play");
+  await addSong(live, live.page, videoOf(1), "wait");
+  const waiting = await waitingOf(live.guestPage, 1);
+  const song = waiting[0];
+  if (song === undefined) throw new Error("No waiting song");
+  live.guestPage.socket.send(
+    JSON.stringify({ type: "remove-song", command: "guest-remove", entry: song.entry }),
+  );
+  expect(await untilPage(live.guestPage, "answer")).toEqual({
+    type: "answer",
+    command: "guest-remove",
+    refused: "forbidden",
+  });
+  expect(
+    (await savedRoom(live.id)).record?.room.playback.queue.entries.map((entry) => entry.song.title),
+  ).toEqual([song.song.title]);
+});
+
+test("a song that has started can no longer be removed", async () => {
+  const live = await liveRoom();
+  await addSong(live, live.page, videoId, "play");
+  const current = (await savedRoom(live.id)).record?.room.playback.current;
+  if (current === null || current === undefined) throw new Error("Nothing playing");
+  live.page.socket.send(
+    JSON.stringify({ type: "remove-song", command: "late-remove", entry: current.entry.id }),
+  );
+  expect(await untilPage(live.page, "answer")).toEqual({
+    type: "answer",
+    command: "late-remove",
+    refused: "not-waiting",
+  });
+  expect((await savedRoom(live.id)).record?.room.playback.current?.entry.id).toBe(current.entry.id);
+});
+
 test("a refused link is answered without asking the player", async () => {
   const live = await liveRoom();
   live.page.socket.send(
     JSON.stringify({
-      type: "ask-link",
+      type: "find",
       command: "bad-1",
-      link: `https://www.youtube.com/shorts/${videoId}`,
+      text: `https://www.youtube.com/shorts/${videoId}`,
     }),
   );
   expect(await untilPage(live.page, "answer")).toEqual({
@@ -437,6 +556,19 @@ function songCount(view: { waiting: readonly unknown[]; current: unknown }) {
   return view.waiting.length + (view.current === null ? 0 : 1);
 }
 
+async function waitingOf(page: Page, count: number) {
+  for (;;) {
+    const message = await untilPage(page, "room");
+    if (message?.type === "room" && message.view.waiting.length === count) {
+      return message.view.waiting;
+    }
+  }
+}
+
+function titlesOf(waiting: readonly { song: { title: string } }[]) {
+  return waiting.map((song) => song.song.title);
+}
+
 /** The number of songs in each view this page gets, up to the first with this many. */
 async function countsUntil(page: Page, songs: number): Promise<number[]> {
   const counts: number[] = [];
@@ -459,7 +591,7 @@ async function addSong(live: Live, page: Page, id: string, command: string) {
 
 async function findSong(live: Live, page: Page, id: string, command: string) {
   const link = `https://youtu.be/${id}`;
-  page.socket.send(JSON.stringify({ type: "ask-link", command: `${command}-ask`, link }));
+  page.socket.send(JSON.stringify({ type: "find", command: `${command}-ask`, text: link }));
   const resolve = await untilPlayer(live.player, "resolve");
   if (resolve?.type !== "resolve") throw new Error("No resolve");
   const { lookup } = resolve;

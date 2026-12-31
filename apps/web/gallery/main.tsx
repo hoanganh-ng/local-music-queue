@@ -85,7 +85,7 @@ function act(shown: Scene, presses: readonly string[], tries = 50): void {
   const [press, ...rest] = presses;
   if (press === undefined) return;
   const button = [...document.querySelectorAll("button")].find(
-    (each) => each.textContent === press,
+    (each) => (each.title || each.textContent) === press,
   );
   if (button === undefined || button.disabled) {
     if (tries > 0) window.setTimeout(() => act(shown, presses, tries - 1), 40);
@@ -101,6 +101,13 @@ function act(shown: Scene, presses: readonly string[], tries = 50): void {
   window.setTimeout(() => act(shown, rest), 40);
 }
 
+/** Puts the keyboard's focus on a button, once there is one, as the Tab key would. */
+function focus(name: string, tries = 50): void {
+  const button = document.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
+  if (button !== null) button.focus();
+  else if (tries > 0) window.setTimeout(() => focus(name, tries - 1), 40);
+}
+
 const root = document.getElementById("app");
 if (root !== null && scene !== undefined) {
   // The app reads the address once, so it is set before the first draw.
@@ -113,4 +120,5 @@ if (root !== null && scene !== undefined) {
     root,
   );
   act(scene, [...(scene.press === undefined ? [] : [scene.press]), ...(scene.after ?? [])]);
+  if (scene.focus !== undefined) focus(scene.focus);
 }

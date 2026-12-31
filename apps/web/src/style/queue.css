@@ -73,6 +73,27 @@
   background: var(--card);
 }
 
+.acts {
+  display: flex;
+  flex: none;
+}
+
+/* Narrower than a round button elsewhere, to leave the title its room. */
+.queue .btn.round {
+  width: 44px;
+  /* The bar at the top stays put, and must not cover a button that takes the focus. */
+  scroll-margin: 160px 0 16px;
+}
+
+/* Apart from the arrows, so that it is not pressed by mistake. */
+.queue .btn[data-kind="down"] + .btn {
+  margin-left: 20px;
+}
+
+.head h2:focus {
+  scroll-margin-top: 160px;
+}
+
 .words {
   flex: 1;
   min-width: 0;
@@ -111,8 +132,7 @@
 .leave {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  justify-content: flex-end;
   margin-top: 56px;
   padding-top: 16px;
   border-top: 2px solid var(--card);
@@ -152,7 +172,8 @@ dialog .copy-link {
   }
 
   .head,
-  .none {
+  .none,
+  .list [role="status"] .refused {
     padding-inline: 8px;
   }
 
@@ -162,6 +183,33 @@ dialog .copy-link {
 
   .queue li:first-child .song-picture {
     width: 104px;
+  }
+
+  /* The arrows need the room: a small picture, and two lines for the title. */
+  .queue li.has-arrows {
+    gap: 8px;
+    padding-inline: 8px;
+  }
+
+  .queue li.has-arrows .song-picture {
+    width: 56px;
+    border-radius: 6px;
+  }
+
+  .queue li.has-arrows:first-child .song-picture {
+    border-top-left-radius: 18px;
+  }
+
+  .queue li.has-arrows:last-child .song-picture {
+    border-bottom-left-radius: 18px;
+  }
+
+  .queue li.has-arrows strong {
+    display: -webkit-box;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 
   /* So that both of a dialog's choices fit on one line. */

@@ -217,7 +217,7 @@ test("coming back to the page reconnects at once", async () => {
   const page = tab("/r/ABCDEF", joined);
   const socket = await page.socket();
   socket.accept();
-  await until(() => page.button("Find") !== undefined);
+  await until(() => page.button("Search") !== undefined);
   socket.drop();
   document.dispatchEvent(new Event("visibilitychange"));
   expect(page.sockets).toHaveLength(2);

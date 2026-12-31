@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { RESULTS_FROM_PLAYER } from "@lmq/core/domain/limits.ts";
 import { type FoundVideo, parseVideoId, type VideoId } from "@lmq/core/domain/song.ts";
 import * as v from "valibot";
 
@@ -36,6 +37,19 @@ export async function lookUpVideo(run: RunProgram, videoId: VideoId): Promise<Fo
   return readDump(result.stdout, videoId);
 }
 
+export async function searchVideos(run: RunProgram, text: string): Promise<FoundVideo[] | null> {
+  const result = await run([
+    "--ignore-config",
+    "--flat-playlist",
+    "--skip-download",
+    "--dump-json",
+    "--",
+    `ytsearch${RESULTS_FROM_PLAYER}:${text}`,
+  ]).catch(() => null);
+  if (result === null || result.code !== 0) return null;
+  return readSearch(result.stdout);
+}
+
 export function runProgram(
   program: string,
   limitMs = LOOKUP_LIMIT_MS,
@@ -51,13 +65,43 @@ function readDump(stdout: string, videoId: VideoId): FoundVideo | null {
   } catch {
     return null;
   }
+  // A pasted link must say whether it is live; a search treats a missing status as not live.
+  return foundFromDump(parsed, videoId, true);
+}
+
+function readSearch(stdout: string): FoundVideo[] {
+  const videos: FoundVideo[] = [];
+  const seen = new Set<string>();
+  for (const line of stdout.split("\n")) {
+    if (line === "") continue;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const found = foundFromDump(parsed, null, false);
+    if (found === null || seen.has(found.videoId)) continue;
+    seen.add(found.videoId);
+    videos.push(found);
+    if (videos.length === RESULTS_FROM_PLAYER) break;
+  }
+  return videos;
+}
+
+function foundFromDump(
+  parsed: unknown,
+  videoId: VideoId | null,
+  mustSayLive: boolean,
+): FoundVideo | null {
   const dump = v.safeParse(dumpShape, parsed);
   if (!dump.success) return null;
   const { id, title, duration, live_status: liveStatus, is_live: isLiveFlag } = dump.output;
-  if (id !== videoId || parseVideoId(id) === null) return null;
-  if (liveStatus == null && isLiveFlag == null) return null;
+  const parsedId = parseVideoId(id);
+  if (parsedId === null || (videoId !== null && parsedId !== videoId)) return null;
+  if (mustSayLive && liveStatus == null && isLiveFlag == null) return null;
   return {
-    videoId,
+    videoId: parsedId,
     title: cut(title),
     channel: cut(channelOf(dump.output)),
     durationSeconds: duration ?? null,

@@ -1,16 +1,19 @@
-import { commandId, type RoomId, roomId } from "@lmq/core/domain/ids.ts";
+import { commandId, entryId, type RoomId, roomId } from "@lmq/core/domain/ids.ts";
 import { parseVideoId } from "@lmq/core/domain/song.ts";
 import { addSong } from "@lmq/core/usecases/add-song.ts";
 import { connectMember } from "@lmq/core/usecases/connect-member.ts";
 import { endRoom } from "@lmq/core/usecases/end-room.ts";
 import type { MemberRequest, RoomDeps } from "@lmq/core/usecases/messages.ts";
+import { moveSong } from "@lmq/core/usecases/move-song.ts";
+import { removeSong } from "@lmq/core/usecases/remove-song.ts";
 import { resolveLink } from "@lmq/core/usecases/resolve-link.ts";
+import { searchSongs } from "@lmq/core/usecases/search-songs.ts";
 import { CLOSED, parseMessage } from "@lmq/protocol/connection.ts";
 import { FromPage } from "@lmq/protocol/from-page.ts";
 import type { PageIdentity } from "./player-identity.ts";
 import { type PageSocket, type RoomSockets, tooBig } from "./room-sockets.ts";
 import { keyedHash } from "./session.ts";
-import { videoIdFromLink } from "./video-link.ts";
+import { wantedSong } from "./wanted-song.ts";
 
 export async function openPage(
   sockets: RoomSockets,
@@ -76,18 +79,17 @@ export async function onPageMessage(
     connection: page.connection,
     command: commandId(message.command),
   };
-  if (message.type === "ask-link") await askLink(sockets, deps, socket, from, message.link);
+  if (message.type === "find") await find(sockets, deps, socket, from, message.text);
   else if (message.type === "add-song") {
-    const videoId = parseVideoId(message.videoId);
-    if (videoId === null) {
-      socket.close(CLOSED.badMessage, "bad-message");
-      return;
-    }
+    await add(sockets, deps, socket, from, message.lookup, message.videoId);
+  } else if (message.type === "remove-song") {
+    answer(sockets, socket, from.command, await removeSong(deps, from, entryId(message.entry)));
+  } else if (message.type === "move-song") {
     answer(
       sockets,
       socket,
       from.command,
-      await addSong(deps, from, { lookup: commandId(message.lookup), videoId }),
+      await moveSong(deps, from, entryId(message.entry), message.toIndex),
     );
   } else await end(sockets, socket, from, deps);
 }
@@ -97,19 +99,48 @@ export function roomIdFromPage(request: Request): RoomId | null {
   return match === null ? null : roomId(decodeURIComponent(match[1] ?? ""));
 }
 
-async function askLink(
+async function find(
   sockets: RoomSockets,
   deps: RoomDeps,
   socket: WebSocket,
   from: MemberRequest,
-  link: string,
+  text: string,
 ): Promise<void> {
-  const videoId = videoIdFromLink(link);
-  if (videoId === null) {
+  const wanted = wantedSong(text);
+  if (wanted.kind === "nothing") {
+    answer(sockets, socket, from.command, { ok: false, reason: "try-again" });
+    return;
+  }
+  if (wanted.kind === "not-a-video-link") {
     answer(sockets, socket, from.command, { ok: false, reason: "not-a-video-link" });
     return;
   }
-  answer(sockets, socket, from.command, await resolveLink(deps, from, videoId));
+  if (wanted.kind === "video") {
+    answer(sockets, socket, from.command, await resolveLink(deps, from, wanted.videoId));
+    return;
+  }
+  answer(sockets, socket, from.command, await searchSongs(deps, from, wanted.text));
+}
+
+async function add(
+  sockets: RoomSockets,
+  deps: RoomDeps,
+  socket: WebSocket,
+  from: MemberRequest,
+  lookup: string,
+  rawVideoId: string,
+): Promise<void> {
+  const videoId = parseVideoId(rawVideoId);
+  if (videoId === null) {
+    socket.close(CLOSED.badMessage, "bad-message");
+    return;
+  }
+  answer(
+    sockets,
+    socket,
+    from.command,
+    await addSong(deps, from, { lookup: commandId(lookup), videoId }),
+  );
 }
 
 async function end(

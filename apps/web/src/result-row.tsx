@@ -1,4 +1,6 @@
 import type { RoomView } from "@lmq/core/usecases/room-view.ts";
+import { Icon } from "./icon.tsx";
+import { ordinal } from "./ordinal.ts";
 import type { Lookup } from "./page-actions.ts";
 import { timeText } from "./progress.ts";
 import type { RoomConnection } from "./room-connection.ts";
@@ -33,23 +35,18 @@ export function ResultRow({ video, connection, view, why }: Props) {
         // One button in both states, so that the focus stays on it.
         <button
           type="button"
-          class={isAdded ? "btn" : "btn main"}
+          class={isAdded ? "btn round" : "btn round main"}
           aria-label={`${isAdded ? "Added" : "Add"} ${title}`}
+          title={isAdded ? "Added" : "Add"}
           // Never `disabled`: the room fills the limit before it answers, and the focus would go.
           aria-disabled={isOff || unanswered.includes("add-song") || undefined}
           onClick={() => {
             if (!isOff) connection.add(videoId);
           }}
         >
-          {isAdded ? "Added" : "Add"}
+          <Icon name={isAdded ? "done" : "add"} />
         </button>
       )}
     </li>
   );
-}
-
-function ordinal(place: number): string {
-  const teen = place % 100 >= 11 && place % 100 <= 13;
-  const ending = teen ? "th" : (["st", "nd", "rd"][(place % 10) - 1] ?? "th");
-  return `${place}${ending}`;
 }

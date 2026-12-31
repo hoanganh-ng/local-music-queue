@@ -34,9 +34,12 @@ function playing(song: ReturnType<typeof video>, seconds = 108) {
   return { ...entry(song, "Lan"), play: "play-1", isStarting: seconds === 0, ...times };
 }
 
+/** A song the reader of the scene may remove. */
+const mayGo = <Song extends { canRemove: boolean }>(each: Song) => ({ ...each, canRemove: true });
+
 const waiting = [
   entry(shape, "Minh"),
-  entry(gangnam, "Lan", true),
+  mayGo(entry(gangnam, "Lan", true)),
   entry(numb, "Tom"),
   entry(hello, "Lan"),
 ];
@@ -55,7 +58,12 @@ const guest = {
   isSpeakerOnline: true,
   ownWaiting: { count: 1, limit: 5 },
 };
-const owner = { ...guest, role: "owner", actions: ["search", "add-song", "end-room"] };
+const owner = {
+  ...guest,
+  role: "owner",
+  actions: ["search", "add-song", "remove-any-song", "move-song", "end-room"],
+  waiting: waiting.map(mayGo),
+};
 const quiet = { current: null, waiting: [], ownWaiting: { count: 0, limit: 5 } };
 
 const long =
@@ -69,13 +77,30 @@ const answering =
   (videos: typeof found, view: typeof guest = guest): Heard =>
   (sent: FromPage) => {
     const answer = { type: "answer", command: sent.command, refused: null };
-    if (sent.type === "ask-link") {
+    if (sent.type === "find") {
       return [answer, { type: "results", lookup: sent.command, videos }];
     }
     const added = [...view.waiting, entry(bohemian, "Lan", true)];
     const ownWaiting = { count: view.ownWaiting.count + 1, limit: 5 };
     return [{ type: "room", view: { ...view, waiting: added, ownWaiting } }, answer];
   };
+
+/** Removes and moves as the room does, the new view before the answer. */
+const arranging = (view: typeof guest): Heard => {
+  let waiting = view.waiting;
+  return (sent: FromPage) => {
+    if (sent.type !== "remove-song" && sent.type !== "move-song") return [];
+    const moved = waiting.find((each) => each.entry === sent.entry);
+    waiting = waiting.filter((each) => each !== moved);
+    if (sent.type === "move-song" && moved) waiting = waiting.toSpliced(sent.toIndex, 0, moved);
+    const answer = { type: "answer", command: sent.command, refused: null };
+    return [{ type: "room", view: { ...view, waiting } }, answer];
+  };
+};
+
+const tooLate: Heard = (sent) => [
+  { type: "answer", command: sent.command, refused: "not-waiting" },
+];
 
 const refusing: Heard = (sent) => [
   { type: "answer", command: sent.command, refused: "not-a-video-link" },
@@ -88,8 +113,22 @@ function scene(id: string, name: string, view: object, more: Room = {}): Scene {
   return { id, name, view, cloud, path: "/r/K7PX4M", isHeld: true, ...more };
 }
 
-const link = { typed: ["Add a song", "https://youtu.be/fJ9rUzIMcZQ"], press: "Find" } as const;
+const link = { typed: ["Add a song", "https://youtu.be/fJ9rUzIMcZQ"], press: "Search" } as const;
 const asking = { ...link, heard: answering(found) };
+const search = { ...link, typed: ["Add a song", "nhạc trẻ"] } as const;
+/** As many as a search shows, every other one with a long Vietnamese title. */
+const ten = [
+  ...found,
+  ...[
+    video("dQw4w9WgXcQ", "Nơi Này Có Anh | Official Music Video | Sơn Tùng M-TP", "Sơn Tùng", 280),
+    shape,
+    video("60ItHLz5WEA", "Hãy Trao Cho Anh ft. Snoop Dogg | Sơn Tùng M-TP", "Sơn Tùng", 245),
+    gangnam,
+    video("OPf0YbXqDm0", long, "Tuyển tập nhạc hay mỗi ngày cho dân văn phòng", 3723),
+    numb,
+    video("hLQl3WQQoQ0", "Ở Trọ Trần Gian, những ca khúc Trịnh Công Sơn hay nhất", "Ánh", 3900),
+  ].map((each) => ({ ...each, isLive: false })),
+];
 const full = { ...guest, ownWaiting: { count: 5, limit: 5 } };
 const failed = { ...guest, current: null, pausedBecause: "failures" };
 const failedOwner = { ...owner, current: null, pausedBecause: "failures" };
@@ -99,9 +138,27 @@ const longView = {
   waiting: [entry(longSong, "Minh"), { ...entry(longSong, "Tom"), entry: "again" }],
 };
 
+const longOwner = {
+  ...owner,
+  current: playing(longSong),
+  waiting: [
+    mayGo(entry(longSong, "Minh")),
+    { ...mayGo(entry(longSong, "Tom")), entry: "again" },
+    mayGo(entry(numb, "Tom")),
+    { ...mayGo(entry(longSong, "Lan", true)), entry: "third" },
+  ],
+};
+
 export const roomScenes: readonly Scene[] = [
-  scene("room-guest", "Room, guest", guest),
-  scene("room-owner", "Room, owner", owner),
+  scene("room-guest", "Room, guest", guest, { heard: arranging(guest) }),
+  scene("room-owner", "Room, owner", owner, { heard: arranging(owner) }),
+  scene("room-arrange-refused", "Room, remove refused", owner, {
+    heard: tooLate,
+    press: "Remove",
+  }),
+  scene("room-arrange-long", "Room, long titles, owner", longOwner, {
+    heard: arranging(longOwner),
+  }),
   scene("room-starting", "Room, starting", { ...guest, current: playing(uptown, 0) }),
   scene("room-results", "Room, results", guest, asking),
   scene("room-result", "Room, one result", guest, {
@@ -109,7 +166,9 @@ export const roomScenes: readonly Scene[] = [
     heard: answering(found.slice(0, 1)),
   }),
   scene("room-refused-link", "Room, refused link", guest, { ...link, heard: refusing }),
-  scene("room-looking", "Room, looking up", guest, link),
+  scene("room-searching", "Room, searching", guest, search),
+  scene("room-ten", "Room, ten results", guest, { ...search, heard: answering(ten) }),
+  scene("room-none", "Room, no results", guest, { ...search, heard: answering([]) }),
   scene("room-added", "Room, song added", guest, { ...asking, after: ["Add"] }),
   scene("room-limit", "Room, at the limit", full, asking),
   scene("room-empty", "Room, nothing playing", { ...guest, ...quiet }),
@@ -125,4 +184,6 @@ export const roomScenes: readonly Scene[] = [
   scene("room-long", "Room, long titles", longView),
   scene("room-ending", "Room, ending", owner, { press: "End room" }),
   scene("room-invite", "Room, invite", guest, { press: "Invite" }),
+  scene("room-invite-open", "Room, Invite in focus", guest, { focus: "Invite" }),
+  scene("room-end-open", "Room, End room in focus", owner, { focus: "End room" }),
 ];

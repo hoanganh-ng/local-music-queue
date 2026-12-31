@@ -1,6 +1,6 @@
 import { parseVideoId, type VideoId } from "@lmq/core/domain/song.ts";
 
-const watchHosts = new Set([
+export const watchHosts = new Set([
   "youtube.com",
   "www.youtube.com",
   "m.youtube.com",

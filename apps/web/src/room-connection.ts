@@ -2,7 +2,7 @@ import type { RoomView } from "@lmq/core/usecases/room-view.ts";
 import { CLOSED, KEEP_ALIVE, parseMessage, reconnectDelay } from "@lmq/protocol/connection.ts";
 import type { FromPage } from "@lmq/protocol/from-page.ts";
 import { ToPage } from "@lmq/protocol/to-page.ts";
-import { type Lookup, PageActions, type Refusal } from "./page-actions.ts";
+import { type Arranged, type Lookup, PageActions, type Refusal } from "./page-actions.ts";
 
 export type Socket = { send(text: string): void; close(): void };
 export type SocketEvents = {
@@ -25,6 +25,7 @@ export type RoomState = {
   readonly view: RoomView | null;
   readonly lookup: Lookup;
   readonly refused: Refusal | null; // why the room would not do what was last asked
+  readonly arranged: Arranged;
   readonly cloudAheadMs: number; // how far the cloud's clock is ahead of this computer's
   readonly unanswered: readonly FromPage["type"][];
 };
@@ -56,10 +57,10 @@ export class RoomConnection {
   }
 
   get state(): RoomState {
-    const { lookup, refused, unanswered } = this.#actions;
+    const { lookup, refused, arranged, unanswered } = this.#actions;
     const cloudAheadMs = this.#cloudAheadMs;
     const status = this.#status;
-    return { status, view: this.#view, lookup, refused, cloudAheadMs, unanswered };
+    return { status, view: this.#view, lookup, refused, arranged, cloudAheadMs, unanswered };
   }
 
   onChange(listener: () => void): () => void {
@@ -67,12 +68,20 @@ export class RoomConnection {
     return () => this.#listeners.delete(listener);
   }
 
-  ask(link: string): void {
-    if (!this.#isStopped) this.#deliver(this.#actions.ask(link));
+  ask(text: string): void {
+    if (!this.#isStopped) this.#deliver(this.#actions.ask(text));
   }
 
   add(videoId: string): void {
     if (!this.#isStopped) this.#deliver(this.#actions.add(videoId));
+  }
+
+  remove(entry: string): void {
+    if (!this.#isStopped) this.#deliver(this.#actions.remove(entry));
+  }
+
+  move(entry: string, toIndex: number): void {
+    if (!this.#isStopped) this.#deliver(this.#actions.move(entry, toIndex));
   }
 
   dismiss(): void {

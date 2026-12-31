@@ -5,6 +5,7 @@ import { addSong } from "../../src/usecases/add-song.ts";
 import { disconnectPlayer } from "../../src/usecases/disconnect-player.ts";
 import { receiveLookup } from "../../src/usecases/receive-lookup.ts";
 import { reportEnded } from "../../src/usecases/report-ended.ts";
+import { resolveLink } from "../../src/usecases/resolve-link.ts";
 import { runRoomEvent } from "../../src/usecases/run-room-event.ts";
 import { searchSongs } from "../../src/usecases/search-songs.ts";
 import { setVolume } from "../../src/usecases/set-volume.ts";
@@ -52,13 +53,22 @@ test("adds only what the speaker found for this person", async () => {
   await searchSongs(w.deps, ask, "a");
   await receiveLookup(w.deps, p.player(), {
     lookup: ask.command,
-    videos: [video("a"), { ...video("live"), isLive: true }],
+    videos: [video("a")],
   });
-  const add = (person: PersonId, name: string) =>
-    addSong(w.deps, p.from(person), { lookup: ask.command, videoId: video(name).videoId });
+  const liveAsk = p.from(owner.id);
+  await resolveLink(w.deps, liveAsk, video("live").videoId);
+  await receiveLookup(w.deps, p.player(), {
+    lookup: liveAsk.command,
+    videos: [{ ...video("live"), isLive: true }],
+  });
+  const add = (person: PersonId, name: string, lookup = ask.command) =>
+    addSong(w.deps, p.from(person), { lookup, videoId: video(name).videoId });
   expect(await add(ann.id, "a")).toEqual({ ok: false, reason: "search-again" });
   expect(await add(owner.id, "forged")).toEqual({ ok: false, reason: "search-again" });
-  expect(await add(owner.id, "live")).toEqual({ ok: false, reason: "live-stream" });
+  expect(await add(owner.id, "live", liveAsk.command)).toEqual({
+    ok: false,
+    reason: "live-stream",
+  });
   expect(await add(personId("stranger"), "a")).toEqual({ ok: false, reason: "not-a-member" });
 });
 

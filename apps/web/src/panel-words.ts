@@ -5,7 +5,7 @@ import { limitWords, wordsFor } from "./wording.ts";
 
 /** The results panel has something to show while there is a lookup, or a refusal about adding. */
 export function isPanelOpen({ lookup, refused }: RoomState): boolean {
-  return lookup !== null || refused?.action === "ask-link" || refused?.action === "add-song";
+  return lookup !== null || refused?.action === "find" || refused?.action === "add-song";
 }
 
 export type PanelWords = {
@@ -30,7 +30,8 @@ export function panelWords(state: RoomState, { count, limit }: RoomView["ownWait
     const last = videos.find((video) => video.videoId === lookup.added.at(-1));
     if (last !== undefined) spoken.push(`Added ${last.title}.`);
   }
-  if (refused !== null && refused.action !== "end-room") {
+  // Refusals about the queue and the room are said where those are.
+  if (refused?.action === "find" || refused?.action === "add-song") {
     const words = refusalWords(refused, limit);
     const video = videos.find((each) => each.videoId === refused.videoId);
     const isAboutLimit = refused.reason === "limit-reached";
@@ -49,9 +50,10 @@ export function panelWords(state: RoomState, { count, limit }: RoomView["ownWait
 }
 
 function lookupWords({ lookup }: RoomState): string[] {
-  if (lookup?.status === "asking") return ["Looking up the song…"];
+  if (lookup?.status === "asking") return ["Searching…"];
   if (lookup?.status === "failed") return [wordsFor(lookup.reason)];
-  if (lookup?.status === "found" && lookup.videos.length === 0) return ["Nothing was found."];
+  if (lookup?.status === "found" && lookup.videos.length === 0)
+    return ["Nothing was found. Live streams are left out."];
   return [];
 }
 

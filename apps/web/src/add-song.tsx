@@ -12,7 +12,7 @@ type Props = {
   field: preact.RefObject<HTMLInputElement | null>;
 };
 
-/** The field for a link, with the results under it. */
+/** The field for words or a link, with the results under it. */
 export function AddSong({ connection, view, field }: Props) {
   const id = useId();
   const { status, unanswered } = connection.state;
@@ -23,8 +23,8 @@ export function AddSong({ connection, view, field }: Props) {
       <form
         class="find pill is-edged"
         onSubmit={(event) => {
-          const link = submitted(event);
-          if (link !== "" && !isAway) connection.ask(link);
+          const text = submitted(event);
+          if (text !== "" && !isAway) connection.ask(text);
         }}
       >
         <div>
@@ -33,9 +33,9 @@ export function AddSong({ connection, view, field }: Props) {
             id={id}
             ref={field}
             type="text"
-            inputmode="url"
+            enterkeyhint="search"
             autocomplete="off"
-            placeholder={isAway ? "Not available right now" : "Paste a YouTube link"}
+            placeholder={isAway ? "Not available right now" : "Search or paste a link"}
             // Not `disabled`, which would drop the focus.
             readOnly={isAway}
             aria-disabled={isAway || undefined}
@@ -45,11 +45,11 @@ export function AddSong({ connection, view, field }: Props) {
         <button
           type="submit"
           class="btn main"
-          aria-label="Find"
-          aria-disabled={isAway || unanswered.includes("ask-link") || undefined}
+          aria-label="Search"
+          title="Search"
+          aria-disabled={isAway || unanswered.includes("find") || undefined}
         >
           <Icon name="search" />
-          <span class="wide">Find</span>
         </button>
       </form>
       <ResultsPanel connection={connection} view={view} close={close} />
@@ -69,7 +69,7 @@ function useClosing(connection: RoomConnection, field: preact.RefObject<HTMLInpu
 
   useLayoutEffect(() => {
     if (!isOpen) return;
-    // A drag that selects the link may end outside, and its click then lands there.
+    // A drag that selects the text may end outside, and its click then lands there.
     let beganInside = false;
     // The path as it was when pressed: what was pressed may be gone by now.
     const isInside = (event: Event) =>
