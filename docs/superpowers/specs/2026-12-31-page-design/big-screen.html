@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mueue, big screen</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-20 -20 596 596' fill='%23006664'%3E%3Cpath d='M166 -2L314 12.8V446H166ZM312 12.6L540 35.4V137.4L312 114.6ZM312 184.6L554 208.8V310.8L312 286.6ZM312 356.6L540 379.4V481.4L312 458.6Z'/%3E%3Cellipse cx='152' cy='445' rx='152' ry='109' transform='rotate(-16 152 445)'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Nunito+Sans:wght@400;600;700&display=swap">
+<style>
+:root{--h:195;--c:.07;--spring:cubic-bezier(.3,1.5,.5,1);
+ --bg:oklch(.33 var(--c) var(--h));--ink:#fff;--soft:#f2eff5;--card:#ffffff24;--next:#ffffff3d;--track:#ffffff4d;--fill:#fff}
+[data-mode=light]{--bg:oklch(.965 calc(var(--c)*.2) var(--h));--ink:#1b1b22;--soft:#4c4c58;--card:oklch(.925 calc(var(--c)*.4) var(--h));
+ --next:oklch(.86 calc(var(--c)*.85) var(--h));--track:oklch(.86 calc(var(--c)*.5) var(--h));--fill:oklch(.42 calc(var(--c)*1.2) var(--h))}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{display:flex;flex-direction:column;overflow:hidden;background:#000;color:var(--ink)}
+/* 1em is one hundredth of the screen's width, so any TV shows the same picture. */
+.stage{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--bg);container-type:size;font-family:"Nunito Sans",system-ui,sans-serif;line-height:1.25}
+.fit{position:relative;height:100%;font-size:min(1cqw,1.7778cqh);padding:2.4em 2.6em;display:grid;grid-template-columns:minmax(0,1fr) 37em;gap:3em}
+.own{position:absolute;left:1.04em;top:.62em;font-size:2.5em;line-height:1;--note:#fff}
+.is-idle .own{--note:#ff9d9b}
+[data-mode=light] .own{--note:var(--fill)}
+.haze{position:absolute;inset:-6%;width:112%;height:112%;object-fit:cover;filter:blur(70px) saturate(1.6) brightness(.44);opacity:.7}
+[data-mode=light] .haze{display:none}
+h1,h2,.code,.vote b,.vote time{font-family:"Bricolage Grotesque","Nunito Sans",system-ui,sans-serif}
+.now{min-width:0;display:flex;flex-direction:column;justify-content:center}
+.player{width:min(100%,54em);aspect-ratio:16/9;object-fit:cover;border-radius:1.8em;box-shadow:0 1em 3em #0005}
+.is-still .player{filter:grayscale(.75) brightness(.7)}
+h1{font-size:4.3em;font-weight:800;line-height:1.04;letter-spacing:-.02em;margin-top:.42em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-wrap:balance;padding-bottom:.06em}
+.by{font-size:2em;color:var(--soft);margin-top:.35em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{width:min(100%,54em);height:.9em;border-radius:.45em;background:var(--track);margin-top:1.6em;overflow:hidden}
+.bar i{display:block;width:42%;height:100%;border-radius:inherit;background:var(--fill)}
+.status{align-self:flex-start;display:flex;align-items:center;gap:.6em;font-size:1.9em;font-weight:700;background:#fff;color:#1b1b22;border-radius:1.2em;padding:.4em 1em .4em .5em;margin-top:.7em;box-shadow:0 0 0 .06em #0002}
+.status svg{width:1.7em;height:1.7em;padding:.35em;border-radius:50%;background:#1b1b22;color:#fff}
+svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.side{min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:1.6em}
+h2{font-size:2.5em;font-weight:700;letter-spacing:-.01em;margin-bottom:.45em}
+ul{list-style:none;padding:0;display:grid;gap:.4em}
+.song{display:flex;align-items:center;gap:1.2em;background:var(--card);border-radius:.6em;padding:.8em 1.4em .8em .8em}
+.song:first-child{background:var(--next);border-radius:1.8em 1.8em .6em .6em}
+.song:last-child{border-bottom-left-radius:1.8em;border-bottom-right-radius:1.8em}
+.song img{width:9em;aspect-ratio:16/9;object-fit:cover;border-radius:.5em;flex:none}
+.song:first-child img{border-top-left-radius:1.2em}
+.song:last-child img{border-bottom-left-radius:1.2em}
+.words{min-width:0}
+.words strong,.words span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.words strong{font-size:1.8em}
+.words span{font-size:1.45em;color:var(--soft)}
+.more{font-size:1.45em;color:var(--soft);margin-top:.6em}
+.join{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:1.8em;row-gap:1.1em;background:#fff;color:#1b1b22;border-radius:2.2em;padding:1.4em}
+.qr{display:block;width:14.5em;height:14.5em;fill:#1b1b22;stroke:none}
+/* heading starts level with the QR's top edge, the code ends level with its bottom edge */
+.how{display:flex;flex-direction:column;justify-content:space-between}
+.how strong{font-size:2.5em;line-height:1.08;margin-top:-.14em}
+.how span{display:block;font-size:1.45em;color:#4c4c58}
+.code{font-size:3.5em;font-weight:800;letter-spacing:.04em;line-height:.74;margin:.16em 0 0 -.04em}
+.site{grid-column:1/-1;border-top:.12em solid #d9d9e0;padding-top:.75em;font-size:1.45em;line-height:1.2;color:#4c4c58;white-space:nowrap}
+.site b{color:#1b1b22}
+/* nothing playing: the way in becomes the main thing */
+.is-idle h1{font-size:7em;margin-top:.5em}
+.is-idle .by{font-size:2.4em;white-space:normal;max-width:20em}
+.is-idle .side{justify-content:center}
+.is-idle .join{grid-template-columns:auto;justify-content:center;text-align:center;row-gap:1.8em;padding:2.4em 1.4em 1.6em}
+.is-idle .qr{width:27em;height:27em;margin:auto}
+.is-idle .how{gap:1.4em}
+.is-idle .how strong br{display:none}
+.sleeves{position:relative;height:13em}
+.sleeves i{position:absolute;left:0;top:1em;width:18em;height:10.2em;border-radius:2em;background:oklch(.86 .09 195)}
+.sleeves i:nth-child(2){left:5em;background:oklch(.86 .09 75);transform:rotate(7deg)}
+.sleeves i:nth-child(3){left:10.4em;background:oklch(.86 .09 20);transform:rotate(-6deg)}
+/* vote */
+.vote header{display:flex;align-items:center;justify-content:space-between}
+.vote h2{margin:0;font-size:3.1em;font-weight:800}
+.vote time{font-size:3em;font-weight:800;background:#fff;color:#1b1b22;border-radius:.8em;padding:.05em .5em;font-variant-numeric:tabular-nums}
+.left{height:.8em;border-radius:.4em;background:var(--track);margin:1.3em 0;overflow:hidden}
+.left i{display:block;height:100%;border-radius:inherit;background:var(--fill);transform-origin:left;transition:transform 1s linear}
+.sides{display:flex;gap:.6em}
+.block{flex:1 1 0;min-width:11em;height:14em;border-radius:2.2em;padding:1.3em 1.5em;color:#1b1b22;background:oklch(.88 calc(var(--c)*.8 + .015) var(--h));display:flex;flex-direction:column;justify-content:space-between;transition:flex-grow .6s var(--spring)}
+.block+.block{background:oklch(.88 calc(var(--c)*.8 + .015) calc(var(--h) + 70))}
+.block span{font-size:2.1em;font-weight:700}
+.block b{font-size:6.6em;font-weight:800;line-height:.95}
+.vote p{font-size:1.6em;margin-top:.8em;color:var(--soft)}
+/* review bar, not part of the design */
+.review{background:#22262b;color:#fff;padding:10px 20px;display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;font:14px/1.5 system-ui,sans-serif}
+.review button,.review select{font:inherit;cursor:pointer;background:#22262b;color:#fff;border:1px solid #6b737c;border-radius:6px;padding:7px 12px}
+.review button[aria-pressed=true]{background:#fff;color:#22262b}
+.review p{color:#c9ced4;flex:1;min-width:240px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.word{display:inline-block;white-space:nowrap;line-height:1;font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:800;letter-spacing:-.02em}
+/* drawn to the font's own measures: same height as the u, same stroke width, flat cuts */
+.word .n{width:.556em;height:.555em;vertical-align:-.013em;margin:0 .05em 0 .035em;fill:var(--note,var(--act));stroke:none;overflow:visible}
+</style>
+</head>
+<body>
+<div class="review">
+  <label>State <select id="scene"></select></label>
+  <button id="next">Next state</button>
+  <button id="song">Next song</button>
+  <button id="mode" aria-pressed="false">Light</button>
+  <button id="full">Full screen</button>
+  <p id="why"></p>
+</div>
+<main class="stage" id="stage"></main>
+<script>
+const song = (id, title, artist, by, length) => ({ id, title, artist, by, length });
+const library = [
+  song("OPf0YbXqDm0", "Uptown Funk", "Mark Ronson", "Lan", "4:31"),
+  song("JGwWNGJdvx8", "Shape of You", "Ed Sheeran", "Minh", "4:24"),
+  song("9bZkp7q19f0", "Gangnam Style", "PSY", "you", "4:13"),
+  song("kXYiU_JCYtU", "Numb", "Linkin Park", "Tom", "3:07"),
+  song("YQHsXMglC9A", "Hello", "Adele", "Lan", "6:07")
+];
+
+const scenes = {
+  playing: ["Playing", "What the TV shows nearly all day. Step back from your screen to judge it."],
+  vote: ["Skip vote running", "The vote takes the queue's place. The song and the QR code stay."],
+  auto: ["Auto pick next", "Nobody has a song waiting, so the app picked one."],
+  paused: ["Paused by the owner", "The picture fades and one clear line says why it is quiet."],
+  offline: ["Speaker offline", "Same place, same shape as paused."],
+  lost: ["This screen lost its connection", "The room goes on; only this screen may be out of date."],
+  failed: ["Stopped after 3 failures", "Says who can fix it."],
+  empty: ["Nothing playing yet", "The QR code becomes the main thing."],
+  resting: ["Auto queue resting", "After 3 hours without activity, once the last song has ended."]
+};
+const icons = { pause: '<path d="M9 6v12M15 6v12" stroke-width="4"/>', alert: '<path d="M12 5v9M12 18.5v.01"/>' };
+const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name]}</svg>`;
+const el = id => document.getElementById(id);
+const thumb = (id, size) => `https://i.ytimg.com/vi/${id}/${size}.jpg`;
+const by = who => who === null ? "picked automatically" : `added by ${who === "you" ? "Hoa" : who}`;
+let state, timer, first = 0, shares = [1, 1];
+
+function enter(scene) {
+  clearInterval(timer);
+  const songs = library.slice(first).concat(library.slice(0, first));
+  const isIdle = ["failed", "empty", "resting"].includes(scene);
+  state = { scene, current: isIdle ? null : songs[0], waiting: scene === "auto" ? [{ ...songs[4], by: null }] : songs.slice(1), vote: null, result: "" };
+  if (scene === "vote") openVote();
+  draw();
+}
+const arriving = { 26: "keep", 21: "skip", 16: "skip", 11: "keep", 6: "skip" };
+function openVote() {
+  state.vote = { skip: 1, keep: 0, left: 30 };
+  shares = [1, 1];
+  timer = setInterval(() => {
+    const { vote } = state;
+    vote.left -= 1;
+    if (vote.left <= 0) {
+      clearInterval(timer);
+      const isSkipped = vote.skip > vote.keep && vote.skip >= 3;
+      if (isSkipped) first = (first + 1) % library.length;
+      enter("playing");
+      state.result = `${isSkipped ? "Last song skipped" : "The room kept this song"}: ${vote.skip} skip, ${vote.keep} keep`;
+      draw();
+      return;
+    }
+    if (arriving[vote.left]) { vote[arriving[vote.left]] += 1; draw(); }
+    el("left").textContent = vote.left;
+    el("leftbar").style.transform = `scaleX(${vote.left / 30})`;
+  }, 1000);
+}
+const join = title => `<section class="join">${fakeQr()}<div class="how"><strong>${title}</strong><div><span>Room code</span><div class="code">K7PX4M</div></div></div><p class="site">Or open <b>music-queue.somestuffs.workers.dev</b></p></section>`;
+function votePart() {
+  const { skip, keep, left } = state.vote;
+  return `<section class="vote"><header><h2>Skip this song?</h2><time id="left">${left}</time></header>
+    <div class="left"><i id="leftbar" style="transform:scaleX(${left / 30})"></i></div>
+    <div class="sides"><div class="block" style="flex-grow:${shares[0]}"><span>Skip</span><b>${skip}</b></div><div class="block" style="flex-grow:${shares[1]}"><span>Keep</span><b>${keep}</b></div></div>
+    <p>Vote on the room page. To skip, Skip must lead with at least 3 votes.</p></section>`;
+}
+function queuePart() {
+  const shown = state.waiting.slice(0, 3), more = state.waiting.length - shown.length;
+  return `<section><h2>Up next</h2><ul>${shown.map(s => `<li class="song"><img alt="" src="${thumb(s.id, "mqdefault")}"><div class="words"><strong>${s.title}</strong><span>${s.artist}, ${by(s.by)}</span></div></li>`).join("")}</ul>${more ? `<p class="more">and ${more} more waiting</p>` : ""}</section>`;
+}
+function draw() {
+  const s = state.current, status = {
+    paused: ["pause", "Paused by the owner"], offline: ["alert", "Speaker offline. Waiting for it to come back"], lost: ["alert", "Reconnecting. This screen may be out of date"]
+  }[state.scene];
+  const idle = {
+    empty: ["Pick the first song", "The speaker is ready. Scan the code and add something."],
+    resting: ["Quiet for now", "Nobody has added a song in a while. Add one to start the music again."],
+    failed: ["The music has stopped", "3 songs in a row would not play. The room's owner can check the player and resume."]
+  }[state.scene];
+  if (!s) el("stage").innerHTML = `<div class="fit is-idle"><div class="own"><span class="word" role="img" aria-label="Mueue">Mu<svg class="n" viewBox="0 0 556 555" aria-hidden="true"><path d="M166 -2L314 12.8V446H166ZM312 12.6L540 35.4V137.4L312 114.6ZM312 184.6L554 208.8V310.8L312 286.6ZM312 356.6L540 379.4V481.4L312 458.6Z"/><ellipse cx="152" cy="445" rx="152" ry="109" transform="rotate(-16 152 445)"/></svg>ue</span></div><section class="now">${state.scene === "failed" ? "" : '<div class="sleeves" aria-hidden="true"><i></i><i></i><i></i></div>'}<h1>${idle[0]}</h1><p class="by">${idle[1]}</p></section><div class="side">${join("Scan to<br> add a song")}</div></div>`;
+  else el("stage").innerHTML = `<img class="haze" alt="" src="${thumb(s.id, "mqdefault")}"><div class="fit ${state.scene === "paused" ? "is-still" : ""}"><div class="own"><span class="word" role="img" aria-label="Mueue">Mu<svg class="n" viewBox="0 0 556 555" aria-hidden="true"><path d="M166 -2L314 12.8V446H166ZM312 12.6L540 35.4V137.4L312 114.6ZM312 184.6L554 208.8V310.8L312 286.6ZM312 356.6L540 379.4V481.4L312 458.6Z"/><ellipse cx="152" cy="445" rx="152" ry="109" transform="rotate(-16 152 445)"/></svg>ue</span></div>
+    <section class="now"><img class="player" alt="" src="${thumb(s.id, "hqdefault")}"><h1>${s.title}</h1><p class="by">${s.artist}, ${by(s.by)}</p>
+      ${status ? `<div class="status" role="status">${icon(status[0])}${status[1]}</div>` : state.result ? `<div class="status" role="status" style="padding-left:1em">${state.result}</div>` : '<div class="bar"><i></i></div>'}</section>
+    <div class="side">${state.vote ? votePart() : queuePart()}${join(state.vote ? "Scan to<br> vote" : "Scan to<br> add a song")}</div></div>`;
+  if (state.vote) {
+    shares = [state.vote.skip + 1, state.vote.keep + 1];
+    const blocks = document.querySelectorAll(".block");
+    requestAnimationFrame(() => requestAnimationFrame(() => blocks.forEach((b, i) => { b.style.flexGrow = shares[i]; })));
+  }
+  el("scene").value = state.scene;
+  el("why").textContent = scenes[state.scene][1];
+  theme(s?.id);
+}
+/** A stand-in pattern, not a code that can be scanned. */
+function fakeQr() {
+  let cells = "";
+  for (let y = 0; y < 21; y++) for (let x = 0; x < 21; x++) {
+    const inCorner = (x < 8 && y < 8) || (x > 12 && y < 8) || (x < 8 && y > 12);
+    if (!inCorner && (x * 7 + y * 13 + x * y) % 5 < 2) cells += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
+  }
+  for (const [x, y] of [[0, 0], [14, 0], [0, 14]]) cells += `<path fill-rule="evenodd" d="M${x} ${y}h7v7h-7zM${x + 1} ${y + 1}v5h5v-5zM${x + 2} ${y + 2}h3v3h-3z"/>`;
+  return `<svg class="qr" viewBox="0 0 21 21" style="fill:#1b1b22;stroke:none" role="img" aria-label="Join code picture">${cells}</svg>`;
+}
+
+/* colour from the thumbnail, as approved */
+function theme(id) {
+  const set = (hue, chroma) => { const r = document.documentElement.style; r.setProperty("--h", hue.toFixed(0)); r.setProperty("--c", chroma.toFixed(3)); };
+  if (!id) return set(195, .07);
+  const sample = new Image();
+  sample.crossOrigin = "anonymous";
+  sample.onload = () => { if (state.current?.id === id) set(...colourOf(sample)); };
+  sample.src = thumb(id, "mqdefault") + "?theme";
+}
+function colourOf(image) {
+  const canvas = Object.assign(document.createElement("canvas"), { width: 48, height: 27 }), context = canvas.getContext("2d");
+  context.drawImage(image, 0, 0, 48, 27);
+  const { data } = context.getImageData(0, 0, 48, 27), bins = Array.from({ length: 24 }, () => [0, 0, 0]);
+  const linear = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+  for (let i = 0; i < data.length; i += 4) {
+    const r = linear(data[i]), g = linear(data[i + 1]), b = linear(data[i + 2]);
+    const l = Math.cbrt(.4122214708*r + .5363325363*g + .0514459929*b), m = Math.cbrt(.2119034982*r + .6806995451*g + .1073969566*b), s = Math.cbrt(.0883024619*r + .2817188376*g + .6299787005*b);
+    const x = 1.9779984951*l - 2.428592205*m + .4505937099*s, y = .0259040371*l + .7827717662*m - .808675766*s, c = Math.hypot(x, y);
+    const bin = bins[Math.floor((Math.atan2(y, x) / Math.PI + 1) * 12) % 24];
+    bin[0] += c; bin[1] += x * c; bin[2] += y * c;
+  }
+  const best = bins.reduce((a, b) => (b[0] > a[0] ? b : a));
+  return [(Math.atan2(best[2], best[1]) * 180 / Math.PI + 360) % 360, Math.min(.11, best[0] / (data.length / 4) * 5)];
+}
+
+
+const names = Object.keys(scenes);
+el("scene").innerHTML = names.map(n => `<option value="${n}">${scenes[n][0]}</option>`).join("");
+el("scene").addEventListener("change", event => enter(event.target.value));
+el("next").addEventListener("click", () => enter(names[(names.indexOf(state.scene) + 1) % names.length]));
+el("song").addEventListener("click", () => { first = (first + 1) % library.length; enter(state.current ? state.scene : "playing"); });
+const light = on => { document.documentElement.dataset.mode = on ? "light" : "dark"; el("mode").setAttribute("aria-pressed", on); };
+el("mode").addEventListener("click", () => light(document.documentElement.dataset.mode !== "light"));
+el("full").addEventListener("click", () => el("stage").requestFullscreen());
+const q = new URLSearchParams(location.search);
+light(q.has("light"));
+first = Number(q.get("n") || 0);
+enter(q.get("s") || "playing");
+if (q.has("bare")) document.querySelector(".review").remove();
+</script>
+</body>
+</html>
