@@ -38,7 +38,7 @@ function message(purpose: Purpose, value: string): Uint8Array<ArrayBuffer> {
   return encoder.encode(`${purpose}:${value}`);
 }
 
-function hmacKey(key: string, usage: "sign" | "verify"): Promise<CryptoKey> {
+function hmacKey(key: string, usage: "sign" | "verify") {
   return crypto.subtle.importKey(
     "raw",
     encoder.encode(key),

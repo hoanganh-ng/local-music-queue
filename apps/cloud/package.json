@@ -4,8 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev --ip 127.0.0.1 --port 8787",
-    "deploy:cloud": "wrangler deploy --profile music-queue --strict"
+    "dev": "wrangler dev --ip 127.0.0.1 --port 8787 --env=\"\"",
+    "deploy:cloud": "wrangler deploy --env=\"\" --profile music-queue --strict"
   },
   "dependencies": {
     "@lmq/core": "workspace:*",
