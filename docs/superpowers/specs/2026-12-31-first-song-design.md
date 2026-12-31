@@ -1,7 +1,7 @@
 # First song on real Cloudflare: Design
 
 **Date:** 2026-12-31
-**Status:** Approved by the Product Owner on 2026-12-31, now under Architecture Council review
+**Status:** Approved by the Product Owner on 2026-12-31, revised after Architecture Council review ([record](../council/2026-12-31-first-song-spec/summary.md))
 
 Round 1 of build step 4 in the [room design](2026-12-28-shared-speaker-room-design.md#11-build-order). That design stays the only source of product behaviour. This document says what round 1 connects and how. Items marked **(call)** were chosen by the designer and may be changed at review.
 
@@ -64,8 +64,10 @@ Player ─────>   │                                     ^
 
 ### Named steps between Registry and Room
 
-- From Registry to Room: create it, check that it is live, let a person in, close it, remove its data.
+- From Registry to Room: create it, check that it is live, let a person in, close it.
 - From Room to Registry: release its place and code.
+
+Only the Room deletes its data, after the Registry has confirmed the release. Closing is reported as done only when that has happened. The Registry deals with a reserved place whose room was never created, and still tells a missing room, an unpublished one and a published one apart.
 
 Core gets these as ports and the use cases that cross use them: starting and settling a room, joining, routing a player, and closing. Exact shapes belong to the plan. The guarantees in [section 3 of the use cases specification](2026-12-29-use-cases-and-ports.md#3-shared-execution-contract) stay, including who remembers unfinished work. All existing fault tests must still pass, with the in-memory world running each step separately.
 
@@ -73,8 +75,8 @@ A Room step may call back to the Registry while the Registry waits for it, as cl
 
 ### Saving and sending
 
-- A room's record is one stored row, the log one row per entry. Record, log and alarm are written with no waiting in between, so they are stored together or not at all.
-- Saving finishes and messages go out before the object handles another event. **This settles the ordering question from #46:** a page's first view and all later ones leave the room in the order they were made, so views need no number.
+- A room's record is one stored row, the log one row per entry. Record, log and alarm must be stored together or not at all, and the Registry's record and alarm likewise. They are written with no waiting in between, which Cloudflare stores as one. Its documentation does not say so outright for an alarm together with SQL, so a failing write is tested for both objects.
+- From loading the record until its messages are handed to the connections, a room handles one event at a time. This includes the first view a connecting page gets. Waiting for the Registry happens only after that. **This settles the ordering question from #46:** every view reaches a connection in the order it was made, so views need no number.
 - An unknown room ID stores nothing.
 - Each connection carries its own ID and verified identity in its Cloudflare attachment, so both survive the object being unloaded.
 - When an object is loaded again, it compares its record with the connections that are really open and handles any missing one as a disconnect. A lost disconnect therefore cannot leave a speaker marked as online for good.
@@ -85,7 +87,8 @@ A Room step may call back to the Registry while the Registry waits for it, as cl
 - Server-side Google sign-in, asking for `openid profile` only. State, nonce and PKCE are kept in a signed cookie that lasts 10 minutes.
 - The ID token comes straight from Google over HTTPS. Check issuer, audience, expiry and nonce.
 - Google does not promise a name. Someone without one appears as "Guest". **(call)**
-- The session is a signed cookie holding account ID, name and picture. It lasts 30 days and page scripts cannot read it. **(call)**
+- The session is a signed cookie holding account ID, name and picture. It lasts 30 days and page scripts cannot read it. **(call)** A live connection ends with the session it was opened with: the first message after expiry is refused and the connection closed. The page then drops its unanswered actions, as it does whenever a different person is signed in, so none is repeated under another name.
+- Signing out removes the cookie, tells the other open tabs of that browser to close their connections, and drops their unanswered actions and remembered rooms. It does not affect other devices. A cookie copied out of the browser beforehand would work until it expires; the cloud keeps no list of sessions.
 - After sign-in the person returns to the page they came from, only ever on our own site.
 - Requests that change something, and page connections, are accepted only from our own address.
 - Wrong codes are counted under a keyed hash of the account ID, so the Registry never stores a guest's ID.
@@ -100,13 +103,14 @@ A Room step may call back to the Registry while the Registry waits for it, as cl
 
 **Pages**
 - Home joins with a code, which returns the room. The page then opens one live connection to it. Opening `/r/CODE` does the same.
-- The page remembers the room for a code while its tab is open, and connects directly on reload. It joins again only if the room says it does not know the person. This saves two requests on each page open, which the usage budget needs.
+- The browser remembers the room for a code, so reloading or opening the link again connects directly. The page joins again only if the room has ended or does not know the person. This saves two Durable Object requests on each page open, which the usage budget needs.
 - The first connection after opening the page counts as a deliberate return. Later automatic ones do not.
 - A page shows only answers to lookups it asked for, and gives up after 15 seconds by itself.
 - Every deliberate action has a new ID. A page that reconnects repeats an unanswered action with the same ID.
 
 **Player**
-- There is one address to connect to. The Worker asks the Registry where the player belongs and connects it to its room or to the Registry. "Go to your room", "show a pairing code" and "room ended" all mean the same to the player: connect again.
+- There is one address to connect to. The Worker asks the Registry where the player belongs and connects it to its room or to the Registry. "Go to your room", "show a pairing code" and "room ended" all make the player connect again.
+- On "room ended" the player first stops the music and forgets the play. It does the same whenever it learns on connecting that it belongs to no room or to a different one. While it is only disconnected, it keeps playing.
 - After accepting a waiting player, the Registry checks its route once more, so a room started at that moment is not missed.
 - The player's first message in a room says which play it holds and its state.
 - It repeats "started", "ended" and "failed" until the room confirms them.
@@ -142,10 +146,11 @@ One command builds the pages and deploys everything in the cloud. Deploying need
 
 **Automated, in `pnpm check`**
 - Core: existing tests, plus the named steps stopped at every point.
-- Cloud, in Cloudflare's local runtime: unloading between any two events, a disconnect lost while unloaded, alarms, two owners after the last place, a room closing while the Registry waits, message order when a page connects during another event.
+- Cloud, in Cloudflare's local runtime: unloading between any two events, a disconnect lost while unloaded, alarms, two owners after the last place, a room closing while the Registry waits, message order when a page connects during another event, a write that fails halfway.
 - Sign-in with a stand-in for Google: wrong state, wrong nonce, expired token, wrong audience, and a return address on another site.
 - Links: `youtube.com/watch`, `youtu.be` and `music.youtube.com/watch` work, a playlist part is ignored, playlist-only links and look-alike addresses are refused.
-- Player, with stand-ins for `yt-dlp` and the browser: repeated, late and out-of-order commands, and a video ID that looks like an option.
+- Signing out in one of two tabs, and a session that expires while connected, followed by another person signing in.
+- Player, with stand-ins for `yt-dlp` and the browser: music stops when the room ends, and when it ended while the player was away; repeated, late and out-of-order commands, and a video ID that looks like an option.
 - One journey through the pages: sign in, join, paste, add.
 
 **By hand:** the "done when" journey in section 1, with a restart of the player between songs. Record it in `docs/checks/`.
@@ -153,7 +158,8 @@ One command builds the pages and deploys everything in the cloud. Deploying need
 **Early usage check**
 - Runs on a separate, temporary Worker in the same account, with its own session key, so scripted guests never get into the real app. It is deleted afterwards. **(call)**
 - 20 scripted guests and a stand-in player for 30 minutes at the pace of the party in section 9 of the room design, using round 1 features only. Then a short run with 50 guests to measure the cost of one event.
-- Record requests, running time, rows read and written, and processor time per event, and scale to five hours.
+- Record Worker requests, Durable Object requests, running time, rows read, rows written including alarms, and processor time per event, and scale to five hours.
+- Measure a first opening and a repeated opening of the page separately. The projection uses one first opening per guest and repeated ones for the rest; also state the result if every opening were a first one.
 - If any line would pass its budget, stop before round 2 and bring the numbers to the Product Owner. Passing does not prove the full budget: votes, search, log and auto picks are missing.
 
 ## 10. Proposed changes to approved documents
