@@ -174,7 +174,7 @@
       "from": "page",
       "to": "room",
       "y": 910,
-      "label": "ask-link",
+      "label": "find",
       "variant": "emphasis",
       "note": "Not a YouTube video: refused here"
     },

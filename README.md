@@ -22,7 +22,7 @@ The first version is for the Product Owner and people they know. It plays sound 
 
 ## Status
 
-The first round is built and tested: a guest adds a song by its link and the speaker plays it. The pages have the look of the [page design](docs/superpowers/specs/2026-12-31-page-design.md); search, votes and the other controls come next. It runs at https://music-queue.somestuffs.workers.dev, for the Product Owner and people they know.
+Guests find songs by words or a YouTube link and the speaker plays them. People can remove their own waiting songs, and the owner can reorder the queue. The pages have the look of the [page design](docs/superpowers/specs/2026-12-31-page-design.md); votes, pause, volume and the other controls come next. It runs at https://music-queue.somestuffs.workers.dev, for the Product Owner and people they know.
 
 The speaker computer needs Brave and the package `xvfb`.
 
