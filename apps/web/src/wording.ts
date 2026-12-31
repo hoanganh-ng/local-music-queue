@@ -23,11 +23,17 @@ export type Reason =
   | "link-too-long" // found by the page, which must not send it
   | "try-again";
 
+/** The number is the room's, which the pages do not know by themselves. */
+export function limitWords(limit: number): string {
+  return `You have ${limit} waiting. A slot opens when one plays.`;
+}
+
 const words: Record<Reason, string> = {
   "already-waiting": "That song is already waiting.",
   forbidden: "You are not allowed to do that.",
   "has-player": "A player is already paired with your account.",
-  "limit-reached": "You have 5 waiting. A slot opens when one plays.",
+  // Without the number, which only the room knows. `limitWords` says it where it is known.
+  "limit-reached": "You have no free slot. A slot opens when one plays.",
   "link-too-long": "That link is too long.",
   "live-stream": "Live streams cannot be added.",
   "no-player": "Pair a player first.",
@@ -38,13 +44,13 @@ const words: Record<Reason, string> = {
   "player-offline": "The speaker is offline.",
   "room-ended": "The room has ended.",
   "search-again": "Look up the link again, then add the song.",
-  "service-full": "The service is full. Try again later.",
+  "service-full": "Every room is in use. Try again later, once another room has ended.",
   "start-failed": "The room could not be started. Try again.",
   "timed-out": "No answer from the speaker. Try again.",
   "too-many-attempts": "Too many wrong codes. Wait a few minutes.",
   "too-many-lookups": "Too many lookups. Wait a minute.",
   "try-again": "Something went wrong. Try again.",
-  "wrong-code": "That code is not right.",
+  "wrong-code": "That code is not right. Use the newest one the player shows.",
 };
 
 export function wordsFor(reason: string): string {

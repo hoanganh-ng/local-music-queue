@@ -300,6 +300,18 @@ test("messages sent just after a refused one are ignored", async () => {
   expect((await savedRoom(live.id)).record?.isClosing).toBe(false);
 });
 
+test("welcome carries the cloud's time", async () => {
+  const live = await liveRoom({ guests: false });
+  const before = Date.now();
+  const page = await openPage(live.id, owner);
+  const welcome = await page.next();
+  const after = Date.now();
+  expect(welcome).toMatchObject({ type: "welcome" });
+  if (welcome?.type !== "welcome") throw new Error("No welcome");
+  expect(welcome.now).toBeGreaterThanOrEqual(before);
+  expect(welcome.now).toBeLessThanOrEqual(after);
+});
+
 test("a page connection needs a session, our Origin and ignores a client's x-verified", async () => {
   const live = await liveRoom();
   expect((await pageRequest(live.id, null)).status).toBe(401);

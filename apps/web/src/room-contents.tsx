@@ -1,119 +1,45 @@
-import type { RoomView, SongView } from "@lmq/core/usecases/room-view.ts";
-import { useState } from "preact/hooks";
-import { AddSong } from "./add-song.tsx";
-import type { RoomConnection, RoomState } from "./room-connection.ts";
-import { wordsFor } from "./wording.ts";
+import type { RoomView } from "@lmq/core/usecases/room-view.ts";
+import { useLayoutEffect, useRef } from "preact/hooks";
+import { CurrentSong } from "./current-song.tsx";
+import { EndRoom } from "./end-room.tsx";
+import type { Environment } from "./environment.ts";
+import { isPanelOpen } from "./panel-words.ts";
+import { QueueList } from "./queue-list.tsx";
+import type { RoomConnection } from "./room-connection.ts";
+import { RoomWarnings } from "./room-warnings.tsx";
+import { TopBar } from "./top-bar.tsx";
+import { useSongColour } from "./use-song-colour.ts";
 
-type Props = { connection: RoomConnection; view: RoomView; copy: (text: string) => Promise<void> };
+type Props = { connection: RoomConnection; view: RoomView; environment: Environment };
 
-export function RoomContents({ connection, view, copy }: Props) {
-  const state = connection.state;
+export function RoomContents({ connection, view, environment }: Props) {
+  useSongColour(environment, view.current?.song.videoId ?? null);
+  const field = useRef<HTMLInputElement>(null);
+  const isFinding = isPanelOpen(connection.state);
+  const list = useSetAside(isFinding, field);
   return (
-    <main>
-      <a href="/">Home</a>
-      <h1>Room {view.code}</h1>
-      <CopyLink code={view.code} copy={copy} />
-      <Messages state={state} view={view} />
-      <section>
-        <h2>Now playing</h2>
-        {view.current === null ? (
-          <p>Nothing is playing.</p>
-        ) : (
-          <p>
-            {view.current.isStarting && "Starting: "}
-            {described(view.current)}
-          </p>
-        )}
-      </section>
-      <section>
-        <h2>Waiting</h2>
-        {view.waiting.length === 0 ? (
-          <p>No songs are waiting. Add one.</p>
-        ) : (
-          <ol>
-            {view.waiting.map((song) => (
-              <li key={song.entry}>{described(song)}</li>
-            ))}
-          </ol>
-        )}
-      </section>
-      <AddSong connection={connection} view={view} />
-      {view.actions.includes("end-room") && (
-        <EndRoom isEnding={state.unanswered.includes("end-room")} end={() => connection.end()} />
-      )}
-    </main>
-  );
-}
-
-function described({ song, addedBy }: SongView): string {
-  const by = addedBy === null ? "added automatically" : `added by ${addedBy}`;
-  return `${song.title} (${song.channel}), ${by}`;
-}
-
-/** One live region, so that a screen reader hears what changes. */
-function Messages({ state, view }: { state: RoomState; view: RoomView }) {
-  const { status, lookup, refused } = state;
-  let found = "";
-  if (lookup?.status === "asking") found = "Looking up the song…";
-  else if (lookup?.status === "failed") found = wordsFor(lookup.reason);
-  else if (lookup?.status === "found" && lookup.videos.length === 0) found = "Nothing was found.";
-  return (
-    <div role="status">
-      {status === "connecting" && <p>Connection lost. Reconnecting…</p>}
-      {!view.isSpeakerOnline && <p>The speaker is offline, so songs cannot be looked up.</p>}
-      {view.pausedBecause === "owner" && <p>Paused by the owner.</p>}
-      {view.pausedBecause === "failures" && (
-        <p>
-          Playback paused after three failed songs. The owner can end this room and start a new one.
-        </p>
-      )}
-      {refused !== null && <p>{wordsFor(refused)}</p>}
-      {found !== "" && <p>{found}</p>}
+    <div class={isFinding ? "room is-finding" : "room"}>
+      <TopBar connection={connection} view={view} copy={environment.copy} field={field} />
+      <RoomWarnings status={connection.state.status} view={view} />
+      <main class="page">
+        <CurrentSong connection={connection} view={view} environment={environment} />
+        <div class="list" ref={list}>
+          <QueueList view={view} />
+          {view.actions.includes("end-room") && <EndRoom connection={connection} />}
+        </div>
+      </main>
     </div>
   );
 }
 
-function CopyLink({ code, copy }: { code: string; copy: Props["copy"] }) {
-  const [shown, setShown] = useState<"copied" | "link" | null>(null);
-  const link = `${window.location.origin}/r/${code}`;
-  const onClick = () =>
-    copy(link).then(
-      () => setShown("copied"),
-      () => setShown("link"),
-    );
-  return (
-    <p>
-      <button type="button" onClick={onClick}>
-        Copy link
-      </button>{" "}
-      <span role="status">
-        {shown === "copied" && "Link copied."}
-        {shown === "link" && `Copy this link: ${link}`}
-      </span>
-    </p>
-  );
-}
-
-function EndRoom({ isEnding, end }: { isEnding: boolean; end: () => void }) {
-  const [isAsking, setAsking] = useState(false);
-  return (
-    <section>
-      <h2>End the room</h2>
-      {isAsking ? (
-        <>
-          <p>This stops the music and removes the room for everyone.</p>
-          <button type="button" disabled={isEnding} onClick={end}>
-            Yes, end the room
-          </button>{" "}
-          <button type="button" disabled={isEnding} onClick={() => setAsking(false)}>
-            Keep the room
-          </button>
-        </>
-      ) : (
-        <button type="button" onClick={() => setAsking(true)}>
-          End room
-        </button>
-      )}
-    </section>
-  );
+/** While results are open the queue cannot be used. A focus inside it would be lost. */
+function useSetAside(isAside: boolean, instead: preact.RefObject<HTMLInputElement | null>) {
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = list.current;
+    if (element === null) return;
+    if (isAside && element.contains(document.activeElement)) instead.current?.focus();
+    element.inert = isAside;
+  }, [isAside, instead]);
+  return list;
 }

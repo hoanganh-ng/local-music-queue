@@ -1,6 +1,6 @@
 import type { Code } from "../domain/code.ts";
 import type { EntryId, EpochMs, PersonId, PlayId } from "../domain/ids.ts";
-import { SONGS_NEXT_ON_SCREEN } from "../domain/limits.ts";
+import { MAX_WAITING_PER_PERSON, SONGS_NEXT_ON_SCREEN } from "../domain/limits.ts";
 import type { MembersSnapshot, Role } from "../domain/members.ts";
 import { type Action, actionsOf, mayRemove } from "../domain/permissions.ts";
 import type { PlaySnapshot } from "../domain/play.ts";
@@ -40,6 +40,7 @@ export type RoomView = {
   readonly volume: number;
   readonly isAutoQueueOn: boolean;
   readonly isSpeakerOnline: boolean;
+  readonly ownWaiting: { readonly count: number; readonly limit: number };
 };
 
 export type ScreenView = {
@@ -72,6 +73,10 @@ export function roomView(record: RoomRecord, person: PersonId, now: EpochMs): Ro
     volume,
     isAutoQueueOn: autoQueue.isEnabled,
     isSpeakerOnline: record.player !== null,
+    ownWaiting: {
+      count: playback.queue.entries.filter((entry) => entry.addedBy === person).length,
+      limit: MAX_WAITING_PER_PERSON,
+    },
   };
 }
 

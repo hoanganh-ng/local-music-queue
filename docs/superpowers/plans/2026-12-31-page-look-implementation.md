@@ -6,7 +6,7 @@
 
 **Architecture:** The cloud tells pages four small things more. Decisions in the pages (colour, progress, results panel, last room) are plain tested functions and classes; components only draw. The style is plain CSS linked from `index.html`, driven by two custom properties, `--h` and `--c`, that come from the current song's picture.
 
-**Tech Stack:** As today: TypeScript strict, Preact 11.3, Valibot, Vite 8, Vitest 5, happy-dom. New, web only: `@fontsource-variable/bricolage-grotesque` 6.0.3 and `@fontsource-variable/nunito-sans` 6.0.2.
+**Tech Stack:** As today: TypeScript strict, Preact 11.3, Valibot, Vite 8, Vitest 5, happy-dom. New, web only: `@fontsource-variable/bricolage-grotesque` 5.3.2 and `@fontsource-variable/nunito-sans` 5.3.1.
 
 **Spec:** [Page design](../specs/2026-12-31-page-design.md), sections 5, 6 and 9, with the [Home](../specs/2026-12-31-page-design/home.html) and [Room](../specs/2026-12-31-page-design/room.html) mockups. Read [AGENTS.md](../../../AGENTS.md) and its reading list first.
 
@@ -96,7 +96,7 @@ export function SongPicture(props: { videoId: string; size: "small" | "large" })
 - `theme.css` holds every colour as `light-dark(<light>, <dark>)` with `color-scheme: light dark` on `:root`. Take the values of `--ink --soft --edge --on --bg --card --next --field --act --side` from the Room mockup, `--bad` from the Home mockup, and name the results panel's two colours `--raised`.
 - `theme.css` imports both font packages' `index.css` and has the "reduce motion" rule. `main.css` imports the other style files and is linked from `index.html`. Vite puts fonts under `/assets`.
 - `icon.svg` is `docs/superpowers/specs/2026-12-31-page-design/icon.svg`, unchanged. The page title is `Mueue`.
-- `_headers`: the policy above, and `Cache-Control: public, max-age=31536000, immutable` for `/assets/*`.
+- `_headers`: the policy above and no caching rule for `/assets/*`, because a missing asset is answered with the Home page, which a browser would then keep for a year under a script's address.
 
 - [ ] **Step 1: Write the failing tests** in `test/song-colour.test.ts`, `test/contrast.test.ts` and `test/use-song-colour.test.tsx`
   - `finds the hue of a plain picture`: all pixels `(200,30,30)` give a hue within 2 of 28; `(30,60,200)` within 2 of 266; both strengths are 0.11.

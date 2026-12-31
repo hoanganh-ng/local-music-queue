@@ -1,4 +1,4 @@
-import type { RoomView } from "@lmq/core/usecases/room-view.ts";
+import type { PlayView, RoomView } from "@lmq/core/usecases/room-view.ts";
 import { KEEP_ALIVE, parseMessage } from "@lmq/protocol/connection.ts";
 import { FromPage } from "@lmq/protocol/from-page.ts";
 import type { ToPage } from "@lmq/protocol/to-page.ts";
@@ -45,7 +45,7 @@ export class StandInSocket implements Socket {
   /** The room accepts: open, say who the page is, show the room. */
   accept(who = "person-1", view: RoomView = roomView()): void {
     this.events.opened();
-    this.tell({ type: "welcome", who, expiresAt: 1 });
+    this.tell({ type: "welcome", who, expiresAt: 1, now: 1 });
     this.tell({ type: "room", view: view as Extract<ToPage, { type: "room" }>["view"] });
   }
 
@@ -54,9 +54,9 @@ export class StandInSocket implements Socket {
   }
 }
 
-export function video(title = "First Song") {
+export function video(title = "First Song", videoId = "A1b2C3d4E_5") {
   return {
-    videoId: "A1b2C3d4E_5",
+    videoId,
     title,
     channel: "A Channel",
     durationSeconds: 200,
@@ -64,9 +64,36 @@ export function video(title = "First Song") {
   };
 }
 
-export function song(title: string, addedBy: string | null) {
-  const { isLive: _, ...details } = video(title);
+export function song(title: string, addedBy: string | null, videoId?: string) {
+  const { isLive: _, ...details } = video(title, videoId);
   return { entry: `entry-${title}`, song: details, addedBy, isMine: false, canRemove: false };
+}
+
+type PlayChanges = {
+  title?: string;
+  addedBy?: string | null;
+  videoId?: string;
+  durationSeconds?: number | null;
+  isStarting?: boolean;
+  positionSeconds?: number;
+  measuredAt?: number;
+};
+
+/** The current song. Unless told otherwise it plays 200 seconds, from second 0 at time 1. */
+export function play(changes: PlayChanges = {}): PlayView {
+  const { title = "Now Song", addedBy = "Anh", videoId, ...playing } = changes;
+  const { durationSeconds = 200, isStarting = false } = playing;
+  const { positionSeconds = 0, measuredAt = 1 } = playing;
+  const view = song(title, addedBy, videoId);
+  const current = {
+    ...view,
+    song: { ...view.song, durationSeconds },
+    play: `play-${title}`,
+    isStarting,
+    positionSeconds,
+    measuredAt,
+  };
+  return current as unknown as PlayView;
 }
 
 export function roomView(changes: Record<string, unknown> = {}): RoomView {
@@ -82,6 +109,7 @@ export function roomView(changes: Record<string, unknown> = {}): RoomView {
     volume: 100,
     isAutoQueueOn: true,
     isSpeakerOnline: true,
+    ownWaiting: { count: 0, limit: 5 },
     ...changes,
   };
   return view as unknown as RoomView;

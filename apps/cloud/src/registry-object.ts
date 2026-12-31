@@ -7,7 +7,7 @@ import { type Join, joinRoom } from "@lmq/core/usecases/join-room.ts";
 import type { RegistryDeps } from "@lmq/core/usecases/messages.ts";
 import { offerPairingCode } from "@lmq/core/usecases/offer-pairing-code.ts";
 import { type Claim, pairPlayer } from "@lmq/core/usecases/pair-player.ts";
-import { readPairing } from "@lmq/core/usecases/read-pairing.ts";
+import { readSpeaker, type Speaker } from "@lmq/core/usecases/read-speaker.ts";
 import { releasePlace } from "@lmq/core/usecases/release-place.ts";
 import { routePlayer } from "@lmq/core/usecases/route-player.ts";
 import { startRoom } from "@lmq/core/usecases/start-room.ts";
@@ -23,9 +23,8 @@ export class RegistryObject extends DurableObject implements RegistrySteps {
   readonly #registry = createRegistryStorage(this.ctx.storage);
   readonly #waiting = new WaitingPlayers(this.ctx);
 
-  async speakerOf(person: PersonId): Promise<{ isPaired: boolean; room: RoomId | null }> {
-    const pairing = await readPairing(this.#deps(), person);
-    return { isPaired: pairing !== null, room: pairing?.room ?? null };
+  speakerOf(person: PersonId): Promise<Speaker> {
+    return readSpeaker(this.#deps(), person);
   }
 
   async pair(claim: Claim) {

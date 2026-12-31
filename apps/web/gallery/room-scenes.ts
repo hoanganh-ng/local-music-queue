@@ -1,0 +1,128 @@
+import type { FromPage } from "@lmq/protocol/from-page.ts";
+import type { Scene } from "./scenes.ts";
+
+/** The moment every Room scene is looked at, so that two pictures of one scene look the same. */
+export const sceneNow = 1_800_000_000_000;
+
+function video(videoId: string, title: string, channel: string, durationSeconds: number) {
+  return { videoId, title, channel, durationSeconds };
+}
+
+const uptown = video("OPf0YbXqDm0", "Uptown Funk", "Mark Ronson", 271);
+const shape = video("JGwWNGJdvx8", "Shape of You", "Ed Sheeran", 264);
+const gangnam = video("9bZkp7q19f0", "Gangnam Style", "PSY", 253);
+const numb = video("kXYiU_JCYtU", "Numb", "Linkin Park", 187);
+const hello = video("YQHsXMglC9A", "Hello", "Adele", 367);
+const bohemian = video(
+  "fJ9rUzIMcZQ",
+  "Bohemian Rhapsody (Official Video Remastered)",
+  "Queen Official",
+  359,
+);
+const found = [
+  bohemian,
+  video("hTWKbfoikeg", "Smells Like Teen Spirit (Official Music Video)", "Nirvana", 279),
+  video("kJQP7kiw5Fk", "Despacito ft. Daddy Yankee", "Luis Fonsi", 282),
+].map((each) => ({ ...each, isLive: false }));
+
+function entry(song: ReturnType<typeof video>, addedBy: string | null, isMine = false) {
+  return { entry: song.videoId, song, addedBy, isMine, canRemove: false };
+}
+
+function playing(song: ReturnType<typeof video>, seconds = 108) {
+  const times = { positionSeconds: 0, measuredAt: sceneNow - seconds * 1000 };
+  return { ...entry(song, "Lan"), play: "play-1", isStarting: seconds === 0, ...times };
+}
+
+const waiting = [
+  entry(shape, "Minh"),
+  entry(gangnam, "Lan", true),
+  entry(numb, "Tom"),
+  entry(hello, "Lan"),
+];
+
+const guest = {
+  code: "K7PX4M",
+  role: "guest",
+  actions: ["search", "add-song", "vote"],
+  voteBlocked: null,
+  current: playing(uptown),
+  waiting,
+  vote: null,
+  pausedBecause: null,
+  volume: 70,
+  isAutoQueueOn: true,
+  isSpeakerOnline: true,
+  ownWaiting: { count: 1, limit: 5 },
+};
+const owner = { ...guest, role: "owner", actions: ["search", "add-song", "end-room"] };
+const quiet = { current: null, waiting: [], ownWaiting: { count: 0, limit: 5 } };
+
+const long =
+  "Những bản nhạc Việt Nam hay nhất mọi thời đại 🎵 tuyển chọn đặc biệt cho buổi chiều làm việc ở văn phòng, nghe mãi không chán, chất lượng cao, không quảng cáo, cập nhật liên tục mỗi tuần cho cả phòng cùng nghe";
+const longSong = video("OPf0YbXqDm0", long, "Tuyển tập nhạc hay mỗi ngày cho dân văn phòng", 3723);
+
+type Heard = NonNullable<Scene["heard"]>;
+
+/** Answers a link with these songs, and an added song by putting it in the queue. */
+const answering =
+  (videos: typeof found, view: typeof guest = guest): Heard =>
+  (sent: FromPage) => {
+    const answer = { type: "answer", command: sent.command, refused: null };
+    if (sent.type === "ask-link") {
+      return [answer, { type: "results", lookup: sent.command, videos }];
+    }
+    const added = [...view.waiting, entry(bohemian, "Lan", true)];
+    const ownWaiting = { count: view.ownWaiting.count + 1, limit: 5 };
+    return [{ type: "room", view: { ...view, waiting: added, ownWaiting } }, answer];
+  };
+
+const refusing: Heard = (sent) => [
+  { type: "answer", command: sent.command, refused: "not-a-video-link" },
+];
+
+type Room = Partial<Omit<Scene, "id" | "name" | "view">>;
+
+function scene(id: string, name: string, view: object, more: Room = {}): Scene {
+  const cloud = { "POST /api/join": [200, { room: "room-1" }] as const };
+  return { id, name, view, cloud, path: "/r/K7PX4M", isHeld: true, ...more };
+}
+
+const link = { typed: ["Add a song", "https://youtu.be/fJ9rUzIMcZQ"], press: "Find" } as const;
+const asking = { ...link, heard: answering(found) };
+const full = { ...guest, ownWaiting: { count: 5, limit: 5 } };
+const failed = { ...guest, current: null, pausedBecause: "failures" };
+const failedOwner = { ...owner, current: null, pausedBecause: "failures" };
+const longView = {
+  ...guest,
+  current: playing(longSong),
+  waiting: [entry(longSong, "Minh"), { ...entry(longSong, "Tom"), entry: "again" }],
+};
+
+export const roomScenes: readonly Scene[] = [
+  scene("room-guest", "Room, guest", guest),
+  scene("room-owner", "Room, owner", owner),
+  scene("room-starting", "Room, starting", { ...guest, current: playing(uptown, 0) }),
+  scene("room-results", "Room, results", guest, asking),
+  scene("room-result", "Room, one result", guest, {
+    ...link,
+    heard: answering(found.slice(0, 1)),
+  }),
+  scene("room-refused-link", "Room, refused link", guest, { ...link, heard: refusing }),
+  scene("room-looking", "Room, looking up", guest, link),
+  scene("room-added", "Room, song added", guest, { ...asking, after: ["Add"] }),
+  scene("room-limit", "Room, at the limit", full, asking),
+  scene("room-empty", "Room, nothing playing", { ...guest, ...quiet }),
+  scene("room-empty-owner", "Room, nothing playing, owner", { ...owner, ...quiet }),
+  scene("room-offline", "Room, speaker offline", { ...guest, isSpeakerOnline: false }),
+  scene("room-offline-owner", "Room, speaker offline, owner", {
+    ...owner,
+    isSpeakerOnline: false,
+  }),
+  scene("room-lost", "Room, connection lost", guest, { drops: true }),
+  scene("room-failed", "Room, three failures", failed),
+  scene("room-failed-owner", "Room, three failures, owner", failedOwner),
+  scene("room-long", "Room, long titles", longView),
+  scene("room-ending", "Room, ending", owner, { press: "End room" }),
+  scene("room-invite", "Room, invite", guest, { press: "Invite" }),
+];

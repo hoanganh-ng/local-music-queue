@@ -1,6 +1,7 @@
 import { render } from "preact";
 import { App } from "./app.tsx";
 import type { Environment } from "./environment.ts";
+import { readPicture } from "./read-picture.ts";
 import { openSessionChannel } from "./signed-out.ts";
 
 const environment: Environment = {
@@ -22,6 +23,7 @@ const environment: Environment = {
   },
   // Async, so that a browser without a clipboard rejects instead of throwing.
   copy: async (text) => navigator.clipboard.writeText(text),
+  readPicture,
   later: (ms, run) => {
     const timer = window.setTimeout(run, ms);
     return () => window.clearTimeout(timer);
@@ -30,6 +32,7 @@ const environment: Environment = {
   random: Math.random,
   storage: window.localStorage,
   channel: openSessionChannel(),
+  userAgent: navigator.userAgent,
 };
 
 const root = document.getElementById("app");

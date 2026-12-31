@@ -66,7 +66,7 @@ test.each([
 });
 
 test.each([
-  { type: "welcome", who: "opaque-person", expiresAt },
+  { type: "welcome", who: "opaque-person", expiresAt, now: expiresAt },
   {
     type: "room",
     view: {
@@ -87,6 +87,7 @@ test.each([
       volume: 80,
       isAutoQueueOn: true,
       isSpeakerOnline: false,
+      ownWaiting: { count: 1, limit: 5 },
     },
   },
   { type: "results", lookup, videos: [video] },

@@ -1,0 +1,51 @@
+@import "./theme.css";
+@import "./controls.css";
+@import "./home.css";
+@import "./one-panel.css";
+@import "./room.css";
+@import "./results.css";
+@import "./queue.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    16px / 1.5 "Nunito Sans Variable",
+    system-ui,
+    sans-serif;
+  /* The colours fade when the song changes. */
+  transition: background-color 0.6s;
+}
+
+h1,
+h2 {
+  font-family: "Bricolage Grotesque Variable", "Nunito Sans Variable", system-ui, sans-serif;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
