@@ -9,13 +9,19 @@ type Props = {
   isBusy: boolean;
   error: string | null;
   value: string;
+  /** For a pale panel, where the field needs an edge to be seen. */
+  isEdged?: boolean;
   send: (code: string) => void;
 };
 
 /** A code in one field with its button, and why it was refused underneath. */
-export function CodeForm({ label, hint, action, isBusy, error, value, send }: Props) {
+export function CodeForm(props: Props) {
+  const { label, hint, action, isBusy, error, value, isEdged, send } = props;
   const field = useId();
   const reason = `${field}-error`;
+  const pill = ["pill", isEdged && "is-edged", error !== null && "is-wrong"]
+    .filter(Boolean)
+    .join(" ");
   return (
     <form
       class="codes"
@@ -25,7 +31,7 @@ export function CodeForm({ label, hint, action, isBusy, error, value, send }: Pr
       }}
     >
       <label for={field}>{label}</label>
-      <div class={error === null ? "pill" : "pill is-wrong"}>
+      <div class={pill}>
         {/* Only the starting text, so that drawing again never undoes what is being typed. */}
         <input
           key={value}

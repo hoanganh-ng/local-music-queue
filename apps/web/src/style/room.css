@@ -25,13 +25,6 @@
 
 .top .word {
   color: var(--ink);
-  font-size: 30px;
-}
-
-.top .home-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
 }
 
 .top .id strong {

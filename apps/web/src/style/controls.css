@@ -251,7 +251,32 @@ dialog h2 {
   fill: var(--note, var(--act));
 }
 
+/* The logo where it leads Home, in the header of every page. */
 .home-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: inherit;
   text-decoration: none;
+}
+
+.home-link .word {
+  font-size: 30px;
+}
+
+/* The header of the pages without a bar of their own. */
+.home header,
+.alone header {
+  display: flex;
+  align-items: center;
+  min-height: 76px;
+  padding: 12px 24px 8px 32px;
+}
+
+@media (max-width: 860px) {
+  .home header,
+  .alone header {
+    min-height: 64px;
+    padding: 8px 12px 4px 20px;
+  }
 }

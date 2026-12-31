@@ -115,6 +115,7 @@ function Pairing({ visit, state }: { visit: HomeVisit; state: HomeState }) {
         hint="ABCD2345"
         action="Pair"
         isBusy={state.isBusy}
+        isEdged
         error={state.pairingError}
         value=""
         send={(code) => void visit.pair(code)}

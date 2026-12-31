@@ -6,23 +6,6 @@
   font-size: 17px;
 }
 
-.alone header {
-  display: flex;
-  align-items: center;
-  min-height: 76px;
-  padding: 12px 24px 8px 32px;
-}
-
-.alone header .word {
-  font-size: 30px;
-}
-
-.alone header .home-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-}
-
 .alone main {
   display: flex;
   flex: 1;
@@ -155,11 +138,6 @@
 }
 
 @media (max-width: 860px) {
-  .alone header {
-    min-height: 64px;
-    padding: 8px 12px 4px 20px;
-  }
-
   .alone main {
     padding: 0 8px 8px;
   }

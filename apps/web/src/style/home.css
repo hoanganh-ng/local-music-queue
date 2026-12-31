@@ -7,21 +7,10 @@
 }
 
 .home header {
-  display: flex;
-  align-items: center;
   gap: 12px;
-  min-height: 76px;
-  padding: 12px 24px 8px 32px;
-}
-
-.home header .word {
-  font-size: 30px;
 }
 
 .home header .home-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
   margin-right: auto;
 }
 
@@ -166,28 +155,14 @@
   font-size: 18px;
 }
 
-/* On the pale panel the white field needs an edge, and its button follows the page's colour. */
+/* The pairing field has an edge for the pale panel, and stays white. */
 .mine .pill {
-  padding: 5px;
-  border: 2px solid var(--edge);
+  background: var(--white-field);
+  color: var(--white-field-ink);
 }
 
-.mine .pill.is-wrong {
-  border-color: var(--bad);
-  box-shadow: none;
-}
-
-.mine .pill:has(input:focus-visible) {
-  outline-color: var(--focus);
-}
-
-.mine .pill .btn.main {
-  background: var(--act);
-  color: var(--on);
-}
-
-.mine .pill .btn.main:hover:not(:disabled, [aria-disabled="true"]) {
-  background: color-mix(in srgb, var(--act) 88%, var(--ink));
+.mine .pill.is-edged input::placeholder {
+  color: var(--white-field-hint);
 }
 
 .mine .pill input {
@@ -312,11 +287,6 @@
 }
 
 @media (max-width: 860px) {
-  .home header {
-    min-height: 64px;
-    padding: 8px 12px 4px 20px;
-  }
-
   .home main {
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
@@ -350,5 +320,4 @@
   .btn.huge {
     align-self: stretch;
   }
-
 }
