@@ -147,6 +147,7 @@ The room enforces these. Hiding a button is not enforcement.
 - If the player is offline, searching is unavailable and the page says why.
 - Each person, including the owner, can make at most 10 searches and link requests together in any 60 seconds in a room, however many pages they have open.
 - A pasted link shows its song first; the person then adds it.
+- A search is at most 200 characters. Its results leave out channels, playlists and live streams, which cannot be added. If nothing is left, the page says that live streams are left out. **(call)**
 - A search shows at most 10 results. A person can add only from the newest search they made that was answered, for 10 minutes. An older search answered later is still shown but does not replace it.
 - Each person, including the owner, can have at most **5 songs waiting**. The sixth is refused with "You have 5 waiting. A slot opens when one plays." The current song does not count (see 7.10).
 - People's songs play in the order added, unless the owner reorders them.

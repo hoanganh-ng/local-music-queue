@@ -206,10 +206,10 @@ details{margin-top:22px;border-radius:26px}
 summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;min-height:48px;border-radius:24px}
 summary::-webkit-details-marker{display:none}
 summary .latest{flex:1;min-width:0;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-summary::after{content:"Show all";font-weight:700}
-details[open] summary::after{content:"Hide"}
+summary::after{content:"";width:11px;height:11px;margin:0 17px 5px 0;border:solid currentColor;border-width:0 2.4px 2.4px 0;transform:rotate(45deg)}
+details[open] summary::after{transform:rotate(225deg);margin-bottom:-5px}
 details[open] .latest{visibility:hidden}
-.leave{display:flex;align-items:center;justify-content:space-between;margin-top:56px;padding-top:16px;border-top:2px solid var(--card);color:var(--soft)}
+.leave{display:flex;justify-content:flex-end;margin-top:56px;padding-top:16px;border-top:2px solid var(--card);color:var(--soft)}
 @media(max-width:860px){
  .top,.page{grid-template-columns:minmax(0,1fr)}
  .top{gap:8px;padding:10px 0 8px}
@@ -224,12 +224,24 @@ details[open] .latest{visibility:hidden}
  .now .btn{min-height:52px}.now .btn.big{width:64px;height:64px}
  .now.is-voting{z-index:20}
  body:has(.results) .now:not(.is-voting){opacity:.22}
- .wide{display:none}
  .now .vote{position:fixed;left:8px;right:8px;bottom:8px;margin:0;background:var(--side);border-radius:28px;padding:16px;box-shadow:0 0 0 2px #fff6,0 -8px 50px #0008}
  .side{min-height:96px}.side b{font-size:36px}.vote header{font-size:22px}
  .list{padding:8px 8px 32px}
  body:has(.vote) .list{padding-bottom:300px}
 }
+/* icons in place of words; some open to show them */
+.btn.round{width:48px;padding:0}
+.top .find .btn{width:52px;padding:0}
+.opening{gap:0;padding:0;min-width:52px;min-height:52px;border-radius:26px}
+.now .opening{min-width:64px;border-radius:32px;padding:0}
+.opening svg{margin-inline:15px}
+.now .opening svg{margin-inline:21px}
+.words-in{display:grid;grid-template-columns:0fr;opacity:0;transition:grid-template-columns .28s cubic-bezier(.2,.8,.3,1),opacity .2s}
+.words-in>span{overflow:hidden;min-width:0}
+.words-in>span::after{content:"";display:inline-block;width:20px}
+@media(hover:hover){.opening:hover .words-in{grid-template-columns:1fr;opacity:1;transition-delay:.12s}}
+.opening:focus-visible .words-in{grid-template-columns:1fr;opacity:1}
+@media(max-width:860px){.now .opening{min-width:52px}.now .opening svg{margin-inline:15px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .word{display:inline-block;white-space:nowrap;line-height:1;font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:800;letter-spacing:-.02em}
 /* drawn to the font's own measures: same height as the u, same stroke width, flat cuts */
@@ -284,6 +296,8 @@ const icons = {
   play: '<path d="M8 5v14l11-7z"/>', pause: '<path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="4"/>', skip: '<path d="M5 5v14l10-7zM19 5v14"/>',
   up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
   sound: '<path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 010 6"/>', alert: '<path d="M12 5v9M12 18.5v.01"/>',
+  invite: '<circle cx="10" cy="8" r="3.6"/><path d="M3.5 19.5c.6-3.6 3.2-5.5 6.5-5.5 1.6 0 3 .4 4.1 1.3M18 13.5v6M15 16.5h6"/>', end: '<path d="M12 4v8M7.3 6.8a7.2 7.2 0 109.4 0"/>',
+  add: '<path d="M12 5v14M5 12h14"/>', done: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>', note: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'
 };
 const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true"${name === "play" || name === "skip" ? ' class="solid"' : ""}>${icons[name]}</svg>`;
@@ -338,6 +352,9 @@ function advance() {
 const by = who => who === null ? "picked automatically" : `added by ${who}`;
 const button = (act, label, more = "", look = "") => `<button class="btn ${look}" data-do="${act}" ${more}>${label}</button>`;
 
+/** An icon that opens to show its words under a mouse or with the keyboard's focus. */
+const opening = (act, name, words) => `<button class="btn opening" data-do="${act}" aria-label="${words}">${icon(name)}<span class="words-in"><span>${words}</span></span></button>`;
+
 function voteBox() {
   const { skip, keep } = totals(), mine = state.vote.mine, owner = state.role === "owner";
   const side = (name, label, count, share) => {
@@ -360,12 +377,12 @@ function growVotes() {
 function controls() {
   if (state.role === "owner") return `<div class="row">
     ${button("pause", icon(state.paused ? "play" : "pause"), `aria-label="${state.paused ? "Resume" : "Pause"}" title="${state.paused ? "Resume" : "Pause"}"`, "main big")}
-    ${button("skip", icon("skip") + (state.vote ? "Skip now" : "Skip"))}
+    ${opening("skip", "skip", state.vote ? "Skip now" : "Skip")}
     <label class="volume">${icon("sound")}<input type="range" aria-label="Volume" value="${state.volume}" style="--at:${state.volume}%"></label></div>${state.vote ? voteBox() : ""}`;
   if (state.vote) return voteBox();
   if (state.scene === "few") return `<p class="row">Want to skip this? Ask the owner. Voting needs at least 2 guests.</p>`;
   if (!state.canVote) return "";
-  return `<div class="row">${button("open-vote", icon("skip") + "Skip this", "", "main")}<p>Starts a 30-second vote</p></div>`;
+  return `<div class="row">${button("open-vote", icon("skip") + "Vote to skip", "", "main")}</div>`;
 }
 function drawNow() {
   const s = state.current, owner = state.role === "owner";
@@ -405,12 +422,12 @@ function drawTop() {
   const rows = (state.results ?? []).map(s => {
     const place = state.waiting.findIndex(w => w.id === s.id) + 1;
     return `<li class="song"><img alt="" src="${thumb(s.id, "mqdefault")}"><div class="words"><strong>${s.title}</strong><span>${place ? `Added, ${nth(place)} in line` : `${s.artist}, ${s.length}`}</span></div>
-      ${button("add:" + s.id, place ? "Added" : "Add", `${place || mine >= 5 ? "disabled" : ""} aria-label="${place ? "Added" : "Add"} ${s.title}"`)}</li>`;
+      ${button("add:" + s.id, icon(place ? "done" : "add"), `title="${place ? "Added" : "Add"}" ${place || mine >= 5 ? "disabled" : ""} aria-label="${place ? "Added" : "Add"} ${s.title}"`, "round")}</li>`;
   }).join("");
   el("top").innerHTML = `<div class="id"><b><span class="word" role="img" aria-label="Mueue">Mu<svg class="n" viewBox="0 0 556 555" aria-hidden="true"><path d="M166 -2L314 12.8V446H166ZM312 12.6L540 35.4V137.4L312 114.6ZM312 184.6L554 208.8V310.8L312 286.6ZM312 356.6L540 379.4V481.4L312 458.6Z"/><ellipse cx="152" cy="445" rx="152" ry="109" transform="rotate(-16 152 445)"/></svg>ue</span></b><span>Room <strong>K7PX4M</strong></span></div>
-    <div class="adding"><div class="field"><form class="find"><div><label for="find">Add a song</label><input id="find" placeholder="${off ? "Not available right now" : "Search or paste a YouTube link"}" ${off ? "disabled" : ""} value="${state.query}"></div><button class="btn main" ${off ? "disabled" : ""} aria-label="Search">${icon("search")}<span class="wide">Search</span></button></form>
-    ${rows ? `<section class="results" aria-label="Search results"><div class="head"><h2>Results</h2>${button("close-results", "Close", "", "plain")}</div>${mine >= 5 ? '<p class="hint">You have 5 waiting. A slot opens when one plays.</p>' : ""}<ul class="cards">${rows}</ul></section>` : ""}</div>
-    ${button("invite", "Invite")}</div>`;
+    <div class="adding"><div class="field"><form class="find"><div><label for="find">Add a song</label><input id="find" placeholder="${off ? "Not available right now" : "Search or paste a link"}" ${off ? "disabled" : ""} value="${state.query}"></div><button class="btn main" ${off ? "disabled" : ""} aria-label="Search" title="Search">${icon("search")}</button></form>
+    ${rows ? `<section class="results" aria-label="Search results"><div class="head"><h2>Results</h2>${button("close-results", icon("close"), `aria-label="Close" title="Close"`, "plain icon")}</div>${mine >= 5 ? '<p class="hint">You have 5 waiting. A slot opens when one plays.</p>' : ""}<ul class="cards">${rows}</ul></section>` : ""}</div>
+    ${opening("invite", "invite", "Invite")}</div>`;
 }
 function queuePart() {
   const owner = state.role === "owner", last = state.waiting.length - 1;
@@ -429,7 +446,7 @@ function drawList() {
   el("strip").innerHTML = notice();
   el("list").innerHTML = `${queuePart()}
     <details ${isOpen ? "open" : ""}><summary><h2>Activity</h2><span class="latest">${log[0]}</span></summary><ul class="log">${log.map(line => `<li>${line}</li>`).join("")}</ul></details>
-    ${state.role === "owner" ? `<div class="leave"><span>Done for today?</span>${button("end", "End room")}</div>` : ""}`;
+    ${state.role === "owner" ? `<div class="leave">${opening("end", "end", "End room")}</div>` : ""}`;
 }
 function keepingFocus(run) {
   const focus = document.activeElement?.dataset?.do;

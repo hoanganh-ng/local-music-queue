@@ -64,6 +64,18 @@ mueue.com is an existing film and TV watchlist app. The Product Owner chose the 
 
 **Shapes and motion.** Large rounded shapes. Buttons turn squarer while pressed. Songs slide to their new place and new ones pop in. Background colours fade when the song changes. With "reduce motion" set on the device, nothing slides, pops or fades.
 
+**Less text.** Asked for by the Product Owner after using part 1, and approved with the Room mockup, which shows it. Every screen follows it.
+
+| Buttons | Look |
+|---|---|
+| Search, add, added, close the results, pause, resume, move up, move down, remove | Icon only |
+| **Invite**, the owner's **Skip**, **End room** | An icon that opens to show its words under a mouse or with the keyboard's focus |
+| **Vote to skip**, the **Skip** and **Keep** votes, answers in dialogs, everything on Home | Icon and words, or words |
+
+- An icon stands alone only if it is widely known, or if pressing it opens something that explains itself. Touch screens have no hover, so nothing may depend on it.
+- **Vote to skip** keeps its words: one press starts a vote for everyone, and the icon alone promises an immediate skip.
+- Every icon-only button has a spoken name, and its name as a tooltip unless it opens to show it. When one opens, nothing moves under the mouse.
+
 **Colour from the song**
 - The page reads the small YouTube picture of the current song (`https://i.ytimg.com/vi/<video ID>/mqdefault.jpg`), finds its strongest colour, and uses only the hue and a capped strength. The method is in the Room mockup, functions `theme` and `colourOf`.
 - Lightness is fixed in the style sheet, never taken from the picture. That is what keeps text readable.
@@ -115,7 +127,7 @@ Laptop: a bar at the top with the logo, room code, adding field and **Invite**. 
 |---|---|
 | Current song | Picture, title, channel, who added it, progress bar and times |
 | Starting | The same, with "Starting" in place of the elapsed time, and the bar at rest |
-| Adding | Label "Add a song", hint "Paste a YouTube link", button **Find** |
+| Adding | Label "Add a song", hint "Paste a YouTube link", button **Find**. Part 2 changes the hint and the name, see section 7 |
 | Result | The song with **Add**, then "Added, 3rd in line" |
 | Queue | "Up next", with the next song larger. Who added each. "You have 1 of 5 waiting" |
 | Invite | A dialog with the room code and **Copy link**, without a QR code |
@@ -153,9 +165,12 @@ The room rules for all of these exist. What is missing is their messages, their 
 | 4. Owner and invite | QR code in **Invite**, use another speaker, unpair |
 
 **1. Finding and arranging**
-- The adding field takes words or a link. Up to 10 results. The panel stays open after **Add**, so several can be added.
-- Remove shows only on songs the room says this person may remove.
+- The adding field takes words or a link, with the hint "Search or paste a link" and the button **Search**. Up to 10 results. The panel stays open after **Add**, so several can be added.
+- The cloud decides whether the text is a link: one piece of text with `://` in it, or beginning with a YouTube address. Everything else is words. A link that names no song is refused as today, never searched for. **(call)**
+- Remove shows only on songs the room says this person may remove. It acts at once, without a question. **(call)**
 - The owner reorders with up and down arrows. Remove stands apart from them, so it is not pressed by mistake.
+- After a move the focus stays on the same arrow. After a removal it goes to the next song's remove button, or to the heading when none is left. Both changes are announced. **(call)**
+- If the room refuses, because the song has just started for example, one line above the queue says why. **(call)**
 
 **2. Playback and votes**
 - While a vote runs, the current song shrinks and the vote takes its place: 30 seconds counting down, and two blocks, **Skip** and **Keep**, that grow with their votes. The person's own choice is marked and can be changed.
@@ -220,6 +235,10 @@ Approved together with this document and made in the same branch.
 
 1. **Room design, section 8:** the Room page is laptop first instead of phone first, and the visual style is settled here.
 2. **Room design, section 11:** the look comes right after the first song, features arrive with their finished screens, and the usage test runs before those features.
+
+Added on 2026-12-31, with the plan for the first group of part 2:
+
+3. **Room design, section 7.5:** a search leaves out what cannot be added, and has a longest text.
 
 ## 11. Left to the builder
 
