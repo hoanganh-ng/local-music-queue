@@ -125,4 +125,6 @@ export const roomScenes: readonly Scene[] = [
   scene("room-long", "Room, long titles", longView),
   scene("room-ending", "Room, ending", owner, { press: "End room" }),
   scene("room-invite", "Room, invite", guest, { press: "Invite" }),
+  scene("room-invite-open", "Room, Invite in focus", guest, { focus: "Invite" }),
+  scene("room-end-open", "Room, End room in focus", owner, { focus: "End room" }),
 ];

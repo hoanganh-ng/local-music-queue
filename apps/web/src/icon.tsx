@@ -1,4 +1,15 @@
-export type IconName = "search" | "alert" | "arrow" | "google";
+export type IconName =
+  | "search"
+  | "alert"
+  | "arrow"
+  | "google"
+  | "invite"
+  | "end"
+  | "add"
+  | "done"
+  | "close"
+  | "up"
+  | "down";
 
 /** Always beside words or inside a labelled button, so screen readers skip it. */
 export function Icon({ name }: { name: IconName }) {
@@ -28,6 +39,18 @@ const shapes: Record<IconName, preact.ComponentChildren> = {
     </>
   ),
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
+  invite: (
+    <>
+      <circle cx="10" cy="8" r="3.6" />
+      <path d="M3.5 19.5c.6-3.6 3.2-5.5 6.5-5.5 1.6 0 3 .4 4.1 1.3M18 13.5v6M15 16.5h6" />
+    </>
+  ),
+  end: <path d="M12 4v8M7.3 6.8a7.2 7.2 0 109.4 0" />,
+  add: <path d="M12 5v14M5 12h14" />,
+  done: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
+  up: <path d="M12 19V5M6 11l6-6 6 6" />,
+  down: <path d="M12 5v14M6 13l6 6 6-6" />,
   google: (
     <>
       <path

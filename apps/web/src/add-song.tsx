@@ -46,10 +46,10 @@ export function AddSong({ connection, view, field }: Props) {
           type="submit"
           class="btn main"
           aria-label="Find"
+          title="Find"
           aria-disabled={isAway || unanswered.includes("find") || undefined}
         >
           <Icon name="search" />
-          <span class="wide">Find</span>
         </button>
       </form>
       <ResultsPanel connection={connection} view={view} close={close} />

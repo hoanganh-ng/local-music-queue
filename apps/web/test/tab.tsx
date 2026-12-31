@@ -73,8 +73,10 @@ export function tab(path: string, routes: Record<string, Route> = {}, browser: B
   });
 
   const text = () => root.textContent ?? "";
+  /** By its tooltip if it is only an icon, else by its words. */
+  const words = (each: HTMLButtonElement) => each.title || each.textContent;
   const button = (name: string) =>
-    [...root.querySelectorAll("button")].find((each) => each.textContent === name);
+    [...root.querySelectorAll("button")].find((each) => words(each) === name);
   const field = (label: string) =>
     [...root.querySelectorAll("label")].find((each) => each.textContent?.startsWith(label))
       ?.control as HTMLInputElement | null | undefined;
@@ -84,7 +86,7 @@ export function tab(path: string, routes: Record<string, Route> = {}, browser: B
       inside === undefined
         ? button(name)
         : [...root.querySelectorAll<HTMLButtonElement>("dialog[open] button")].find(
-            (each) => each.textContent === name,
+            (each) => words(each) === name,
           );
     await until(() => found()?.disabled === false);
     found()?.click();

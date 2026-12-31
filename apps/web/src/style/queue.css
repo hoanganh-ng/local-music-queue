@@ -111,8 +111,7 @@
 .leave {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  justify-content: flex-end;
   margin-top: 56px;
   padding-top: 16px;
   border-top: 2px solid var(--card);

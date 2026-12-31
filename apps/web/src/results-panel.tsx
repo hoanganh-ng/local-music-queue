@@ -1,4 +1,5 @@
 import type { RoomView } from "@lmq/core/usecases/room-view.ts";
+import { Icon } from "./icon.tsx";
 import { isPanelOpen, panelWords } from "./panel-words.ts";
 import { ResultRow } from "./result-row.tsx";
 import type { RoomConnection } from "./room-connection.ts";
@@ -20,8 +21,14 @@ export function ResultsPanel({ connection, view, close }: Props) {
         <div class="head">
           <h2>Results</h2>
           {/* A keyboard press has no click count. Its focus goes on to the field. */}
-          <button type="button" class="btn plain" onClick={(e) => close(e.detail === 0)}>
-            Close
+          <button
+            type="button"
+            class="btn plain round"
+            aria-label="Close"
+            title="Close"
+            onClick={(e) => close(e.detail === 0)}
+          >
+            <Icon name="close" />
           </button>
         </div>
       )}

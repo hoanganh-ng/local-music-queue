@@ -51,6 +51,85 @@
   opacity: 0.45;
 }
 
+/* A button that is only an icon. */
+.btn.round {
+  width: 48px;
+  padding: 0;
+}
+
+/* An icon that opens to show its words. It sits at a right edge, so it grows to the left. */
+.btn.opening {
+  gap: 0;
+  min-width: 52px;
+  min-height: 52px;
+  padding: 0;
+  border-radius: 26px;
+}
+
+.opening .icon {
+  margin-inline: 15px;
+}
+
+/* On the music side the buttons are bigger. */
+.now .btn.opening {
+  min-width: 64px;
+  min-height: 64px;
+  border-radius: 32px;
+}
+
+.now .opening .icon {
+  margin-inline: 21px;
+}
+
+/* A column that widens from nothing, which a width of "auto" cannot do. */
+.reveal {
+  display: grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-columns 0.28s cubic-bezier(0.2, 0.8, 0.3, 1),
+    opacity 0.2s;
+}
+
+.reveal > span {
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Space after the words, which closes with them. */
+.reveal > span::after {
+  content: "";
+  display: inline-block;
+  width: 20px;
+}
+
+/* Not on a touch screen, where a press would leave the button open. The short wait keeps a
+   passing mouse from opening it. */
+@media (hover: hover) {
+  .opening:hover .reveal {
+    grid-template-columns: 1fr;
+    opacity: 1;
+    transition-delay: 0.12s;
+  }
+}
+
+.opening:focus-visible .reveal {
+  grid-template-columns: 1fr;
+  opacity: 1;
+  transition-delay: 0s;
+}
+
+@media (max-width: 860px) {
+  .now .btn.opening {
+    min-width: 52px;
+    min-height: 52px;
+  }
+
+  .now .opening .icon {
+    margin-inline: 15px;
+  }
+}
+
 /* A field and its button in one rounded shape. White, for the dark side of a page. */
 .pill {
   display: flex;

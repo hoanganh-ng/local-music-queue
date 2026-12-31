@@ -254,7 +254,7 @@ test("the song that fills the limit keeps the focus on its button", async () => 
   expect(document.activeElement).toBe(button);
   expect(button?.disabled).toBe(false);
   answerAdd(socket);
-  await until(() => button?.textContent === "Added");
+  await until(() => button?.title === "Added");
   expect(document.activeElement).toBe(button);
   expect(button?.disabled).toBe(false);
 });
@@ -571,6 +571,49 @@ test("the owner ends the room after confirming, and can try again when refused",
   expect(one(page, "dialog[open]")?.textContent).not.toContain("went wrong");
   await page.click("End room", "dialog");
   expect(socket.actions).toHaveLength(2);
+});
+
+/** A button by the name a screen reader gives it. */
+const named = (page: Tab, name: string) =>
+  [...page.root.querySelectorAll("button")].find(
+    (each) => (each.getAttribute("aria-label") ?? each.textContent) === name,
+  );
+/** Its name, its tooltip and whether it shows an icon. */
+const iconOf = (page: Tab, name: string) => {
+  const button = named(page, name);
+  return [
+    button !== undefined,
+    button?.getAttribute("title"),
+    button?.querySelector("svg") != null,
+  ];
+};
+
+test("icon buttons keep their names", async () => {
+  const { page, socket } = await room(owner);
+  expect(iconOf(page, "Find")).toEqual([true, "Find", true]);
+  // These open to show their words, so they need no tooltip.
+  expect(iconOf(page, "Invite")).toEqual([true, null, true]);
+  expect(iconOf(page, "End room")).toEqual([true, null, true]);
+  expect(page.text()).not.toContain("Done for today?");
+  await ask(page, socket);
+  const lookup = socket.actions.at(-1)?.command ?? "";
+  socket.tell({ type: "answer", command: lookup, refused: null });
+  socket.tell({ type: "results", lookup, videos: [video("My Song")] });
+  await until(() => rows(page).length === 1);
+  expect(iconOf(page, "Close")).toEqual([true, "Close", true]);
+  expect(iconOf(page, "Add My Song")).toEqual([true, "Add", true]);
+  named(page, "Add My Song")?.click();
+  await until(() => socket.actions.at(-1)?.type === "add-song");
+  answerAdd(socket);
+  await until(() => named(page, "Added My Song") !== undefined);
+  expect(iconOf(page, "Added My Song")).toEqual([true, "Added", true]);
+});
+
+test("the words of an opening button are not read twice", async () => {
+  const { page } = await room();
+  const button = named(page, "Invite");
+  expect(button?.getAttribute("aria-label")).toBe("Invite");
+  expect(button?.querySelector('[aria-hidden="true"]:not(svg)')?.textContent).toBe("Invite");
 });
 
 test("Invite shows the code and copies the link", async () => {
