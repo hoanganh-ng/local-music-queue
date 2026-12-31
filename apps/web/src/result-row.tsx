@@ -1,5 +1,6 @@
 import type { RoomView } from "@lmq/core/usecases/room-view.ts";
 import { Icon } from "./icon.tsx";
+import { ordinal } from "./ordinal.ts";
 import type { Lookup } from "./page-actions.ts";
 import { timeText } from "./progress.ts";
 import type { RoomConnection } from "./room-connection.ts";
@@ -48,10 +49,4 @@ export function ResultRow({ video, connection, view, why }: Props) {
       )}
     </li>
   );
-}
-
-function ordinal(place: number): string {
-  const teen = place % 100 >= 11 && place % 100 <= 13;
-  const ending = teen ? "th" : (["st", "nd", "rd"][(place % 10) - 1] ?? "th");
-  return `${place}${ending}`;
 }

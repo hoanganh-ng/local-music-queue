@@ -1,7 +1,9 @@
 import type { addSong } from "@lmq/core/usecases/add-song.ts";
 import type { endRoom } from "@lmq/core/usecases/end-room.ts";
 import type { joinRoom } from "@lmq/core/usecases/join-room.ts";
+import type { moveSong } from "@lmq/core/usecases/move-song.ts";
 import type { pairPlayer } from "@lmq/core/usecases/pair-player.ts";
+import type { removeSong } from "@lmq/core/usecases/remove-song.ts";
 import type { resolveLink } from "@lmq/core/usecases/resolve-link.ts";
 import type { searchSongs } from "@lmq/core/usecases/search-songs.ts";
 import type { startRoom } from "@lmq/core/usecases/start-room.ts";
@@ -16,7 +18,9 @@ export type Reason =
   | Refusals<typeof addSong>
   | Refusals<typeof endRoom>
   | Refusals<typeof joinRoom>
+  | Refusals<typeof moveSong>
   | Refusals<typeof pairPlayer>
+  | Refusals<typeof removeSong>
   | Refusals<typeof resolveLink>
   | Refusals<typeof searchSongs>
   | Refusals<typeof startRoom>
@@ -32,6 +36,7 @@ export function limitWords(limit: number): string {
 
 const words: Record<Reason, string> = {
   "already-waiting": "That song is already waiting.",
+  "auto-pick": "Automatic songs cannot be moved.",
   forbidden: "You are not allowed to do that.",
   "has-player": "A player is already paired with your account.",
   // Without the number, which only the room knows. `limitWords` says it where it is known.
@@ -42,6 +47,7 @@ const words: Record<Reason, string> = {
   "no-such-room": "No room has this code.",
   "not-a-member": "You are not in this room.",
   "not-a-video-link": "That is not a link to a YouTube video.",
+  "not-waiting": "That song is no longer waiting.",
   "player-failed": "The speaker could not search. Try again.",
   "player-offline": "The speaker is offline.",
   "room-ended": "The room has ended.",

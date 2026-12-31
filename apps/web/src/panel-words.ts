@@ -30,7 +30,8 @@ export function panelWords(state: RoomState, { count, limit }: RoomView["ownWait
     const last = videos.find((video) => video.videoId === lookup.added.at(-1));
     if (last !== undefined) spoken.push(`Added ${last.title}.`);
   }
-  if (refused !== null && refused.action !== "end-room") {
+  // Refusals about the queue and the room are said where those are.
+  if (refused?.action === "find" || refused?.action === "add-song") {
     const words = refusalWords(refused, limit);
     const video = videos.find((each) => each.videoId === refused.videoId);
     const isAboutLimit = refused.reason === "limit-reached";

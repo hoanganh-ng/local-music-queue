@@ -34,9 +34,12 @@ function playing(song: ReturnType<typeof video>, seconds = 108) {
   return { ...entry(song, "Lan"), play: "play-1", isStarting: seconds === 0, ...times };
 }
 
+/** A song the reader of the scene may remove. */
+const mayGo = <Song extends { canRemove: boolean }>(each: Song) => ({ ...each, canRemove: true });
+
 const waiting = [
   entry(shape, "Minh"),
-  entry(gangnam, "Lan", true),
+  mayGo(entry(gangnam, "Lan", true)),
   entry(numb, "Tom"),
   entry(hello, "Lan"),
 ];
@@ -55,7 +58,12 @@ const guest = {
   isSpeakerOnline: true,
   ownWaiting: { count: 1, limit: 5 },
 };
-const owner = { ...guest, role: "owner", actions: ["search", "add-song", "end-room"] };
+const owner = {
+  ...guest,
+  role: "owner",
+  actions: ["search", "add-song", "remove-any-song", "move-song", "end-room"],
+  waiting: waiting.map(mayGo),
+};
 const quiet = { current: null, waiting: [], ownWaiting: { count: 0, limit: 5 } };
 
 const long =
@@ -76,6 +84,23 @@ const answering =
     const ownWaiting = { count: view.ownWaiting.count + 1, limit: 5 };
     return [{ type: "room", view: { ...view, waiting: added, ownWaiting } }, answer];
   };
+
+/** Removes and moves as the room does, the new view before the answer. */
+const arranging = (view: typeof guest): Heard => {
+  let waiting = view.waiting;
+  return (sent: FromPage) => {
+    if (sent.type !== "remove-song" && sent.type !== "move-song") return [];
+    const moved = waiting.find((each) => each.entry === sent.entry);
+    waiting = waiting.filter((each) => each !== moved);
+    if (sent.type === "move-song" && moved) waiting = waiting.toSpliced(sent.toIndex, 0, moved);
+    const answer = { type: "answer", command: sent.command, refused: null };
+    return [{ type: "room", view: { ...view, waiting } }, answer];
+  };
+};
+
+const tooLate: Heard = (sent) => [
+  { type: "answer", command: sent.command, refused: "not-waiting" },
+];
 
 const refusing: Heard = (sent) => [
   { type: "answer", command: sent.command, refused: "not-a-video-link" },
@@ -113,9 +138,27 @@ const longView = {
   waiting: [entry(longSong, "Minh"), { ...entry(longSong, "Tom"), entry: "again" }],
 };
 
+const longOwner = {
+  ...owner,
+  current: playing(longSong),
+  waiting: [
+    mayGo(entry(longSong, "Minh")),
+    { ...mayGo(entry(longSong, "Tom")), entry: "again" },
+    mayGo(entry(numb, "Tom")),
+    { ...mayGo(entry(longSong, "Lan", true)), entry: "third" },
+  ],
+};
+
 export const roomScenes: readonly Scene[] = [
-  scene("room-guest", "Room, guest", guest),
-  scene("room-owner", "Room, owner", owner),
+  scene("room-guest", "Room, guest", guest, { heard: arranging(guest) }),
+  scene("room-owner", "Room, owner", owner, { heard: arranging(owner) }),
+  scene("room-arrange-refused", "Room, remove refused", owner, {
+    heard: tooLate,
+    press: "Remove",
+  }),
+  scene("room-arrange-long", "Room, long titles, owner", longOwner, {
+    heard: arranging(longOwner),
+  }),
   scene("room-starting", "Room, starting", { ...guest, current: playing(uptown, 0) }),
   scene("room-results", "Room, results", guest, asking),
   scene("room-result", "Room, one result", guest, {

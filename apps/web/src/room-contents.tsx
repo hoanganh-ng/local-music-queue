@@ -24,7 +24,7 @@ export function RoomContents({ connection, view, environment }: Props) {
       <main class="page">
         <CurrentSong connection={connection} view={view} environment={environment} />
         <div class="list" ref={list}>
-          <QueueList view={view} />
+          <QueueList connection={connection} view={view} />
           {view.actions.includes("end-room") && <EndRoom connection={connection} />}
         </div>
       </main>

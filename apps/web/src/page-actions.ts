@@ -30,7 +30,15 @@ export type Refusal = {
   readonly reason: string;
   /** For add-song: the answer may arrive when other results are open. */
   readonly videoId?: string;
+  /** For remove-song and move-song. */
+  readonly entry?: string;
 };
+
+/** A change to the queue that the room made, so that a page can say so. */
+export type Arranged = {
+  readonly action: "remove-song" | "move-song";
+  readonly entry: string;
+} | null;
 
 type Deps = {
   later: (ms: number, run: () => void) => () => void;
@@ -40,7 +48,12 @@ type Deps = {
 type Heard = Extract<ToPage, { type: "answer" | "results" | "lookup-failed" }>;
 
 function refusal(message: FromPage, reason: string): Refusal {
-  const about = message.type === "add-song" ? { videoId: message.videoId } : {};
+  const about =
+    message.type === "add-song"
+      ? { videoId: message.videoId }
+      : "entry" in message
+        ? { entry: message.entry }
+        : {};
   return { action: message.type, reason, ...about };
 }
 
@@ -50,6 +63,7 @@ export class PageActions {
   #pending: FromPage[] = [];
   #lookup: Lookup = null;
   #refused: Refusal | null = null;
+  #arranged: Arranged = null;
   #due = 0;
   #cancelTimeout: (() => void) | null = null;
 
@@ -73,6 +87,10 @@ export class PageActions {
     return this.#refused;
   }
 
+  get arranged(): Arranged {
+    return this.#arranged;
+  }
+
   /** Answers the message to send, or null if there is nothing to send. */
   ask(text: string): FromPage | null {
     if (this.unanswered.includes("find")) return null;
@@ -91,6 +109,22 @@ export class PageActions {
     const lookup = this.#lookup.command;
     const command = crypto.randomUUID();
     return this.#start({ type: "add-song", command, lookup, videoId }, "search-again");
+  }
+
+  remove(entry: string): FromPage | null {
+    const isAsked = this.#pending.some(
+      (sent) => sent.type === "remove-song" && sent.entry === entry,
+    );
+    if (isAsked) return null;
+    const command = crypto.randomUUID();
+    return this.#start({ type: "remove-song", command, entry }, "not-waiting");
+  }
+
+  /** One at a time: a place is counted in the queue as the page last saw it. */
+  move(entry: string, toIndex: number): FromPage | null {
+    if (this.unanswered.includes("move-song")) return null;
+    const command = crypto.randomUUID();
+    return this.#start({ type: "move-song", command, entry, toIndex }, "not-waiting");
   }
 
   end(): FromPage | null {
@@ -120,7 +154,8 @@ export class PageActions {
     // An add-song stays: the song may be in the queue already, so its answer must be heard.
     if (this.#lookup !== null) this.#forget(this.#lookup.command);
     this.#lookup = null;
-    if (this.#refused?.action !== "end-room") this.#refused = null;
+    const about = this.#refused?.action;
+    if (about === "find" || about === "add-song") this.#refused = null;
   }
 
   /** Timers stand still while a computer sleeps, so the time is checked too. */
@@ -133,12 +168,14 @@ export class PageActions {
     this.#pending = [];
     this.#lookup = null;
     this.#refused = null;
+    this.#arranged = null;
   }
 
   /** A message the room cannot accept closes the connection, so it is checked here first. */
   #start(message: FromPage, otherwise: string): FromPage | null {
     const isAcceptable = parseMessage(FromPage, JSON.stringify(message)) !== null;
     this.#refused = isAcceptable ? null : refusal(message, otherwise);
+    this.#arranged = null;
     if (!isAcceptable) return null;
     this.#pending = [...this.#pending, message];
     return message;
@@ -150,6 +187,9 @@ export class PageActions {
     this.#forget(command);
     this.#refused = refused === null ? null : refusal(sent, refused);
     if (sent.type === "add-song" && refused === null) this.#remember(sent);
+    if ((sent.type === "remove-song" || sent.type === "move-song") && refused === null) {
+      this.#arranged = { action: sent.type, entry: sent.entry };
+    }
     if (sent.type !== "find" || refused === null || this.#lookup?.command !== command) return;
     this.#stopTimeout();
     this.#lookup = null;
