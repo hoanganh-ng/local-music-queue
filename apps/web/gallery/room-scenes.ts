@@ -69,7 +69,7 @@ const answering =
   (videos: typeof found, view: typeof guest = guest): Heard =>
   (sent: FromPage) => {
     const answer = { type: "answer", command: sent.command, refused: null };
-    if (sent.type === "ask-link") {
+    if (sent.type === "find") {
       return [answer, { type: "results", lookup: sent.command, videos }];
     }
     const added = [...view.waiting, entry(bohemian, "Lan", true)];

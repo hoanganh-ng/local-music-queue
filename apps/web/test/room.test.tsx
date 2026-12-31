@@ -84,7 +84,7 @@ test("sign in, open a link, join, paste, add, and see the song waiting", async (
   socket.accept("person-1", roomView({ waiting: [theirs] }));
 
   const lookup = await ask(page, socket);
-  expect(socket.actions[0]).toMatchObject({ type: "ask-link", link });
+  expect(socket.actions[0]).toMatchObject({ type: "find", text: link });
   socket.tell({ type: "answer", command: lookup, refused: null });
   socket.tell({ type: "results", lookup, videos: [video("My Song")] });
   await until(() => page.button("Add") !== undefined);
@@ -270,6 +270,10 @@ test("a refusal at the limit names the room's number", async () => {
 
 test("the words for the limit name no number, which only the room knows", () => {
   expect(wordsFor("limit-reached")).not.toMatch(/\d/);
+});
+
+test("too long a search is told to use fewer words", () => {
+  expect(wordsFor("search-too-long")).toBe("That is too long. Use fewer words.");
 });
 
 test("a refusal shows at its song's row", async () => {

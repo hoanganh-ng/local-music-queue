@@ -2,7 +2,9 @@ import { expect, test } from "vitest";
 import {
   MAX_OPEN_ROOMS,
   MAX_WAITING_PER_PERSON,
+  RESULTS_FROM_PLAYER,
   ROOM_INACTIVE_MS,
+  SEARCH_TEXT_MAX,
   START_TIMEOUT_MS,
   VOTE_COOLDOWN_MS,
   VOTE_LENGTH_MS,
@@ -15,4 +17,6 @@ test("matches the numbers in the approved design", () => {
   expect(VOTE_COOLDOWN_MS).toBe(300_000);
   expect(START_TIMEOUT_MS).toBe(60_000);
   expect(ROOM_INACTIVE_MS).toBe(43_200_000);
+  expect(SEARCH_TEXT_MAX).toBe(200);
+  expect(RESULTS_FROM_PLAYER).toBe(15);
 });

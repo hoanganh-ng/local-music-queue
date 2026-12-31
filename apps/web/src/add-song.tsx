@@ -46,7 +46,7 @@ export function AddSong({ connection, view, field }: Props) {
           type="submit"
           class="btn main"
           aria-label="Find"
-          aria-disabled={isAway || unanswered.includes("ask-link") || undefined}
+          aria-disabled={isAway || unanswered.includes("find") || undefined}
         >
           <Icon name="search" />
           <span class="wide">Find</span>

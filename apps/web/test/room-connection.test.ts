@@ -192,7 +192,7 @@ test("dismissing while the speaker is still looking lets the person ask again at
   expect(connection.state.lookup).toBeNull();
   expect(connection.state.unanswered).toEqual([]);
   connection.ask(LINK);
-  expect(socket().actions.map((sent) => sent.type)).toEqual(["ask-link", "ask-link"]);
+  expect(socket().actions.map((sent) => sent.type)).toEqual(["find", "find"]);
   const second = socket().actions[1];
   accept(socket(), first);
   socket().tell({ type: "results", lookup: first?.command ?? "", videos: [video()] });
@@ -278,7 +278,7 @@ test("a link the room would not accept is never sent", () => {
   socket().accept();
   connection.ask(`${LINK}&x=${"a".repeat(2048)}`);
   expect(socket().sent).toEqual([]);
-  expect(connection.state.refused).toEqual({ action: "ask-link", reason: "link-too-long" });
+  expect(connection.state.refused).toEqual({ action: "find", reason: "search-too-long" });
 });
 
 test("a lookup without an answer for 15 seconds fails and is not asked again", () => {
@@ -418,7 +418,7 @@ test("a deliberate action while waiting to reconnect goes at once", () => {
   connection.ask(LINK);
   expect(sockets).toHaveLength(2);
   socket(2).accept();
-  expect(socket(2).actions).toMatchObject([{ type: "ask-link", link: LINK }]);
+  expect(socket(2).actions).toMatchObject([{ type: "find", text: LINK }]);
 });
 
 test("a person the room does not know is not tried again", () => {

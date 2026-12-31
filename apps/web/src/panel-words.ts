@@ -5,7 +5,7 @@ import { limitWords, wordsFor } from "./wording.ts";
 
 /** The results panel has something to show while there is a lookup, or a refusal about adding. */
 export function isPanelOpen({ lookup, refused }: RoomState): boolean {
-  return lookup !== null || refused?.action === "ask-link" || refused?.action === "add-song";
+  return lookup !== null || refused?.action === "find" || refused?.action === "add-song";
 }
 
 export type PanelWords = {

@@ -196,6 +196,40 @@ test("twelve videos are cut to the first ten", async () => {
   expect(told(p.world, ownerTab)).toMatchObject([{ videos: kept }]);
   expect(p.world.record(p.room).results).toMatchObject([{ videos: kept }]);
 });
+test("a search leaves out live streams and still fills ten places", async () => {
+  const p = await party();
+  const ask = p.from(owner.id);
+  await searchSongs(p.world.deps, ask, "a");
+  const videos = Array.from({ length: 15 }, (_, i) => ({
+    ...video(`song-${i}`),
+    isLive: i < 5,
+  }));
+  await answer(p, ask, videos);
+  const kept = videos.slice(5);
+  expect(told(p.world, ownerTab)).toMatchObject([{ videos: kept }]);
+  expect(p.world.record(p.room).results).toMatchObject([{ videos: kept }]);
+});
+test("a pasted live stream is still shown", async () => {
+  const p = await party();
+  const ask = p.from(owner.id);
+  const live = { ...video("a"), isLive: true };
+  await resolveLink(p.world.deps, ask, live.videoId);
+  await answer(p, ask, [live]);
+  expect(told(p.world, ownerTab)).toEqual([
+    { type: "results", lookup: ask.command, videos: [live] },
+  ]);
+});
+test("a search of 201 characters is refused and uses no slot", async () => {
+  const p = await party();
+  const w = p.world;
+  expect(await searchSongs(w.deps, p.from(owner.id), "x".repeat(200))).toEqual({ ok: true });
+  const { askedAt } = w.record(p.room);
+  expect(await searchSongs(w.deps, p.from(owner.id), "x".repeat(201))).toEqual({
+    ok: false,
+    reason: "search-too-long",
+  });
+  expect(w.record(p.room).askedAt).toEqual(askedAt);
+});
 test("a failed answer tells only the asker and keeps their earlier results", async () => {
   const p = await party();
   const w = p.world;

@@ -5,7 +5,7 @@ import { parseVideoId, type VideoId } from "@lmq/core/domain/song.ts";
 import { parseMessage } from "@lmq/protocol/connection.ts";
 import { FromPlayer } from "@lmq/protocol/from-player.ts";
 import { expect, test, vi } from "vitest";
-import { lookUpVideo, type RunProgram, runProgram } from "../src/yt-dlp.ts";
+import { lookUpVideo, type RunProgram, runProgram, searchVideos } from "../src/yt-dlp.ts";
 
 const video = (id: string): VideoId => {
   const parsed = parseVideoId(id);
@@ -208,3 +208,99 @@ function isRunning(pid: number): boolean {
     return false;
   }
 }
+
+const OTHER = video("B2c3D4e5F_6");
+
+function searchDump(id: string, fields: Record<string, unknown> = {}) {
+  return JSON.stringify({
+    id,
+    title: "A song",
+    channel: "A channel",
+    duration: 12,
+    live_status: null,
+    ...fields,
+  });
+}
+
+test("a search passes its words as one argument after --", async () => {
+  let seen: readonly string[] = [];
+  await searchVideos(async (args) => {
+    seen = args;
+    return { code: 1, stdout: "" };
+  }, "-v --exec x");
+  expect(seen).toEqual([
+    "--ignore-config",
+    "--flat-playlist",
+    "--skip-download",
+    "--dump-json",
+    "--",
+    "ytsearch15:-v --exec x",
+  ]);
+});
+
+test("a channel, a broken line and a repeated video are left out of a search", async () => {
+  const stdout = [
+    JSON.stringify({
+      id: "UClyA28-01x4z60eWQ2kiNbA",
+      ie_key: "YoutubeTab",
+      title: "A channel",
+    }),
+    searchDump(VIDEO),
+    "{",
+    searchDump(VIDEO),
+    searchDump(OTHER),
+  ].join("\n");
+  expect(await searchVideos(answering(stdout), "a song")).toEqual([
+    {
+      videoId: VIDEO,
+      title: "A song",
+      channel: "A channel",
+      durationSeconds: 12,
+      isLive: false,
+    },
+    {
+      videoId: OTHER,
+      title: "A song",
+      channel: "A channel",
+      durationSeconds: 12,
+      isLive: false,
+    },
+  ]);
+});
+
+test("a search result without a live status is not live", async () => {
+  const without = JSON.parse(searchDump(VIDEO)) as Record<string, unknown>;
+  delete without.is_live;
+  expect((await searchVideos(answering(JSON.stringify(without)), "a"))?.[0]?.isLive).toBe(false);
+  expect(
+    (await searchVideos(answering(searchDump(VIDEO, { live_status: null })), "a"))?.[0]?.isLive,
+  ).toBe(false);
+  expect(
+    (await searchVideos(answering(searchDump(VIDEO, { is_live: true })), "a"))?.[0]?.isLive,
+  ).toBe(true);
+});
+
+test("a search that finds nothing is empty, one that fails is null", async () => {
+  expect(await searchVideos(answering(""), "a")).toEqual([]);
+  expect(await searchVideos(answering("", 1), "a")).toBeNull();
+});
+
+test("fifteen longest results stay under the cloud's message limit", async () => {
+  const title = "ắ".repeat(300);
+  const channel = "ắ".repeat(300);
+  const stdout = Array.from({ length: 15 }, (_, i) =>
+    searchDump(`Vid${String(i).padStart(8, "0")}`, { title, channel }),
+  ).join("\n");
+  const videos = await searchVideos(answering(stdout), "a");
+  expect(videos).toHaveLength(15);
+  const message = { type: "found" as const, lookup: "lookup-1", videos };
+  expect(new TextEncoder().encode(JSON.stringify(message)).length).toBeLessThan(32 * 1024);
+  expect(parseMessage(FromPlayer, JSON.stringify(message))).toEqual(message);
+});
+
+test("a link lookup without any live status is still refused", async () => {
+  const body = JSON.parse(dump()) as Record<string, unknown>;
+  delete body.live_status;
+  delete body.is_live;
+  expect(await lookUpVideo(answering(JSON.stringify(body)), VIDEO)).toBeNull();
+});

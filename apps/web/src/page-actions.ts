@@ -8,7 +8,7 @@ const lookupTimeoutMs: typeof LOOKUP_TIMEOUT_MS = 15_000;
 
 type Videos = Extract<ToPage, { type: "results" }>["videos"];
 
-/** The lookup this page asked for last. Its ID is the command of its ask-link. */
+/** The lookup this page asked for last. Its ID is the command of its find. */
 export type Lookup =
   | { readonly status: "asking"; readonly command: string }
   | {
@@ -74,10 +74,10 @@ export class PageActions {
   }
 
   /** Answers the message to send, or null if there is nothing to send. */
-  ask(link: string): FromPage | null {
-    if (this.unanswered.includes("ask-link")) return null;
+  ask(text: string): FromPage | null {
+    if (this.unanswered.includes("find")) return null;
     const command = crypto.randomUUID();
-    const message = this.#start({ type: "ask-link", command, link: link.trim() }, "link-too-long");
+    const message = this.#start({ type: "find", command, text: text.trim() }, "search-too-long");
     if (message === null) return null;
     this.#stopTimeout();
     this.#lookup = { status: "asking", command };
@@ -150,7 +150,7 @@ export class PageActions {
     this.#forget(command);
     this.#refused = refused === null ? null : refusal(sent, refused);
     if (sent.type === "add-song" && refused === null) this.#remember(sent);
-    if (sent.type !== "ask-link" || refused === null || this.#lookup?.command !== command) return;
+    if (sent.type !== "find" || refused === null || this.#lookup?.command !== command) return;
     this.#stopTimeout();
     this.#lookup = null;
   }

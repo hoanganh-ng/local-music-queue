@@ -67,8 +67,8 @@ export class RoomConnection {
     return () => this.#listeners.delete(listener);
   }
 
-  ask(link: string): void {
-    if (!this.#isStopped) this.#deliver(this.#actions.ask(link));
+  ask(text: string): void {
+    if (!this.#isStopped) this.#deliver(this.#actions.ask(text));
   }
 
   add(videoId: string): void {

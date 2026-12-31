@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { FAILURE_REASONS } from "./failure-reasons.ts";
-import { foundVideos, id, seconds, sequence } from "./fields.ts";
+import { id, playerFoundVideos, seconds, sequence } from "./fields.ts";
 
 const why = v.picklist(FAILURE_REASONS);
 const held = v.variant("state", [
@@ -17,7 +17,7 @@ export const FromPlayer = v.variant("type", [
   v.object({ type: v.literal("ended"), report: sequence, play: id }),
   v.object({ type: v.literal("failed"), report: sequence, play: id, why }),
   v.object({ type: v.literal("position"), play: id, seconds, number: sequence }),
-  v.object({ type: v.literal("found"), lookup: id, videos: v.nullable(foundVideos) }),
+  v.object({ type: v.literal("found"), lookup: id, videos: v.nullable(playerFoundVideos) }),
   v.object({ type: v.literal("new-code") }),
 ]);
 

@@ -3,6 +3,7 @@ import type { endRoom } from "@lmq/core/usecases/end-room.ts";
 import type { joinRoom } from "@lmq/core/usecases/join-room.ts";
 import type { pairPlayer } from "@lmq/core/usecases/pair-player.ts";
 import type { resolveLink } from "@lmq/core/usecases/resolve-link.ts";
+import type { searchSongs } from "@lmq/core/usecases/search-songs.ts";
 import type { startRoom } from "@lmq/core/usecases/start-room.ts";
 import type { ToPage } from "@lmq/protocol/to-page.ts";
 
@@ -17,10 +18,11 @@ export type Reason =
   | Refusals<typeof joinRoom>
   | Refusals<typeof pairPlayer>
   | Refusals<typeof resolveLink>
+  | Refusals<typeof searchSongs>
   | Refusals<typeof startRoom>
   | Extract<ToPage, { type: "lookup-failed" }>["reason"]
   | "not-a-video-link" // answered by the cloud before the room's rules
-  | "link-too-long" // found by the page, which must not send it
+  | "search-too-long" // found by the page, which must not send it
   | "try-again";
 
 /** The number is the room's, which the pages do not know by themselves. */
@@ -34,7 +36,7 @@ const words: Record<Reason, string> = {
   "has-player": "A player is already paired with your account.",
   // Without the number, which only the room knows. `limitWords` says it where it is known.
   "limit-reached": "You have no free slot. A slot opens when one plays.",
-  "link-too-long": "That link is too long.",
+  "search-too-long": "That is too long. Use fewer words.",
   "live-stream": "Live streams cannot be added.",
   "no-player": "Pair a player first.",
   "no-such-room": "No room has this code.",

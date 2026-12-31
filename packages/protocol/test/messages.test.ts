@@ -1,4 +1,5 @@
 import { expect, expectTypeOf, test } from "vitest";
+import { RESULTS_FROM_PLAYER, SEARCH_TEXT_MAX } from "../../core/src/domain/limits.ts";
 import type { HeldPlay } from "../../core/src/usecases/connect-player.ts";
 import type { RoomMessage } from "../../core/src/usecases/messages.ts";
 import type { RoomView } from "../../core/src/usecases/room-view.ts";
@@ -58,7 +59,7 @@ test("core messages fit the schemas in the direction they travel", () => {
 });
 
 test.each([
-  { type: "ask-link", command, link: `https://youtu.be/${videoId}` },
+  { type: "find", command, text: `https://youtu.be/${videoId}` },
   { type: "add-song", command, lookup, videoId },
   { type: "end-room", command },
 ] satisfies FromPage[])("round-trips the page's $type message", (message) => {
@@ -180,13 +181,50 @@ test("accepts an 11-character video ID starting with two hyphens", () => {
   expect(parseMessage(FromPage, JSON.stringify(message))).toEqual(message);
 });
 
-test("bounds links without changing their text", () => {
-  const message = { type: "ask-link", command: "c".repeat(64), link: ` ${"x".repeat(2046)} ` };
+test("bounds find text without changing it", () => {
+  const message = { type: "find", command: "c".repeat(64), text: ` ${"x".repeat(2046)} ` };
   expect(parseMessage(FromPage, JSON.stringify(message))).toEqual(message);
+  expect(parseMessage(FromPage, JSON.stringify({ ...message, text: "x" }))).toEqual({
+    ...message,
+    text: "x",
+  });
+  expect(parseMessage(FromPage, JSON.stringify({ ...message, text: "" }))).toBeNull();
   expect(
-    parseMessage(FromPage, JSON.stringify({ ...message, link: `${message.link}x` })),
+    parseMessage(FromPage, JSON.stringify({ ...message, text: `${message.text}x` })),
   ).toBeNull();
   expect(parseMessage(FromPage, JSON.stringify({ ...message, command: "" }))).toBeNull();
+});
+
+test("protocol bounds match the room's search limits", () => {
+  expect(SEARCH_TEXT_MAX).toBe(200);
+  expect(RESULTS_FROM_PLAYER).toBe(15);
+});
+
+test("bounds a search the player is asked to run", () => {
+  const message = { type: "search" as const, lookup, text: "x".repeat(SEARCH_TEXT_MAX) };
+  expect(parseMessage(ToPlayer, JSON.stringify(message))).toEqual(message);
+  expect(parseMessage(ToPlayer, JSON.stringify({ ...message, text: "x" }))).toEqual({
+    ...message,
+    text: "x",
+  });
+  expect(parseMessage(ToPlayer, JSON.stringify({ ...message, text: "" }))).toBeNull();
+  expect(
+    parseMessage(ToPlayer, JSON.stringify({ ...message, text: "x".repeat(SEARCH_TEXT_MAX + 1) })),
+  ).toBeNull();
+  expect(parseMessage(ToPlayer, JSON.stringify({ ...message, text: "a\nb" }))).toBeNull();
+});
+
+test("the player may send fifteen videos, and a page still at most ten", () => {
+  const fifteen = Array.from({ length: RESULTS_FROM_PLAYER }, () => video);
+  const found = { type: "found" as const, lookup, videos: fifteen };
+  expect(parseMessage(FromPlayer, JSON.stringify(found))).toEqual(found);
+  expect(
+    parseMessage(FromPlayer, JSON.stringify({ ...found, videos: [...fifteen, video] })),
+  ).toBeNull();
+  const ten = fifteen.slice(0, 10);
+  const results = { type: "results" as const, lookup, videos: ten };
+  expect(parseMessage(ToPage, JSON.stringify(results))).toEqual(results);
+  expect(parseMessage(ToPage, JSON.stringify({ ...results, videos: [...ten, video] }))).toBeNull();
 });
 
 test("drops unknown fields, including claimed identity and nested fields", () => {
@@ -212,7 +250,7 @@ test.each([
   { type: "hello", held: { play, state: "paused" } },
   { type: "hello", held: { play, state: "sounding", atSeconds: -1 } },
   { type: "hello", held: { play, state: "failed", hadStarted: true, why: "raw error" } },
-  { type: "found", lookup, videos: Array.from({ length: 11 }, () => video) },
+  { type: "found", lookup, videos: Array.from({ length: 16 }, () => video) },
   { type: "found", lookup, videos: [{ ...video, durationSeconds: -1 }] },
   { type: "found", lookup, videos: [{ ...video, title: "x".repeat(301) }] },
   { type: "found", lookup, videos: [{ ...video, channel: "x".repeat(301) }] },

@@ -49,7 +49,7 @@ test("a pasted link becomes a playback command", async () => {
   const live = await liveRoom();
   await unload(live.id);
   live.page.socket.send(
-    JSON.stringify({ type: "ask-link", command: "ask-1", link: ` https://youtu.be/${videoId} ` }),
+    JSON.stringify({ type: "find", command: "ask-1", text: ` https://youtu.be/${videoId} ` }),
   );
   expect(await untilPage(live.page, "answer")).toEqual({
     type: "answer",
@@ -331,13 +331,44 @@ test("keep-alive is answered without a room event", async () => {
   expect(await untilRaw(live.player, KEEP_ALIVE.answer)).toBe(KEEP_ALIVE.answer);
 });
 
+test("find with words reaches the player as search and its results reach the page", async () => {
+  const live = await liveRoom();
+  live.page.socket.send(JSON.stringify({ type: "find", command: "words-1", text: "sơn tùng" }));
+  expect(await untilPage(live.page, "answer")).toEqual({
+    type: "answer",
+    command: "words-1",
+    refused: null,
+  });
+  expect(await untilPlayer(live.player, "search")).toEqual({
+    type: "search",
+    lookup: "words-1",
+    text: "sơn tùng",
+  });
+  live.player.socket.send(JSON.stringify({ type: "found", lookup: "words-1", videos: [found] }));
+  expect(await untilPage(live.page, "results")).toEqual({
+    type: "results",
+    lookup: "words-1",
+    videos: [found],
+  });
+});
+
+test("text that is only spaces is answered as try-again", async () => {
+  const live = await liveRoom();
+  live.page.socket.send(JSON.stringify({ type: "find", command: "empty-1", text: " \n " }));
+  expect(await untilPage(live.page, "answer")).toEqual({
+    type: "answer",
+    command: "empty-1",
+    refused: "try-again",
+  });
+});
+
 test("a refused link is answered without asking the player", async () => {
   const live = await liveRoom();
   live.page.socket.send(
     JSON.stringify({
-      type: "ask-link",
+      type: "find",
       command: "bad-1",
-      link: `https://www.youtube.com/shorts/${videoId}`,
+      text: `https://www.youtube.com/shorts/${videoId}`,
     }),
   );
   expect(await untilPage(live.page, "answer")).toEqual({
@@ -459,7 +490,7 @@ async function addSong(live: Live, page: Page, id: string, command: string) {
 
 async function findSong(live: Live, page: Page, id: string, command: string) {
   const link = `https://youtu.be/${id}`;
-  page.socket.send(JSON.stringify({ type: "ask-link", command: `${command}-ask`, link }));
+  page.socket.send(JSON.stringify({ type: "find", command: `${command}-ask`, text: link }));
   const resolve = await untilPlayer(live.player, "resolve");
   if (resolve?.type !== "resolve") throw new Error("No resolve");
   const { lookup } = resolve;

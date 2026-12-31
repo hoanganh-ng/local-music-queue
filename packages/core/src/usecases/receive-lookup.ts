@@ -41,7 +41,9 @@ export function receiveLookup(
 }
 
 function wantedVideos({ videoId }: PersonLookup, found: readonly FoundVideo[]): FoundVideo[] {
-  if (videoId === null) return found.slice(0, RESULTS_PER_LOOKUP);
+  if (videoId === null) {
+    return found.filter((video) => !video.isLive).slice(0, RESULTS_PER_LOOKUP);
+  }
   return found.filter((video) => video.videoId === videoId).slice(0, 1);
 }
 

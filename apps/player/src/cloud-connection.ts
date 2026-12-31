@@ -16,6 +16,7 @@ import { ReportOutbox } from "./report-outbox.ts";
 import { type PlayReport, type Sound, type SoundEvent, Speaker } from "./speaker.ts";
 
 export type LookUp = (videoId: VideoId) => Promise<FoundVideo | null>;
+export type Search = (text: string) => Promise<FoundVideo[] | null>;
 
 export type PlayerHandle = {
   hear(event: SoundEvent): void;
@@ -27,6 +28,7 @@ export function connect(deps: {
   secret: string;
   sound: Sound;
   lookUp: LookUp;
+  search: Search;
   now: () => number;
   later: (ms: number, run: () => void) => () => void;
   random: () => number;
@@ -130,7 +132,8 @@ class CloudConnection {
     else if (message.type === "in-room") this.#enterRoom(message.room);
     else if (message.type === "playback") this.#playback(message);
     else if (message.type === "resolve") void this.#resolve(message.lookup, message.videoId);
-    else if (message.type === "search" || message.type === "find-mix") {
+    else if (message.type === "search") void this.#search(message.lookup, message.text);
+    else if (message.type === "find-mix") {
       this.#send({ type: "found", lookup: message.lookup, videos: null });
     } else if (message.type === "room-ended") this.#ended();
     else if (message.type === "received") this.#outbox.received(message.report);
@@ -188,6 +191,14 @@ class CloudConnection {
     // Another room, or none, did not ask for this.
     if (this.#room !== room) return;
     this.#send({ type: "found", lookup, videos: found === null ? null : [found] });
+  }
+
+  async #search(lookup: string, text: string): Promise<void> {
+    const room = this.#room;
+    const found = await this.#deps.search(text).catch(() => null);
+    // Another room, or none, did not ask for this.
+    if (this.#room !== room) return;
+    this.#send({ type: "found", lookup, videos: found });
   }
 
   #ended(): void {
