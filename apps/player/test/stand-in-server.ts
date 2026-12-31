@@ -123,6 +123,7 @@ function wrap(
 ): StandInSocket {
   const received: string[] = [];
   let buffer: Buffer = Buffer.alloc(0);
+  socket.on("error", () => undefined);
   socket.on("data", (chunk) => {
     buffer = Buffer.concat([buffer, chunk]);
     buffer = readFrames(buffer, (opcode, payload) => {

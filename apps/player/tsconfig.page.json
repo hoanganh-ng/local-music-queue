@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    "allowJs": true,
+    "checkJs": true,
+    "types": []
+  },
+  "include": ["src/sound-page.js", "src/sound-page-rules.js"]
+}

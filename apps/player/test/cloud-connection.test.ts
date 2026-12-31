@@ -378,6 +378,35 @@ test("a new pairing code is asked for after ten minutes, whatever this machine's
   expect(messages(socket)).toEqual([{ type: "new-code" }]);
 });
 
+test("the first waiting, pairing-code or hello is announced once", async () => {
+  server = await startStandIn();
+  const ready: string[] = [];
+  const clock = new Clock();
+  const player = connect({
+    address: server.address,
+    secret: SECRET,
+    sound: soundStandIn().sound,
+    lookUp: async () => null,
+    now: clock.now,
+    later: clock.later,
+    random: () => 0,
+    print: () => undefined,
+    exit: () => undefined,
+    onReady: () => {
+      ready.push("ready");
+    },
+  });
+  stops.push(() => player.stop());
+  const socket = await connected();
+  expect(ready).toEqual([]);
+  send(socket, { type: "waiting" });
+  await until(() => ready.length === 1);
+  send(socket, { type: "pairing-code", code: "ABC23467", expiresAt: 1 });
+  send(socket, { type: "in-room", room: "room-1" });
+  await until(() => messages(socket).some((message) => message.type === "hello"));
+  expect(ready).toEqual(["ready"]);
+});
+
 test("a lookup is answered with what was found, or with nothing when it breaks", async () => {
   server = await startStandIn();
   const found = { videoId: VIDEO, title: "A", channel: "B", durationSeconds: 9, isLive: false };

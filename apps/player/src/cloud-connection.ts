@@ -32,6 +32,7 @@ export function connect(deps: {
   random: () => number;
   print: (text: string) => void;
   exit: (message: string) => void;
+  onReady?: () => void;
 }): PlayerHandle {
   const player = new CloudConnection(deps);
   player.start();
@@ -52,6 +53,7 @@ class CloudConnection {
   #cancelPing: (() => void) | null = null;
   #cancelLost: (() => void) | null = null;
   #cancelCode: (() => void) | null = null;
+  #announcedReady = false;
 
   constructor(deps: Parameters<typeof connect>[0]) {
     this.#deps = deps;
@@ -120,8 +122,10 @@ class CloudConnection {
     const message = parseMessage(ToPlayer, data);
     if (message === null) return;
     if (message.type === "pairing-code") this.#pairing(message.code);
-    else if (message.type === "waiting") this.#leaveRoom();
-    else if (message.type === "reconnect") this.#reconnectNow();
+    else if (message.type === "waiting") {
+      this.#leaveRoom();
+      this.#announceReady();
+    } else if (message.type === "reconnect") this.#reconnectNow();
     else if (message.type === "in-room") this.#enterRoom(message.room);
     else if (message.type === "playback") this.#playback(message);
     else if (message.type === "resolve") void this.#resolve(message.lookup, message.videoId);
@@ -138,6 +142,13 @@ class CloudConnection {
     this.#cancelCode = this.#deps.later(PAIRING_CODE_LIFETIME_MS, () =>
       this.#send({ type: "new-code" }),
     );
+    this.#announceReady();
+  }
+
+  #announceReady(): void {
+    if (this.#announcedReady) return;
+    this.#announcedReady = true;
+    this.#deps.onReady?.();
   }
 
   #leaveRoom(): void {
@@ -154,6 +165,7 @@ class CloudConnection {
     this.#position = 0;
     this.#send({ type: "hello", held: helloHeld(this.#speaker.held) });
     this.#outbox.resend();
+    this.#announceReady();
   }
 
   #playback(message: Extract<ToPlayer, { type: "playback" }>): void {
