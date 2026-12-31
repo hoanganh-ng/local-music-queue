@@ -1,0 +1,230 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Physical view: where everything runs",
+    "locale": "en",
+    "output": ".archify/diagrams/4-physical.html",
+    "quality_profile": "showcase"
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "browser",
+      "type": "frontend",
+      "label": "Browsers",
+      "sublabel": "Office PCs and phones"
+    },
+    {
+      "id": "google",
+      "type": "external",
+      "label": "Google",
+      "sublabel": "Sign-in"
+    },
+    {
+      "id": "worker",
+      "type": "cloud",
+      "label": "Worker",
+      "sublabel": "Sign-in, routing, pages"
+    },
+    {
+      "id": "registry",
+      "type": "backend",
+      "label": "Registry object",
+      "sublabel": "Only one"
+    },
+    {
+      "id": "regdb",
+      "type": "database",
+      "label": "Registry record",
+      "sublabel": "SQLite"
+    },
+    {
+      "id": "room",
+      "type": "backend",
+      "label": "Room object",
+      "sublabel": "One per open room"
+    },
+    {
+      "id": "roomdb",
+      "type": "database",
+      "label": "Room record, log",
+      "sublabel": "SQLite"
+    },
+    {
+      "id": "player",
+      "type": "backend",
+      "label": "Player program",
+      "sublabel": "Node.js 24"
+    },
+    {
+      "id": "ytdlp",
+      "type": "backend",
+      "label": "yt-dlp",
+      "sublabel": "Song details",
+      "icon": "search"
+    },
+    {
+      "id": "brave",
+      "type": "frontend",
+      "label": "Brave",
+      "sublabel": "Own profile, no window"
+    },
+    {
+      "id": "speaker",
+      "type": "external",
+      "label": "Speaker",
+      "sublabel": "Owner's room",
+      "icon": "bell"
+    },
+    {
+      "id": "youtube",
+      "type": "external",
+      "label": "YouTube",
+      "sublabel": "Songs and details"
+    }
+  ],
+  "connections": [
+    {
+      "id": "browser-worker",
+      "from": "browser",
+      "to": "worker",
+      "label": "HTTPS, WebSocket",
+      "variant": "emphasis"
+    },
+    {
+      "id": "browser-google",
+      "from": "browser",
+      "to": "google",
+      "label": "Sign in",
+      "variant": "security"
+    },
+    {
+      "id": "worker-google",
+      "from": "worker",
+      "to": "google",
+      "label": "Exchange code",
+      "variant": "security"
+    },
+    {
+      "id": "worker-registry",
+      "from": "worker",
+      "to": "registry",
+      "label": "Join, start, route"
+    },
+    {
+      "id": "worker-room",
+      "from": "worker",
+      "to": "room",
+      "label": "Checked sockets",
+      "variant": "emphasis"
+    },
+    {
+      "id": "registry-room",
+      "from": "registry",
+      "to": "room",
+      "label": "Steps, both ways",
+      "detail": "The Registry asks a Room to create, check, let in or close. A Room asks the Registry to release its place."
+    },
+    {
+      "id": "registry-regdb",
+      "from": "registry",
+      "to": "regdb",
+      "label": "Save"
+    },
+    {
+      "id": "room-roomdb",
+      "from": "room",
+      "to": "roomdb",
+      "label": "Save"
+    },
+    {
+      "id": "player-worker",
+      "from": "player",
+      "to": "worker",
+      "label": "WebSocket out",
+      "variant": "emphasis"
+    },
+    {
+      "id": "player-ytdlp",
+      "from": "player",
+      "to": "ytdlp",
+      "label": "Run"
+    },
+    {
+      "id": "player-brave",
+      "from": "player",
+      "to": "brave",
+      "label": "127.0.0.1",
+      "variant": "emphasis"
+    },
+    {
+      "id": "ytdlp-youtube",
+      "from": "ytdlp",
+      "to": "youtube",
+      "label": "Look up"
+    },
+    {
+      "id": "brave-youtube",
+      "from": "brave",
+      "to": "youtube",
+      "label": "Stream"
+    },
+    {
+      "id": "brave-speaker",
+      "from": "brave",
+      "to": "speaker",
+      "label": "Sound",
+      "variant": "emphasis"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Cloudflare free plan",
+      "wraps": [
+        "worker",
+        "registry",
+        "regdb",
+        "room",
+        "roomdb"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Owner's Linux machine",
+      "wraps": [
+        "player",
+        "ytdlp",
+        "brave"
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "No open ports at home",
+      "items": [
+        "The player always connects out to the cloud.",
+        "Its local page answers only on 127.0.0.1, at a random address."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Sleep and limits",
+      "items": [
+        "Objects sleep between events and wake by message or alarm.",
+        "At most 20 open rooms share one free daily allowance."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "With a monitor",
+      "items": [
+        "Brave opens a visible window. Without one it runs hidden."
+      ]
+    }
+  ]
+}

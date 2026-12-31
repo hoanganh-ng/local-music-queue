@@ -22,3 +22,4 @@ Read them in full. They are short, and they are binding.
 
 - It does what the design says, and the checks in `docs/TESTING.md` that apply pass.
 - The design is updated if behaviour changed, with the Product Owner's approval.
+- The diagrams in `docs/diagrams/` still match the design and the code.

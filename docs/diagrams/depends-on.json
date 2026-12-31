@@ -1,0 +1,7 @@
+{
+  "1-logical": ["packages/core/src/domain/"],
+  "2-process": ["docs/superpowers/specs/", "packages/core/src/ports/", "packages/protocol/src/"],
+  "3-development": ["docs/ARCHITECTURE.md", ".dependency-cruiser.cjs", "pnpm-workspace.yaml"],
+  "4-physical": ["docs/superpowers/specs/", "docs/ARCHITECTURE.md", "apps/cloud/wrangler.jsonc"],
+  "5-scenarios": ["docs/superpowers/specs/", "packages/protocol/src/"]
+}

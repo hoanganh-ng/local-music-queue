@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Development view: packages and what may import what",
+    "locale": "en",
+    "output": ".archify/diagrams/3-development.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "web",
+      "type": "frontend",
+      "label": "apps/web",
+      "sublabel": "Pages, no rules"
+    },
+    {
+      "id": "cloud",
+      "type": "backend",
+      "label": "apps/cloud",
+      "sublabel": "Worker, Registry, Room"
+    },
+    {
+      "id": "player",
+      "type": "backend",
+      "label": "apps/player",
+      "sublabel": "Speaker program"
+    },
+    {
+      "id": "protocol",
+      "type": "messagebus",
+      "label": "packages/protocol",
+      "sublabel": "Every message, validated",
+      "icon": "doc"
+    },
+    {
+      "id": "usecases",
+      "type": "backend",
+      "label": "core/usecases",
+      "sublabel": "One action per file"
+    },
+    {
+      "id": "ports",
+      "type": "backend",
+      "label": "core/ports",
+      "sublabel": "What we need outside",
+      "icon": "gateway"
+    },
+    {
+      "id": "domain",
+      "type": "backend",
+      "label": "core/domain",
+      "sublabel": "Rules, no outside code",
+      "icon": "brain"
+    }
+  ],
+  "connections": [
+    {
+      "id": "web-protocol",
+      "from": "web",
+      "to": "protocol",
+      "label": "Messages"
+    },
+    {
+      "id": "web-usecases",
+      "from": "web",
+      "to": "usecases",
+      "label": "Types only",
+      "variant": "dashed"
+    },
+    {
+      "id": "cloud-protocol",
+      "from": "cloud",
+      "to": "protocol",
+      "label": "Messages"
+    },
+    {
+      "id": "cloud-usecases",
+      "from": "cloud",
+      "to": "usecases",
+      "label": "Runs",
+      "variant": "emphasis"
+    },
+    {
+      "id": "cloud-ports",
+      "from": "cloud",
+      "to": "ports",
+      "label": "Implements"
+    },
+    {
+      "id": "player-protocol",
+      "from": "player",
+      "to": "protocol",
+      "label": "Messages"
+    },
+    {
+      "id": "player-domain",
+      "from": "player",
+      "to": "domain",
+      "label": "Shared types"
+    },
+    {
+      "id": "usecases-ports",
+      "from": "usecases",
+      "to": "ports",
+      "label": "Uses"
+    },
+    {
+      "id": "usecases-domain",
+      "from": "usecases",
+      "to": "domain",
+      "label": "Applies rules",
+      "variant": "emphasis"
+    },
+    {
+      "id": "ports-domain",
+      "from": "ports",
+      "to": "domain",
+      "label": "Names types"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "packages/core",
+      "wraps": [
+        "usecases",
+        "ports",
+        "domain"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "apps: never import each other",
+      "wraps": [
+        "web",
+        "cloud",
+        "player"
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Arrows mean imports",
+      "items": [
+        "They point inward only. pnpm check fails on any other direction.",
+        "apps/cloud also uses core/domain directly, for IDs and codes. Not drawn."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Built today and planned",
+      "items": [
+        "packages/core exists. Protocol and the three apps are Tasks 2 to 10."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Two things to deploy",
+      "items": [
+        "Cloud, with the web pages inside it, and the player."
+      ]
+    }
+  ]
+}

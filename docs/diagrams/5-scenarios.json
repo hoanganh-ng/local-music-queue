@@ -1,0 +1,287 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Scenario view: the first song from a chat link",
+    "locale": "en",
+    "output": ".archify/diagrams/5-scenarios.html",
+    "quality_profile": "showcase"
+  },
+  "participants": [
+    {
+      "id": "page",
+      "type": "frontend",
+      "label": "Listener's page",
+      "sublabel": "Office PC or phone"
+    },
+    {
+      "id": "google",
+      "type": "external",
+      "label": "Google",
+      "sublabel": "Sign-in"
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "Worker",
+      "sublabel": "Identity and routing"
+    },
+    {
+      "id": "registry",
+      "type": "backend",
+      "label": "Registry",
+      "sublabel": "Codes and places"
+    },
+    {
+      "id": "room",
+      "type": "backend",
+      "label": "Room",
+      "sublabel": "Queue and playback"
+    },
+    {
+      "id": "player",
+      "type": "backend",
+      "label": "Player",
+      "sublabel": "Linux, yt-dlp"
+    },
+    {
+      "id": "brave",
+      "type": "external",
+      "label": "Brave",
+      "sublabel": "YouTube's player"
+    }
+  ],
+  "messages": [
+    {
+      "from": "page",
+      "to": "worker",
+      "y": 180,
+      "label": "Open link /r/CODE"
+    },
+    {
+      "from": "worker",
+      "to": "page",
+      "y": 214,
+      "label": "Not signed in",
+      "variant": "return"
+    },
+    {
+      "from": "page",
+      "to": "google",
+      "y": 248,
+      "label": "Sign in",
+      "variant": "security"
+    },
+    {
+      "from": "google",
+      "to": "page",
+      "y": 282,
+      "label": "Return with a code",
+      "variant": "return"
+    },
+    {
+      "from": "page",
+      "to": "worker",
+      "y": 316,
+      "label": "Callback",
+      "variant": "security",
+      "note": "State must match"
+    },
+    {
+      "from": "worker",
+      "to": "google",
+      "y": 378,
+      "label": "Exchange code",
+      "variant": "security"
+    },
+    {
+      "from": "google",
+      "to": "worker",
+      "y": 412,
+      "label": "ID token",
+      "variant": "return",
+      "note": "Audience, expiry and nonce checked"
+    },
+    {
+      "from": "worker",
+      "to": "page",
+      "y": 474,
+      "label": "Session cookie",
+      "variant": "return"
+    },
+    {
+      "from": "page",
+      "to": "worker",
+      "y": 542,
+      "label": "Join CODE"
+    },
+    {
+      "from": "worker",
+      "to": "registry",
+      "y": 576,
+      "label": "join",
+      "variant": "emphasis",
+      "note": "A wrong code is refused and counted"
+    },
+    {
+      "from": "registry",
+      "to": "room",
+      "y": 638,
+      "label": "letIn(person)"
+    },
+    {
+      "from": "room",
+      "to": "registry",
+      "y": 672,
+      "label": "Member",
+      "variant": "return"
+    },
+    {
+      "from": "registry",
+      "to": "worker",
+      "y": 706,
+      "label": "Room ID",
+      "variant": "return"
+    },
+    {
+      "from": "worker",
+      "to": "page",
+      "y": 740,
+      "label": "Room ID",
+      "variant": "return"
+    },
+    {
+      "from": "page",
+      "to": "worker",
+      "y": 774,
+      "label": "Open connection"
+    },
+    {
+      "from": "worker",
+      "to": "room",
+      "y": 808,
+      "label": "Verified socket",
+      "variant": "security"
+    },
+    {
+      "from": "room",
+      "to": "page",
+      "y": 842,
+      "label": "First view",
+      "variant": "dashed"
+    },
+    {
+      "from": "page",
+      "to": "room",
+      "y": 910,
+      "label": "ask-link",
+      "variant": "emphasis",
+      "note": "Not a YouTube video: refused here"
+    },
+    {
+      "from": "room",
+      "to": "player",
+      "y": 972,
+      "label": "resolve",
+      "variant": "dashed"
+    },
+    {
+      "from": "player",
+      "to": "room",
+      "y": 1006,
+      "label": "found",
+      "variant": "dashed",
+      "note": "No answer in 15 s: lookup fails"
+    },
+    {
+      "from": "room",
+      "to": "page",
+      "y": 1068,
+      "label": "results",
+      "variant": "dashed"
+    },
+    {
+      "from": "page",
+      "to": "room",
+      "y": 1102,
+      "label": "add-song",
+      "variant": "emphasis",
+      "note": "Refused if 5 are waiting or it is a duplicate"
+    },
+    {
+      "from": "room",
+      "to": "player",
+      "y": 1198,
+      "label": "playback",
+      "variant": "emphasis"
+    },
+    {
+      "from": "player",
+      "to": "brave",
+      "y": 1232,
+      "label": "Play video",
+      "variant": "emphasis"
+    },
+    {
+      "from": "brave",
+      "to": "player",
+      "y": 1266,
+      "label": "Playing",
+      "variant": "dashed",
+      "note": "No sound in 45 s: reported as failed"
+    },
+    {
+      "from": "player",
+      "to": "room",
+      "y": 1328,
+      "label": "started",
+      "variant": "dashed"
+    },
+    {
+      "from": "room",
+      "to": "page",
+      "y": 1362,
+      "label": "Now playing",
+      "variant": "dashed"
+    }
+  ],
+  "segments": [
+    {
+      "from": 154,
+      "to": 488,
+      "label": "Sign in"
+    },
+    {
+      "from": 516,
+      "to": 856,
+      "label": "Join"
+    },
+    {
+      "from": 884,
+      "to": 1152,
+      "label": "Find and add"
+    },
+    {
+      "from": 1172,
+      "to": 1376,
+      "label": "Hear it"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Done when",
+      "items": [
+        "A second person hears the song they added on the owner's speaker."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Before this starts",
+      "items": [
+        "The owner has paired the player and started the room.",
+        "Coming back later skips joining: the browser remembers the room."
+      ]
+    }
+  ]
+}

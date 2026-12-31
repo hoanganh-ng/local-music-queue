@@ -34,6 +34,7 @@ pnpm check
 | Read | For |
 |---|---|
 | [Design](docs/superpowers/specs/2026-12-28-shared-speaker-room-design.md) | What it does, screen by screen and rule by rule |
+| [Diagrams](docs/diagrams/README.md) | The system in five pictures |
 | [Architecture](docs/ARCHITECTURE.md) | How the code is organised |
 | [Conventions](docs/CONVENTIONS.md) | Code style, security, git, tools |
 | [Testing](docs/TESTING.md) | What we test and how |
