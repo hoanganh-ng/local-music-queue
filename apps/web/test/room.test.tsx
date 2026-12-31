@@ -190,8 +190,27 @@ test("finding another link replaces the results, typing alone does not", async (
 test("at the limit Add is off and the page says why", async () => {
   const { page, socket } = await room({ ownWaiting: { count: 3, limit: 3 } });
   await found(page, socket);
-  expect(page.button("Add")?.disabled).toBe(true);
+  expect(page.button("Add")?.getAttribute("aria-disabled")).toBe("true");
   expect(panel(page)).toContain("You have 3 waiting. A slot opens when one plays.");
+  page.button("Add")?.click();
+  expect(socket.actions.filter((each) => each.type === "add-song")).toEqual([]);
+});
+
+test("the song that fills the limit keeps the focus on its button", async () => {
+  const { page, socket } = await room({ ownWaiting: { count: 0, limit: 1 } });
+  await found(page, socket);
+  const button = page.button("Add");
+  button?.focus();
+  button?.click();
+  // The room sends its new view before it answers.
+  show(socket, { waiting: [song("My Song", "Anh")], ownWaiting: { count: 1, limit: 1 } });
+  await until(() => queue(page).length === 1);
+  expect(document.activeElement).toBe(button);
+  expect(button?.disabled).toBe(false);
+  answerAdd(socket);
+  await until(() => button?.textContent === "Added");
+  expect(document.activeElement).toBe(button);
+  expect(button?.disabled).toBe(false);
 });
 
 test("a refusal at the limit names the room's number", async () => {
@@ -286,13 +305,27 @@ test("the song is redrawn only while it moves", async () => {
   await stops({ current: null });
   await stops({ current: play({ title: "Starting", isStarting: true }) });
   await stops({ current: play({ title: "Moving" }), pausedBecause: "owner" });
-  await stops({ current: play({ title: "Moving" }), isSpeakerOnline: false });
   show(socket, { current: play({ title: "Short", durationSeconds: 3 }) });
   await until(() => heading(page) === "Short");
   await until(() => page.clock.pending === still + 1);
   page.clock.advance(5_000);
   await until(() => bar(page)?.getAttribute("aria-valuenow") === "3");
   expect(page.clock.pending).toBe(still);
+});
+
+test("progress runs on while the speaker is offline and the connection is lost", async () => {
+  const { page, socket } = await room({ current: play() });
+  const at = (seconds: string) => () => bar(page)?.getAttribute("aria-valuenow") === seconds;
+  show(socket, { current: play(), isSpeakerOnline: false });
+  await until(() => warning(page).includes("The speaker is offline"));
+  page.clock.advance(10_000);
+  await until(at("10"));
+  socket.drop();
+  await until(() => warning(page).includes("Connection lost"));
+  page.clock.advance(10_000);
+  await until(at("20"));
+  page.clock.advance(600_000);
+  await until(at("200")); // never beyond the song's length
 });
 
 test("a song of unknown length shows only the time it has played", async () => {

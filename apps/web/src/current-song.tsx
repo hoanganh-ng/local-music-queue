@@ -29,7 +29,6 @@ export function CurrentSong({ connection, view, environment }: Props) {
             key={current.play}
             play={current}
             isPaused={view.pausedBecause !== null}
-            isUnknown={!view.isSpeakerOnline || connection.state.status === "connecting"}
             environment={environment}
             connection={connection}
           />

@@ -1,5 +1,5 @@
 import type { PlayView } from "@lmq/core/usecases/room-view.ts";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import type { Environment } from "./environment.ts";
 import { elapsedSeconds, timeText } from "./progress.ts";
 import type { RoomConnection } from "./room-connection.ts";
@@ -7,21 +7,18 @@ import type { RoomConnection } from "./room-connection.ts";
 type Props = {
   play: PlayView;
   isPaused: boolean;
-  isUnknown: boolean; // what the speaker is doing
   environment: Environment;
   connection: RoomConnection;
 };
 
 /** Draws itself once a second, so that the rest of the page is left alone. */
-export function SongProgress({ play, isPaused, isUnknown, environment, connection }: Props) {
-  const isLive = !play.isStarting && !isPaused && !isUnknown;
+export function SongProgress({ play, isPaused, environment, connection }: Props) {
   const cloudNow = environment.now() + connection.state.cloudAheadMs;
-  // While nothing is known to move, the last known time stands.
-  const at = useRef(cloudNow);
-  if (isLive) at.current = cloudNow;
-  const elapsed = elapsedSeconds(play, isPaused, Math.max(at.current, play.measuredAt));
+  // Also while the speaker or the room cannot be heard from: the song may well keep playing.
+  const elapsed = elapsedSeconds(play, isPaused, cloudNow);
   const length = play.song.durationSeconds;
-  useEverySecond(environment, isLive && (length === null || elapsed < length));
+  const isMoving = !play.isStarting && !isPaused && (length === null || elapsed < length);
+  useEverySecond(environment, isMoving);
 
   let told = play.isStarting ? "Starting" : timeText(elapsed);
   if (isPaused) told += ", paused by the owner";

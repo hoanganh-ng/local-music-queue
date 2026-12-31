@@ -20,7 +20,7 @@ export function ResultRow({ video, connection, view, why }: Props) {
   const length = durationSeconds === null ? "" : `, ${timeText(durationSeconds)}`;
   let about = `${channel}${length}`;
   if (isAdded) about = place === 0 ? "Added" : `Added, ${ordinal(place)} in line`;
-  const isFull = view.ownWaiting.count >= view.ownWaiting.limit;
+  const isOff = isAdded || view.ownWaiting.count >= view.ownWaiting.limit;
   return (
     <li>
       <SongPicture videoId={videoId} size="small" />
@@ -35,10 +35,10 @@ export function ResultRow({ video, connection, view, why }: Props) {
           type="button"
           class={isAdded ? "btn" : "btn main"}
           aria-label={`${isAdded ? "Added" : "Add"} ${title}`}
-          disabled={!isAdded && isFull}
-          aria-disabled={isAdded || unanswered.includes("add-song") || undefined}
+          // Never `disabled`: the room fills the limit before it answers, and the focus would go.
+          aria-disabled={isOff || unanswered.includes("add-song") || undefined}
           onClick={() => {
-            if (!isAdded) connection.add(videoId);
+            if (!isOff) connection.add(videoId);
           }}
         >
           {isAdded ? "Added" : "Add"}
