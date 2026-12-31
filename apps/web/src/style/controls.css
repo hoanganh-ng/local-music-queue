@@ -70,17 +70,6 @@
   margin-inline: 15px;
 }
 
-/* On the music side the buttons are bigger. */
-.now .btn.opening {
-  min-width: 64px;
-  min-height: 64px;
-  border-radius: 32px;
-}
-
-.now .opening .icon {
-  margin-inline: 21px;
-}
-
 /* A column that widens from nothing, which a width of "auto" cannot do. */
 .reveal {
   display: grid;
@@ -117,17 +106,6 @@
   grid-template-columns: 1fr;
   opacity: 1;
   transition-delay: 0s;
-}
-
-@media (max-width: 860px) {
-  .now .btn.opening {
-    min-width: 52px;
-    min-height: 52px;
-  }
-
-  .now .opening .icon {
-    margin-inline: 15px;
-  }
 }
 
 /* A field and its button in one rounded shape. White, for the dark side of a page. */
