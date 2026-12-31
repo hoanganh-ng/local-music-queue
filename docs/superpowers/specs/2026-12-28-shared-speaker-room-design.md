@@ -230,12 +230,12 @@ There is one deciding moment: when the room tells the player to play a song. **(
 ## 8. Screens
 
 - **Home:** sign in, enter a room code, start a room, pair a player.
-- **Room (phone first):** current song, next songs with who added each, search and add, skip vote, activity log. The owner sees extra controls on the same page.
+- **Room (laptop first, phones fully supported):** current song, next songs with who added each, search and add, skip vote, activity log. The owner sees extra controls on the same page.
 - **Big screen:** for a TV or laptop. QR and code, current song, next few songs, active vote with countdown, and whether the music is paused or the speaker is offline. Read-only.
 
 With a monitor attached, the player shows the big screen in its own browser window, with YouTube's player visible on it. Until the big screen is built, the player's window is always on a screen in memory; step 5 decides how it moves to a monitor without the music depending on that window. The big screen opens from the owner's signed-in browser, or from the player through a view-only link for that room. **(call)**
 
-Visual style has not been discussed. Mockups of the Room and Big screen pages need Product Owner approval before build step 5. Step 4 may use a plain, unstyled Room page, which the approved design then replaces. **(call)**
+The look, layout and mockups of all three pages are in the [page design](2026-12-31-page-design.md). The first song in step 4 uses plain pages, which that design then replaces.
 
 ## 9. Architecture constraints
 
@@ -329,8 +329,8 @@ Core first, as the Product Owner asked. The rules for code and tests are in `doc
 2. **Domain.** Set up the project and its automatic checks. List all entities and what each is responsible for, then test and build them one at a time.
 3. **Use cases**, with in-memory stand-ins for everything outside.
 4. **Cloud, player and a plain page.** Connect everything until a song added on a phone is heard on the speaker. Then run the simulated party on the real Cloudflare account and compare its usage with the budget and estimates above. This decides whether the usage budget is met.
-   It is done in three rounds: the [first song](2026-12-31-first-song-design.md) end to end with an early usage check, then every remaining room feature and recovery, then the simulated party.
-5. **Approved page design, big screen, installer and update path.** Repeat the usage measurement before the first release.
+   It is done in rounds: the [first song](2026-12-31-first-song-design.md) end to end; the [new look](2026-12-31-page-design.md) for what works by then; the early usage check; every remaining room feature, each with its finished screen, and recovery; then the simulated party.
+5. **Big screen, installer and update path.** Repeat the usage measurement before the first release.
 
 ## 12. Left to the builder
 
