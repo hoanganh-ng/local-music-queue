@@ -14,6 +14,11 @@ import { createRoomStorage } from "./room-storage.ts";
 export class RoomObject extends DurableObject implements RoomSteps {
   readonly #rooms = createRoomStorage(this.ctx.storage);
 
+  override async fetch(): Promise<Response> {
+    // Room sockets are built in Task 6.
+    return new Response(null, { status: 501 });
+  }
+
   create(room: NewRoom): Promise<void> {
     return createRoom(this.#deps(), room);
   }

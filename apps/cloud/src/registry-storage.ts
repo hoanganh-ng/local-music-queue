@@ -6,25 +6,26 @@ import { createStoredChange } from "./stored-change.ts";
 
 export function createRegistryStorage(
   storage: DurableObjectStorage,
-): RegistryStore & { forgetAlarm(): void } {
+): RegistryStore & { load(): RegistryRecord; forgetAlarm(): void } {
   const sql = storage.sql;
   const change = createStoredChange(storage);
+
+  function loadSaved(): RegistryRecord | null {
+    const [row] = selectIfPresent("registry", () =>
+      sql.exec<{ record: string | null }>("SELECT record FROM registry WHERE one = 1").toArray(),
+    );
+    return row === undefined ? null : readSaved(row.record, isRegistryRecord, "registry record");
+  }
+
   return {
+    load: () => loadSaved() ?? emptyRegistry(),
     forgetAlarm: change.forgetAlarm,
     change: (apply) =>
       change.run(() => {
-        const [row] = selectIfPresent("registry", () =>
-          sql
-            .exec<{ record: string | null }>("SELECT record FROM registry WHERE one = 1")
-            .toArray(),
-        );
-        const loaded =
-          row === undefined
-            ? emptyRegistry()
-            : readSaved(row.record, isRegistryRecord, "registry record");
-        const result = apply(loaded);
+        const loaded = loadSaved();
+        const result = apply(loaded ?? emptyRegistry());
         if (result.save !== null) {
-          if (row === undefined) {
+          if (loaded === null) {
             sql.exec(
               "CREATE TABLE registry (one INTEGER PRIMARY KEY CHECK (one = 1), record TEXT)",
             );

@@ -1,0 +1,1 @@
+export const UNPAIRED_PLAYERS_WAITING = 50;

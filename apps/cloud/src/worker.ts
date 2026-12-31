@@ -1,4 +1,7 @@
+import { CLOSED, PLAYER_VERSION, PLAYER_VERSION_HEADER } from "@lmq/protocol/connection.ts";
 import { finishGoogleSignIn, startGoogleSignIn } from "./google-sign-in.ts";
+import { isWebSocket, playerForward, readPlayerId } from "./player-identity.ts";
+import { registryOf, roomEntry } from "./room-entry.ts";
 import { clearSessionCookie, keyedHash, readSession } from "./session.ts";
 
 export { RegistryObject } from "./registry-object.ts";
@@ -24,11 +27,47 @@ export default {
         return new Response(null, { status: 204, headers: { "Set-Cookie": clearSessionCookie() } });
       case "GET /api/me":
         return readMe(request, env.SESSION_KEY);
+      case "GET /api/speaker":
+        return orTryAgain(() => roomEntry(request, env, "speaker"));
+      case "POST /api/pair":
+        return orTryAgain(() => roomEntry(request, env, "pair"));
+      case "POST /api/rooms":
+        return orTryAgain(() => roomEntry(request, env, "start"));
+      case "POST /api/join":
+        return orTryAgain(() => roomEntry(request, env, "join"));
+      case "GET /api/player":
+        return orTryAgain(() => connectPlayer(request, env));
       default:
         return new Response(null, { status: 404 });
     }
   },
 };
+
+async function connectPlayer(request: Request, env: Env): Promise<Response> {
+  if (!isWebSocket(request)) return new Response(null, { status: 426 });
+  if (request.headers.get(PLAYER_VERSION_HEADER) !== String(PLAYER_VERSION)) {
+    const { 0: client, 1: server } = new WebSocketPair();
+    server.accept();
+    server.close(CLOSED.outdated, "outdated");
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  const player = await readPlayerId(request);
+  if (player === null) return new Response(null, { status: 401 });
+
+  const registry = registryOf(env);
+  const route = await registry.route(player);
+  if (typeof route === "string") return registry.fetch(playerForward(request.url, player));
+  const room = env.ROOMS.get(env.ROOMS.idFromName(route.room));
+  return room.fetch(playerForward(request.url, player, route.pairing));
+}
+
+async function orTryAgain(run: () => Promise<Response>): Promise<Response> {
+  try {
+    return await run();
+  } catch {
+    return Response.json({ refused: "try-again" }, { status: 503 });
+  }
+}
 
 async function readMe(request: Request, key: string): Promise<Response> {
   const session = await readSession(request, key, Date.now());
