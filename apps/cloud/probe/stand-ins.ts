@@ -117,8 +117,8 @@ export class StandInGuest {
   /** Looks a link up and adds what is found. */
   add(videoId: string): void {
     this.#isAdding = true;
-    const link = `https://www.youtube.com/watch?v=${videoId}`;
-    this.#line?.send({ type: "ask-link", command: randomUUID(), link });
+    const text = `https://www.youtube.com/watch?v=${videoId}`;
+    this.#line?.send({ type: "find", command: randomUUID(), text });
   }
 
   endRoom(): void {
