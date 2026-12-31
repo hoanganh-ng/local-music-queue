@@ -1,0 +1,405 @@
+import { playId } from "@lmq/core/domain/ids.ts";
+import { parseVideoId } from "@lmq/core/domain/song.ts";
+import { parseMessage } from "@lmq/protocol/connection.ts";
+import { FromPlayer } from "@lmq/protocol/from-player.ts";
+import type { ToPlayer } from "@lmq/protocol/to-player.ts";
+import { afterEach, expect, test } from "vitest";
+import { connect, type LookUp } from "../src/cloud-connection.ts";
+import type { Sound } from "../src/speaker.ts";
+import { Clock } from "./clock.ts";
+import { type StandIn, type StandInSocket, startStandIn, until } from "./stand-in-server.ts";
+
+const SECRET = "A".repeat(43);
+const parsedVideo = parseVideoId("A1b2C3d4E_5");
+if (parsedVideo === null) throw new Error("Bad fixture video");
+const VIDEO = parsedVideo;
+
+let server: StandIn | undefined;
+const stops: (() => void)[] = [];
+
+afterEach(async () => {
+  for (const stop of stops.splice(0)) stop();
+  await server?.close();
+  server = undefined;
+});
+
+function soundStandIn() {
+  const calls: string[] = [];
+  const sound: Sound = {
+    play: (play) => {
+      calls.push(`play ${play}`);
+    },
+    pause: () => {
+      calls.push("pause");
+    },
+    resume: () => {
+      calls.push("resume");
+    },
+    stop: () => {
+      calls.push("stop");
+    },
+    setVolume: () => undefined,
+  };
+  return { sound, calls };
+}
+
+function startPlayer(options: {
+  sound: Sound;
+  printed: string[];
+  exited: string[];
+  clock?: Clock;
+  secret?: string;
+  lookUp?: LookUp;
+}) {
+  const clock = options.clock ?? new Clock();
+  if (server === undefined) throw new Error("No server");
+  const player = connect({
+    address: server.address,
+    secret: options.secret ?? SECRET,
+    sound: options.sound,
+    lookUp: options.lookUp ?? (async () => null),
+    now: clock.now,
+    later: clock.later,
+    random: () => 0,
+    print: (text) => {
+      options.printed.push(text);
+    },
+    exit: (message) => {
+      options.exited.push(message);
+    },
+  });
+  stops.push(() => player.stop());
+  return { player, clock };
+}
+
+function send(socket: StandInSocket, message: ToPlayer): void {
+  socket.send(JSON.stringify(message));
+}
+
+function messages(socket: StandInSocket) {
+  return socket.received.flatMap((text) => {
+    const parsed = parseMessage(FromPlayer, text);
+    return parsed === null ? [] : [parsed];
+  });
+}
+
+async function openRoom(socket: StandInSocket, room = "room-1"): Promise<void> {
+  send(socket, { type: "in-room", room });
+  await until(() => messages(socket).some((message) => message.type === "hello"));
+}
+
+async function playSong(socket: StandInSocket, play = "play-1"): Promise<void> {
+  send(socket, {
+    type: "playback",
+    number: 1,
+    play: { id: play, videoId: VIDEO, fromSeconds: 0 },
+    isPaused: false,
+    volume: 100,
+  });
+}
+
+test("the room ends and the music stops", async () => {
+  server = await startStandIn();
+  const { sound, calls } = soundStandIn();
+  const printed: string[] = [];
+  const exited: string[] = [];
+  const { player } = startPlayer({ sound, printed, exited });
+  await until(() => (server?.sockets.length ?? 0) === 1);
+  const socket = server.sockets[0];
+  if (socket === undefined) throw new Error("No socket");
+  await openRoom(socket);
+  await playSong(socket);
+  await until(() => calls.some((call) => call.startsWith("play ")));
+  player.hear({ type: "started", play: playId("play-1") });
+  send(socket, { type: "room-ended" });
+  await until(() => calls.includes("stop"));
+  expect(calls).toContain("stop");
+});
+
+test("the room ended while away and waiting stops the music", async () => {
+  server = await startStandIn();
+  const { sound, calls } = soundStandIn();
+  const { player, clock } = startPlayer({ sound, printed: [], exited: [] });
+  await until(() => (server?.sockets.length ?? 0) === 1);
+  const first = server.sockets[0];
+  if (first === undefined) throw new Error("No socket");
+  await openRoom(first);
+  await playSong(first);
+  await until(() => calls.some((call) => call.startsWith("play ")));
+  player.hear({ type: "started", play: playId("play-1") });
+  first.drop();
+  await until(() => clock.nextIn === 1_000);
+  clock.advance(1_000);
+  await until(() => (server?.sockets.length ?? 0) === 2);
+  const second = server.sockets[1];
+  if (second === undefined) throw new Error("No second socket");
+  send(second, { type: "waiting" });
+  await until(() => calls.includes("stop"));
+  expect(calls).toContain("stop");
+});
+
+test("a lost connection keeps the music and hello holds the play", async () => {
+  server = await startStandIn();
+  const { sound, calls } = soundStandIn();
+  const { player, clock } = startPlayer({ sound, printed: [], exited: [] });
+  await until(() => (server?.sockets.length ?? 0) === 1);
+  const first = server.sockets[0];
+  if (first === undefined) throw new Error("No socket");
+  await openRoom(first);
+  await playSong(first);
+  await until(() => calls.some((call) => call.startsWith("play ")));
+  player.hear({ type: "started", play: playId("play-1") });
+  first.drop();
+  expect(calls).not.toContain("stop");
+  await until(() => clock.nextIn === 1_000);
+  clock.advance(1_000);
+  await until(() => (server?.sockets.length ?? 0) === 2);
+  const second = server.sockets[1];
+  if (second === undefined) throw new Error("No second socket");
+  await openRoom(second);
+  expect(messages(second).find((message) => message.type === "hello")).toEqual({
+    type: "hello",
+    held: { play: "play-1", state: "sounding", atSeconds: 1 },
+  });
+  expect(calls).not.toContain("stop");
+});
+
+test("an ended song's report is repeated with the number it had before", async () => {
+  server = await startStandIn();
+  const { sound, calls } = soundStandIn();
+  const { player, clock } = startPlayer({ sound, printed: [], exited: [] });
+  await until(() => (server?.sockets.length ?? 0) === 1);
+  const first = server.sockets[0];
+  if (first === undefined) throw new Error("No socket");
+  await openRoom(first);
+  await playSong(first);
+  await until(() => calls.some((call) => call.startsWith("play ")));
+  player.hear({ type: "started", play: playId("play-1") });
+  await until(() => messages(first).some((message) => message.type === "started"));
+  const started = messages(first).find((message) => message.type === "started");
+  if (started?.type !== "started") throw new Error("No started");
+  send(first, { type: "received", report: started.report });
+  first.drop();
+  player.hear({ type: "ended", play: playId("play-1") });
+  await until(() => clock.nextIn === 1_000);
+  clock.advance(1_000);
+  await until(() => (server?.sockets.length ?? 0) === 2);
+  const second = server.sockets[1];
+  if (second === undefined) throw new Error("No second socket");
+  await openRoom(second);
+  await until(() => messages(second).some((message) => message.type === "ended"));
+  const ended = messages(second).filter((message) => message.type === "ended");
+  expect(ended).toEqual([{ type: "ended", report: 2, play: "play-1" }]);
+  send(second, { type: "received", report: 2 });
+  send(second, {
+    type: "playback",
+    number: 2,
+    play: { id: "play-2", videoId: VIDEO, fromSeconds: 0 },
+    isPaused: false,
+    volume: 100,
+  });
+  await until(() => calls.includes("play play-2"));
+  clock.advance(5_000);
+  expect(messages(second).filter((message) => message.type === "ended")).toHaveLength(1);
+});
+
+test("the first position report on a new connection has number 1", async () => {
+  server = await startStandIn();
+  const { sound, calls } = soundStandIn();
+  const { player, clock } = startPlayer({ sound, printed: [], exited: [] });
+  await until(() => (server?.sockets.length ?? 0) === 1);
+  const first = server.sockets[0];
+  if (first === undefined) throw new Error("No socket");
+  await openRoom(first);
+  await playSong(first);
+  await until(() => calls.some((call) => call.startsWith("play ")));
+  player.hear({ type: "started", play: playId("play-1") });
+  clock.advance(5_000);
+  player.hear({ type: "position", play: playId("play-1"), seconds: 0 });
+  await until(() => messages(first).some((message) => message.type === "position"));
+  expect(messages(first).find((message) => message.type === "position")).toMatchObject({
+    number: 1,
+  });
+  first.drop();
+  await until(() => clock.nextIn === 1_000);
+  clock.advance(1_000);
+  await until(() => (server?.sockets.length ?? 0) === 2);
+  const second = server.sockets[1];
+  if (second === undefined) throw new Error("No second socket");
+  await openRoom(second);
+  send(second, {
+    type: "playback",
+    number: 2,
+    play: { id: "play-1", videoId: VIDEO, fromSeconds: 0 },
+    isPaused: false,
+    volume: 100,
+  });
+  clock.advance(5_000);
+  player.hear({ type: "position", play: playId("play-1"), seconds: 0 });
+  await until(() => messages(second).some((message) => message.type === "position"));
+  expect(messages(second).find((message) => message.type === "position")).toMatchObject({
+    number: 1,
+  });
+});
+
+test("two copies: the older exits and the newer stays connected", async () => {
+  server = await startStandIn();
+  const firstSound = soundStandIn();
+  const secondSound = soundStandIn();
+  const firstExit: string[] = [];
+  const secondExit: string[] = [];
+  startPlayer({ sound: firstSound.sound, printed: [], exited: firstExit });
+  await until(() => (server?.sockets.length ?? 0) === 1);
+  startPlayer({ sound: secondSound.sound, printed: [], exited: secondExit });
+  await until(() => firstExit.length === 1);
+  expect(firstExit).toEqual(["Another copy of this player has taken over."]);
+  expect(secondExit).toEqual([]);
+  expect(server.sockets).toHaveLength(2);
+});
+
+test("an outdated version ends the program, while a refused connection is tried again", async () => {
+  server = await startStandIn();
+  server.outdated = true;
+  const exited: string[] = [];
+  startPlayer({ sound: soundStandIn().sound, printed: [], exited });
+  await until(() => exited.length === 1);
+  expect(exited).toEqual(["Update your player."]);
+
+  for (const stop of stops.splice(0)) stop();
+  await server.close();
+  server = await startStandIn();
+  server.refuse = 401;
+  const retried: string[] = [];
+  const again = startPlayer({ sound: soundStandIn().sound, printed: [], exited: retried });
+  await until(() => again.clock.nextIn === 1_000);
+  expect(retried).toEqual([]);
+  server.refuse = null;
+  again.clock.advance(1_000);
+  await until(() => (server?.sockets.length ?? 0) === 1);
+  expect(retried).toEqual([]);
+});
+
+test("the secret appears in no output", async () => {
+  server = await startStandIn();
+  const printed: string[] = [];
+  const exited: string[] = [];
+  startPlayer({ sound: soundStandIn().sound, printed, exited });
+  await until(() => (server?.sockets.length ?? 0) === 1);
+  const socket = server.sockets[0];
+  if (socket === undefined) throw new Error("No socket");
+  send(socket, { type: "pairing-code", code: "ABC23467", expiresAt: 600_000 });
+  await until(() => printed.length > 0);
+  const output = [...printed, ...exited].join("\n");
+  expect(output).toContain("ABC23467");
+  expect(output).toContain(server.address);
+  expect(output).not.toContain(SECRET);
+  expect(socket.headers.authorization).toBe(`Bearer ${SECRET}`);
+});
+
+async function connected(count = 1): Promise<StandInSocket> {
+  await until(() => (server?.sockets.length ?? 0) === count);
+  const socket = server?.sockets[count - 1];
+  if (socket === undefined) throw new Error("No socket");
+  return socket;
+}
+
+test("a different room than before stops the music", async () => {
+  server = await startStandIn();
+  const { sound, calls } = soundStandIn();
+  const { clock } = startPlayer({ sound, printed: [], exited: [] });
+  const first = await connected();
+  await openRoom(first);
+  await playSong(first);
+  await until(() => calls.includes("play play-1"));
+  first.drop();
+  await until(() => clock.nextIn === 1_000);
+  clock.advance(1_000);
+  const second = await connected(2);
+  await openRoom(second, "room-2");
+  expect(calls.at(-1)).toBe("stop");
+  expect(messages(second)).toEqual([{ type: "hello", held: null }]);
+  await playSong(second, "play-2");
+  await until(() => calls.includes("play play-2"));
+});
+
+test("told to reconnect, it does so at once", async () => {
+  server = await startStandIn();
+  startPlayer({ sound: soundStandIn().sound, printed: [], exited: [] });
+  const waiting = await connected();
+  send(waiting, { type: "waiting" });
+  send(waiting, { type: "reconnect" });
+  await openRoom(await connected(2));
+});
+
+test("a cloud that accepts and then closes is asked less and less often", async () => {
+  server = await startStandIn();
+  const { clock } = startPlayer({ sound: soundStandIn().sound, printed: [], exited: [] });
+  for (const [index, delay] of [1_000, 1_000, 2_000, 4_000].entries()) {
+    (await connected(index + 1)).close(1011);
+    await until(() => clock.nextIn === delay);
+    clock.advance(delay);
+  }
+  const lasting = await connected(5);
+  await until(() => clock.nextIn === 60_000);
+  clock.advance(60_000);
+  await until(() => lasting.received.includes("ping") && clock.nextIn === 60_000);
+  lasting.close(1011);
+  await until(() => clock.nextIn === 1_000);
+});
+
+test("a connection that no longer answers is replaced", async () => {
+  server = await startStandIn();
+  const { clock } = startPlayer({ sound: soundStandIn().sound, printed: [], exited: [] });
+  const silent = await connected();
+  server.isSilent = true;
+  await until(() => clock.nextIn === 60_000);
+  clock.advance(60_000);
+  await until(() => silent.received.includes("ping"));
+  clock.advance(10_000);
+  expect(clock.nextIn).toBe(1_000);
+  clock.advance(1_000);
+  await connected(2);
+});
+
+test("a new pairing code is asked for after ten minutes, whatever this machine's clock says", async () => {
+  server = await startStandIn();
+  const printed: string[] = [];
+  const { clock } = startPlayer({ sound: soundStandIn().sound, printed, exited: [] });
+  const socket = await connected();
+  send(socket, { type: "pairing-code", code: "ABC23467", expiresAt: 0 });
+  await until(() => printed.length === 1);
+  // In steps, because a connection must answer in between.
+  for (let minute = 1; minute <= 10; minute++) {
+    expect(messages(socket)).toEqual([]);
+    clock.advance(60_000);
+    await until(() => clock.nextIn >= 50_000);
+  }
+  await until(() => messages(socket).length === 1);
+  expect(messages(socket)).toEqual([{ type: "new-code" }]);
+});
+
+test("a lookup is answered with what was found, or with nothing when it breaks", async () => {
+  server = await startStandIn();
+  const found = { videoId: VIDEO, title: "A", channel: "B", durationSeconds: 9, isLive: false };
+  let isBroken = false;
+  startPlayer({
+    sound: soundStandIn().sound,
+    printed: [],
+    exited: [],
+    lookUp: async () => {
+      if (isBroken) throw new Error("Broken");
+      return found;
+    },
+  });
+  const socket = await connected();
+  await openRoom(socket);
+  send(socket, { type: "resolve", lookup: "one", videoId: VIDEO });
+  await until(() => messages(socket).length === 2);
+  isBroken = true;
+  send(socket, { type: "resolve", lookup: "two", videoId: VIDEO });
+  await until(() => messages(socket).length === 3);
+  expect(messages(socket).slice(1)).toEqual([
+    { type: "found", lookup: "one", videos: [found] },
+    { type: "found", lookup: "two", videos: null },
+  ]);
+});

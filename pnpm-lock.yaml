@@ -46,6 +46,18 @@ importers:
         specifier: 4.177.0
         version: 4.177.0(@types/node@24.19.5)(vitest@5.1.2(@types/node@24.19.5)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)))
 
+  apps/player:
+    dependencies:
+      '@lmq/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@lmq/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+      valibot:
+        specifier: 1.6.0
+        version: 1.6.0(typescript@7.1.2)
+
   packages/core: {}
 
   packages/protocol:
