@@ -115,7 +115,8 @@
   font-size: clamp(30px, 3.6vw, 48px);
   font-weight: 800;
   letter-spacing: -0.02em;
-  line-height: 1.08;
+  /* Room for Vietnamese marks above and below, which would be cut off at the edges. */
+  line-height: 1.3;
   overflow-wrap: anywhere;
   text-wrap: balance;
   -webkit-box-orient: vertical;
