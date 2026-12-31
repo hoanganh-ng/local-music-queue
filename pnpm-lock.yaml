@@ -32,6 +32,9 @@ importers:
       '@lmq/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      valibot:
+        specifier: 1.6.0
+        version: 1.6.0(typescript@7.1.2)
     devDependencies:
       '@cloudflare/vitest-plugin':
         specifier: 1.13.2

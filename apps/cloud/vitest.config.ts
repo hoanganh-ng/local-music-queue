@@ -9,7 +9,10 @@ export default defineConfig({
     cloudflareTest({
       wrangler: { configPath: fileURLToPath(new URL("wrangler.jsonc", import.meta.url)) },
       miniflare: {
-        bindings: { GOOGLE_CLIENT_SECRET: "unused-in-tests", SESSION_KEY: "unused-in-tests" },
+        bindings: {
+          GOOGLE_CLIENT_SECRET: "fake-google-secret-for-tests-only",
+          SESSION_KEY: "fake-session-key-for-tests-only",
+        },
       },
     }),
   ],
