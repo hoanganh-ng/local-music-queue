@@ -1,11 +1,11 @@
 import type { EntryId } from "../domain/ids.ts";
 import { type Outcome, refuse } from "../domain/outcome.ts";
 import { mayRemove } from "../domain/permissions.ts";
-import type { Deps, MemberRequest } from "./messages.ts";
+import type { MemberRequest, RoomDeps } from "./messages.ts";
 import { runMemberAction } from "./run-room-event.ts";
 
 export function removeSong(
-  deps: Deps,
+  deps: RoomDeps,
   from: MemberRequest,
   id: EntryId,
 ): Promise<Outcome<"not-waiting" | "forbidden" | "room-ended" | "not-a-member">> {

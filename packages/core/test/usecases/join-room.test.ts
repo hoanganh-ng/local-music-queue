@@ -37,7 +37,18 @@ import { setVolume } from "../../src/usecases/set-volume.ts";
 import { startRoom } from "../../src/usecases/start-room.ts";
 import { watchRoom } from "../../src/usecases/watch-room.ts";
 import { aSong, HOUR, MINUTE, SECOND } from "../domain/builders.ts";
-import { ann, ben, cur, owner, Party, party, typed, video, type World } from "./world.ts";
+import {
+  ann,
+  atEveryStop,
+  ben,
+  cur,
+  owner,
+  Party,
+  party,
+  typed,
+  video,
+  type World,
+} from "./world.ts";
 
 const annTab = connectionId("tab-sub-ann");
 const noSuchRoom = { ok: false, reason: "no-such-room" };
@@ -161,17 +172,39 @@ test("no account ID reaches a page", async () => {
   ).not.toContain("sub-");
 });
 
-test("joining answers the room and the person's view, and is activity", async () => {
+test("joining answers the room and is activity", async () => {
   const p = await party();
   const w = p.world;
   w.now += SECOND;
-  expect(await tryCode(w, codeOf(p))).toMatchObject({
-    ok: true,
-    room: p.room,
-    view: { code: codeOf(p), role: "guest", isSpeakerOnline: true },
-  });
+  expect(await tryCode(w, codeOf(p))).toEqual({ ok: true, room: p.room });
   expect(w.record(p.room).room.lastActivityAt).toBe(w.now);
   expect(counted(w)).toBe(0);
+  expect(await p.openTab(ann)).toMatchObject({
+    view: { code: codeOf(p), role: "guest", isSpeakerOnline: true },
+  });
+});
+test("a let-in stopped anywhere leaves one member or none, and joining again works", async () => {
+  const setUp = async () => {
+    const p = await party();
+    return { world: p.world, p };
+  };
+  const joinedBeforeRetry = new Set<boolean>();
+  const stops = await atEveryStop(
+    setUp,
+    ({ world, p }) => world.deps.roomSteps.letIn(p.room, ann),
+    async ({ world, p }) => {
+      const members = () =>
+        world.record(p.room).room.members.members.filter(({ id }) => id === ann.id);
+      expect(members().length).toBeLessThanOrEqual(1);
+      joinedBeforeRetry.add(members().length === 1);
+      expect(await tryCode(world, codeOf(p))).toEqual({ ok: true, room: p.room });
+      expect(members()).toMatchObject([{ role: "guest", isHere: false }]);
+      const joins = world.rooms.get(p.room)?.log.filter(({ event }) => event.type === "joined");
+      expect(joins).toHaveLength(2);
+    },
+  );
+  expect(stops).toBeGreaterThanOrEqual(3);
+  expect(joinedBeforeRetry).toEqual(new Set([false, true]));
 });
 test("a person who joins without opening a page is a member but not here", async () => {
   const p = await party();

@@ -9,7 +9,7 @@ import { type Outcome, refuse } from "../domain/outcome.ts";
 import { Registry } from "../domain/registry.ts";
 import { changeRegistry, type RegistryWork } from "./change-registry.ts";
 import { closeRoom } from "./close-room.ts";
-import type { Deps } from "./messages.ts";
+import type { RegistryDeps } from "./messages.ts";
 import type { Confirmed } from "./read-pairing.ts";
 
 /** What differs between the actions. Whatever it changes when it refuses is saved too. */
@@ -23,7 +23,7 @@ type Change<R extends string> = (
  * Stopped in between, the old pairing still holds and the owner asks again. Not for adapters.
  */
 export async function changePairing<R extends string>(
-  deps: Deps,
+  deps: RegistryDeps,
   by: PersonId,
   seen: Confirmed,
   change: Change<R>,

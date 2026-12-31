@@ -65,7 +65,7 @@ test("routes a speaker as unpaired, waiting, to its room, then waiting after the
 test("a speaker waits while its room is still starting", async () => {
   const w = await paired();
   w.steps = 0;
-  w.stopAfter = 2; // reserved and created, not yet published
+  w.stopAfter = 3; // reserved and created, not yet published
   await startRoom(w.deps, owner);
   w.stopAfter = Number.POSITIVE_INFINITY;
   expect(w.rooms.size).toBe(1);
@@ -100,7 +100,7 @@ test("a speaker is sent to the room the owner started while an ended one was cle
     }
     return registry.change(apply);
   };
-  const route = await routePlayer({ ...w.deps, registry: { change } }, speaker);
+  const route = await routePlayer(w.with({ registry: { change } }), speaker);
   expect(next).not.toBeNull();
   expect(next).not.toBe(p.room);
   expect(route).toMatchObject({ room: next });

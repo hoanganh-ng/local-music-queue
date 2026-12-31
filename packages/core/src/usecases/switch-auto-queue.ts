@@ -1,10 +1,10 @@
 import { type Outcome, refuse } from "../domain/outcome.ts";
 import { isAllowed } from "../domain/permissions.ts";
-import type { Deps, MemberRequest } from "./messages.ts";
+import type { MemberRequest, RoomDeps } from "./messages.ts";
 import { runMemberAction } from "./run-room-event.ts";
 
 export function switchAutoQueue(
-  deps: Deps,
+  deps: RoomDeps,
   from: MemberRequest,
   isEnabled: boolean,
 ): Promise<Outcome<"forbidden" | "room-ended" | "not-a-member">> {

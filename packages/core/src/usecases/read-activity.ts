@@ -2,7 +2,7 @@ import type { PersonId, RoomId } from "../domain/ids.ts";
 import { LOG_PAGE_SIZE } from "../domain/limits.ts";
 import { type Outcome, refuse } from "../domain/outcome.ts";
 import { type LogLine, toLogLine } from "./log-line.ts";
-import type { Deps } from "./messages.ts";
+import type { RoomDeps } from "./messages.ts";
 import { runRoomEvent } from "./run-room-event.ts";
 
 export type ActivityRequest = {
@@ -13,7 +13,7 @@ export type ActivityRequest = {
 
 /** One page of the log, newest first. The only reader of the log, and not itself activity. */
 export async function readActivity(
-  deps: Deps,
+  deps: RoomDeps,
   { room: id, person, before }: ActivityRequest,
 ): Promise<Outcome<"room-ended" | "not-a-member", { readonly lines: readonly LogLine[] }>> {
   const checked = await runRoomEvent(

@@ -2,7 +2,7 @@ import type { PersonId, RoomId } from "../domain/ids.ts";
 import type { Profile } from "../domain/members.ts";
 import { type Outcome, refuse } from "../domain/outcome.ts";
 import type { ResultSet, RoomRecord } from "../ports/room-store.ts";
-import type { Deps } from "./messages.ts";
+import type { RoomDeps } from "./messages.ts";
 import { type RoomView, roomView } from "./room-view.ts";
 import { runRoomEvent } from "./run-room-event.ts";
 
@@ -17,7 +17,7 @@ type OwnResults = Pick<ResultSet, "lookup" | "videos">;
 
 /** Brings a member's page up to date. Only a person who came back on purpose counts as active. */
 export function connectMember(
-  deps: Deps,
+  deps: RoomDeps,
   { room: id, profile, isDeliberate }: MemberConnection,
 ): Promise<
   Outcome<

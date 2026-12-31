@@ -3,9 +3,7 @@ import type { AttemptKey, RoomId } from "../domain/ids.ts";
 import type { Profile } from "../domain/members.ts";
 import { type Outcome, refuse } from "../domain/outcome.ts";
 import { changeRegistry } from "./change-registry.ts";
-import type { Deps } from "./messages.ts";
-import { type RoomView, roomView } from "./room-view.ts";
-import { runRoomEvent } from "./run-room-event.ts";
+import type { RegistryDeps } from "./messages.ts";
 
 // The profile and attempt key come from the adapter's verified request, never from what was typed.
 export type Join = {
@@ -16,16 +14,13 @@ export type Join = {
 
 /** Every code that leads nowhere gets the same answer and is counted once. */
 export async function joinRoom(
-  deps: Deps,
+  deps: RegistryDeps,
   request: Join,
-): Promise<
-  Outcome<"too-many-attempts" | "no-such-room", { readonly room: RoomId; readonly view: RoomView }>
-> {
+): Promise<Outcome<"too-many-attempts" | "no-such-room", { readonly room: RoomId }>> {
   const found = await findRoom(deps, request);
   if (!found.ok) return found;
   const { room } = found;
-  const entered = await enter(deps, room, request.profile);
-  if (entered.ok) return { ok: true, room, view: entered.view };
+  if (await deps.roomSteps.letIn(room, request.profile)) return { ok: true, room };
   // The room had ended, or ended just now, while the Registry still listed it.
   await changeRegistry(deps, ({ registry, now }) => {
     registry.recordWrongCode("room", request.attemptKey, now);
@@ -34,7 +29,7 @@ export async function joinRoom(
 }
 
 function findRoom(
-  deps: Deps,
+  deps: RegistryDeps,
   { code, attemptKey }: Join,
 ): Promise<Outcome<"too-many-attempts" | "no-such-room", { readonly room: RoomId }>> {
   return changeRegistry(deps, ({ registry, starting, now }) => {
@@ -45,25 +40,4 @@ function findRoom(
     registry.recordWrongCode("room", attemptKey, now);
     return refuse("no-such-room");
   });
-}
-
-function enter(
-  deps: Deps,
-  id: RoomId,
-  profile: Profile,
-): Promise<Outcome<"room-ended", { readonly view: RoomView }>> {
-  let at = 0; // the event's one clock reading, for the answer
-  return runRoomEvent(
-    deps,
-    id,
-    (work) => {
-      at = work.now;
-      work.log(work.room.noteActivity(at));
-      work.log(work.room.arrive(profile, at));
-      const isHere = deps.connections.inRoom(id).some(({ person }) => person === profile.id);
-      if (!isHere) work.room.leave(profile.id, at); // here only once a page connects
-      return { ok: true };
-    },
-    (record) => ({ view: roomView(record, profile.id, at) }),
-  );
 }

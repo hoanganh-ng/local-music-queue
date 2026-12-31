@@ -4,7 +4,7 @@ import { type Outcome, refuse } from "../domain/outcome.ts";
 import type { Delivery } from "../ports/connections.ts";
 import type { RoomChange, RoomRecord } from "../ports/room-store.ts";
 import { finishClosing } from "./finish-closing.ts";
-import type { Deps, MemberRequest, PlayerSource, RoomMessage } from "./messages.ts";
+import type { MemberRequest, PlayerSource, RoomDeps, RoomMessage } from "./messages.ts";
 import { type Outgoing, RoomWork } from "./room-work.ts";
 
 type Reply<R extends string, V extends object> = {
@@ -15,22 +15,31 @@ type Reply<R extends string, V extends object> = {
 
 /** The one path for every room event: load, pass time, act, save, and only then tell and clean up. */
 export async function runRoomEvent<R extends string, V extends object>(
-  deps: Deps,
+  deps: RoomDeps,
   id: RoomId,
   act: (work: RoomWork) => Outcome<R>,
   respond?: (record: RoomRecord) => V,
 ): Promise<Outcome<R | "room-ended", V>> {
-  const { outcome, outgoing, isClosing } = await deps.rooms.change(id, (record) =>
-    applyEvent(deps, id, record, act, respond),
-  );
-  await sendAll(deps.delivery, outgoing);
+  const { outcome, isClosing } = await saveAndSendRoomEvent(deps, id, act, respond);
   // A failure is ignored because the room's saved wake-up repeats this.
   if (isClosing) await finishClosing(deps, id).catch(() => undefined);
   return outcome;
 }
 
+/** Save and announce the event before the caller attempts any cross-object cleanup. */
+export async function saveAndSendRoomEvent<R extends string, V extends object>(
+  deps: RoomDeps,
+  id: RoomId,
+  act: (work: RoomWork) => Outcome<R>,
+  respond?: (record: RoomRecord) => V,
+): Promise<Reply<R, V>> {
+  const reply = await deps.rooms.change(id, (record) => applyEvent(deps, id, record, act, respond));
+  await sendAll(deps.delivery, reply.outgoing);
+  return reply;
+}
+
 export function runMemberAction<R extends string>(
-  deps: Deps,
+  deps: RoomDeps,
   from: MemberRequest,
   act: (work: RoomWork) => Outcome<R>,
 ): Promise<Outcome<R | "room-ended" | "not-a-member">> {
@@ -53,7 +62,7 @@ export function runMemberAction<R extends string>(
 }
 
 export function runPlayerReport(
-  deps: Deps,
+  deps: RoomDeps,
   from: PlayerSource,
   act: (work: RoomWork) => void,
 ): Promise<Outcome<"room-ended" | "not-the-player">> {
@@ -66,7 +75,7 @@ export function runPlayerReport(
 }
 
 function applyEvent<R extends string, V extends object>(
-  deps: Deps,
+  deps: RoomDeps,
   id: RoomId,
   loaded: RoomRecord | null,
   act: (work: RoomWork) => Outcome<R>,

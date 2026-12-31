@@ -1,6 +1,6 @@
 import type { PlayId } from "../domain/ids.ts";
 import { type Outcome, refuse } from "../domain/outcome.ts";
-import type { Deps, PlayerSource } from "./messages.ts";
+import type { PlayerSource, RoomDeps } from "./messages.ts";
 import type { RoomWork } from "./room-work.ts";
 import { runRoomEvent } from "./run-room-event.ts";
 
@@ -14,7 +14,7 @@ export type HeldPlay = { readonly play: PlayId } & (
 
 /** Makes this connection the speaker's only one and sends it the wanted state. */
 export function connectPlayer(
-  deps: Deps,
+  deps: RoomDeps,
   from: PlayerSource,
   held: HeldPlay | null,
 ): Promise<Outcome<"room-ended" | "not-the-player">> {

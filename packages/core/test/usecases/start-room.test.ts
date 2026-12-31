@@ -44,6 +44,18 @@ function places(w: World) {
   return w.registry.registry.openRooms.rooms;
 }
 
+const paired2 = async () => ({ world: await paired() });
+
+function deferred<T>() {
+  let resolve: (value: T) => void = () => {
+    throw new Error("Promise was not created");
+  };
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 /** Pairs one more owner with a speaker of their own that is online. */
 async function pairAlso(w: World, by: Profile, player: PlayerId): Promise<void> {
   w.online.add(player);
@@ -66,27 +78,25 @@ async function reserved() {
 }
 
 /** Lets something else happen just before the first change this store is asked for. */
-function overtaken(deps: Deps, store: "rooms" | "registry", other: () => Promise<unknown>): Deps {
+function overtaken(w: World, store: "rooms" | "registry", other: () => Promise<unknown>): Deps {
   let isFirst = true;
   const overtake = async () => {
     if (!isFirst) return;
     isFirst = false;
     await other();
   };
-  const { rooms, registry } = deps;
+  const { rooms, registry } = w.deps;
   if (store === "registry") {
-    return {
-      ...deps,
+    return w.with({
       registry: {
         change: async (apply) => {
           await overtake();
           return registry.change(apply);
         },
       },
-    };
+    });
   }
-  return {
-    ...deps,
+  return w.with({
     rooms: {
       ...rooms,
       change: async (id, apply) => {
@@ -94,7 +104,7 @@ function overtaken(deps: Deps, store: "rooms" | "registry", other: () => Promise
         return rooms.change(id, apply);
       },
     },
-  };
+  });
 }
 
 /** Every byte of the n-th draw is the n-th value; the last value repeats. */
@@ -131,6 +141,19 @@ test("a start stopped anywhere ends usable or gone, never half way", async () =>
       );
       expect(await startRoom(w.deps, owner)).toMatchObject({ ok: true });
       expect(w.rooms.size).toBe(1);
+    },
+  );
+});
+test("a lost answer to creating a room still ends with one usable room or none", async () => {
+  await atEveryStop(
+    paired2,
+    ({ world }) => startRoom(world.deps, owner),
+    async ({ world }) => {
+      await world.advance(CLEANUP_RETRY_MS);
+      expect(world.rooms.size).toBe(world.registry.registry.openRooms.rooms.length);
+      const again = await startRoom(world.deps, owner);
+      expect(again).toMatchObject({ ok: true });
+      expect(world.rooms.size).toBe(1);
     },
   );
 });
@@ -220,7 +243,7 @@ test("gives up after five codes that are all taken, writing nothing", async () =
 test("a place released while the room was being created ends that room, and the owner gets another", async () => {
   const w = await paired();
   const released: RoomId[] = [];
-  const deps = overtaken(w.deps, "rooms", async () => {
+  const deps = overtaken(w, "rooms", async () => {
     for (const { id } of places(w)) {
       await finishClosing(w.deps, id);
       released.push(id);
@@ -237,22 +260,71 @@ test("a place released while the room was being created ends that room, and the 
     { player: speaker, notice: { type: "go-to-room", room: started.room } },
   ]);
 });
+test("closing removes a room created after the first look before its creator continues", async () => {
+  const w = await paired();
+  const { rooms, registry } = w.deps;
+  const creating = deferred<RoomId>();
+  const mayCreate = deferred<void>();
+  const created = deferred<void>();
+  const mayContinue = deferred<void>();
+  let isFirst = true;
+  const creator = w.with({
+    rooms: {
+      ...rooms,
+      change: async (id, apply) => {
+        if (!isFirst) return rooms.change(id, apply);
+        isFirst = false;
+        creating.resolve(id);
+        await mayCreate.promise;
+        const reply = await rooms.change(id, apply);
+        created.resolve();
+        await mayContinue.promise;
+        return reply;
+      },
+    },
+  });
+  const starting = startRoom(creator, owner);
+  const room = await creating.promise;
+  let wasClosingWhenRemoved: boolean | undefined;
+  const closer = w.with({
+    registry: {
+      change: async (apply) => {
+        mayCreate.resolve();
+        await created.promise;
+        return registry.change(apply);
+      },
+    },
+    rooms: {
+      ...rooms,
+      remove: async (id) => {
+        wasClosingWhenRemoved = w.record(id).isClosing;
+        await rooms.remove(id);
+      },
+    },
+  });
+  try {
+    await closeRoom(closer, room);
+    expect(w.rooms.has(room)).toBe(false);
+    expect(wasClosingWhenRemoved).toBe(true);
+  } finally {
+    mayCreate.resolve();
+    mayContinue.resolve();
+    await starting;
+  }
+});
 test("settling on an old reading leaves a room published meanwhile its place", async () => {
   const w = await paired();
   let settling: Promise<boolean> | null = null;
   // The settling reads "no room" just before the room is created, and goes on once it is published.
   const readFirst = () =>
     new Promise<void>((hasRead) => {
-      const late = overtaken(w.deps, "registry", () => {
+      const late = overtaken(w, "registry", () => {
         hasRead();
         return starting;
       });
       settling = settleStart(late, places(w)[0]?.id ?? roomId("none"));
     });
-  const starting: ReturnType<typeof startRoom> = startRoom(
-    overtaken(w.deps, "rooms", readFirst),
-    owner,
-  );
+  const starting: ReturnType<typeof startRoom> = startRoom(overtaken(w, "rooms", readFirst), owner);
   const started = await starting;
   if (!started.ok) throw new Error(started.reason);
   expect(await settling).toBe(false); // it did read "no room"
@@ -263,7 +335,7 @@ test("settling on an old reading leaves a room published meanwhile its place", a
 test("two overlapping starts lead to one room even if the first creates its room late", async () => {
   const w = await paired();
   const second: Awaited<ReturnType<typeof startRoom>>[] = [];
-  const deps = overtaken(w.deps, "rooms", async () => {
+  const deps = overtaken(w, "rooms", async () => {
     second.push(await startRoom(w.deps, owner));
   });
   const first = await startRoom(deps, owner);
@@ -324,13 +396,13 @@ test("starting again after a stop before the room was created takes a new room",
 test("continuing a start leaves a room already created, and its wake-up, as they are", async () => {
   const w = await paired();
   w.steps = 0;
-  w.stopAfter = 2;
+  w.stopAfter = 3;
   expect(await startRoom(w.deps, owner)).toEqual(startFailed);
   const [created] = [...w.rooms.values()];
   const { roomWrites } = w.count;
   w.now += SECOND;
   w.steps = 0;
-  w.stopAfter = 1; // only publishing it is left to save
+  w.stopAfter = 3; // only publishing it is left to save
   expect(await startRoom(w.deps, owner)).toMatchObject({ ok: true });
   expect(w.count.roomWrites).toBe(roomWrites);
   expect([...w.rooms.values()]).toEqual([created]);
@@ -356,7 +428,7 @@ test("two starts by one owner at the same moment give one room", async () => {
 test("a room created but not published is published by the saved wake-up alone", async () => {
   const w = await paired();
   w.steps = 0;
-  w.stopAfter = 2;
+  w.stopAfter = 3;
   expect(await startRoom(w.deps, owner)).toEqual(startFailed);
   w.stopAfter = Number.POSITIVE_INFINITY;
   const [room] = w.rooms.keys();
@@ -371,7 +443,7 @@ test("an old room that cannot be closed fails the start and is finished later", 
   const w = p.world;
   w.now += 12 * HOUR;
   w.steps = 0;
-  w.stopAfter = 1; // the room is saved as closing, and nothing after that
+  w.stopAfter = 2; // the room is saved as closing, and nothing after that
   expect(await startRoom(w.deps, owner)).toEqual(startFailed);
   w.stopAfter = Number.POSITIVE_INFINITY;
   await w.advance(CLEANUP_RETRY_MS);

@@ -1,15 +1,14 @@
 import type { RoomId } from "../domain/ids.ts";
 import { changeRegistry } from "./change-registry.ts";
 import { closeRoom } from "./close-room.ts";
-import type { Deps } from "./messages.ts";
-import { runRoomEvent } from "./run-room-event.ts";
+import type { RegistryDeps } from "./messages.ts";
 
 /**
  * Publishes a reserved room that was created, or releases its place. Safe to repeat. Not for
  * adapters. Answers whether the room was seen to be usable.
  */
-export async function settleStart(deps: Deps, id: RoomId): Promise<boolean> {
-  const { ok: isLive } = await runRoomEvent(deps, id, () => ({ ok: true }));
+export async function settleStart(deps: RegistryDeps, id: RoomId): Promise<boolean> {
+  const isLive = await deps.roomSteps.isLive(id);
   const { hasPlace, player } = await changeRegistry(deps, ({ registry, starting }) => {
     const wasStarting = starting.delete(id);
     // No longer starting means that another attempt published it after we looked: it keeps its place.

@@ -1,10 +1,10 @@
 import { type Outcome, refuse } from "../domain/outcome.ts";
 import { isAllowed } from "../domain/permissions.ts";
-import type { Deps, MemberRequest } from "./messages.ts";
+import type { MemberRequest, RoomDeps } from "./messages.ts";
 import { runMemberAction } from "./run-room-event.ts";
 
 export function setVolume(
-  deps: Deps,
+  deps: RoomDeps,
   from: MemberRequest,
   percent: number,
 ): Promise<Outcome<"forbidden" | "out-of-range" | "room-ended" | "not-a-member">> {
