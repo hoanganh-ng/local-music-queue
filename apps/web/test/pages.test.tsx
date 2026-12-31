@@ -140,7 +140,7 @@ test("sign in, open a link, join, paste, add, and see the song waiting", async (
   socket.tell({ type: "room", view: view as never });
   socket.tell({ type: "answer", command: sent[0]?.command ?? "", refused: null });
 
-  await until(() => page.button("Add") === undefined);
+  await until(() => page.button("Add")?.disabled === false); // the results stay open
   const waiting = [...page.root.querySelectorAll("ol li")].map((item) => item.textContent);
   expect(waiting).toEqual([
     "Their Song (A Channel), added by Minh",

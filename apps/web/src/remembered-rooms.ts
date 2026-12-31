@@ -7,6 +7,8 @@ const saved = v.array(v.tuple([v.string(), v.string()]));
 
 export type RememberedRooms = {
   get(code: string): string | null;
+  /** The code opened most recently. */
+  last(): string | null;
   remember(code: string, room: string): void;
   forget(code: string): void;
   clear(): void;
@@ -27,6 +29,7 @@ export function rememberedRooms(storage: Storage): RememberedRooms {
   };
   return {
     get: (code) => read().find(([other]) => other === plain(code))?.[1] ?? null,
+    last: () => read()[0]?.[0] ?? null,
     remember: (code, room) =>
       write([[plain(code), room] as const, ...without(code)].slice(0, kept)),
     forget: (code) => write(without(code)),

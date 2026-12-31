@@ -67,7 +67,7 @@ function Messages({ state, view }: { state: RoomState; view: RoomView }) {
           Playback paused after three failed songs. The owner can end this room and start a new one.
         </p>
       )}
-      {refused !== null && <p>{wordsFor(refused)}</p>}
+      {refused !== null && <p>{wordsFor(refused.reason)}</p>}
       {found !== "" && <p>{found}</p>}
     </div>
   );
