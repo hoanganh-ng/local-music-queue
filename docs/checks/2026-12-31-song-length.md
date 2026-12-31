@@ -37,11 +37,14 @@ Muting, a new profile and Brave's ad blocker made no difference. In the failing 
 | The same, silent, minimised by a script, in Brave's X11 mode | Worked |
 | Minimised before the first song | It never starts, with or without switches against slowing hidden windows |
 
+## Sound from the screen in memory
+
+The Product Owner heard both songs through Bluetooth earphones: the last 40 seconds of one, then 25 seconds of the next, which started by itself. The player was then stopped with Ctrl+C.
+
 ## Start positions
 
 With a profile it has used before, YouTube starts the first song at 0 instead of the position asked for. Later songs start where they should. The page now compares the position when the song starts and jumps if it is wrong: right in 4 of 4 restarts.
 
 ## Not checked
 
-- Real sound from the screen in memory.
 - How long YouTube goes on allowing this.
