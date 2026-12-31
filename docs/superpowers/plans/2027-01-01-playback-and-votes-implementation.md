@@ -121,14 +121,15 @@ test("a skip for the song before changes nothing", async () => { /* refused: "st
 - `onePress(press: () => void): { onClick; onKeyDown }` in `one-press.ts`: the rule that `queue-row.tsx` has now, ignoring the later clicks of a quick series and a held Enter or Space. The queue's buttons use it too.
 - `PlaybackLine({ connection, view })` in `playback-line.tsx`: one lasting `role="status"` on the music side. It shows a refusal of any message of Task 2, until the next action.
 - `IconName` gains `"play" | "pause" | "skip" | "sound"`, drawn as in the mockup.
+- Icon-only buttons have their name as `aria-label` and as tooltip.
 
 Behaviour, for whoever has `control-playback` and `skip-directly`:
 
 | Situation | Controls |
 |---|---|
 | A current song | **Pause** or **Resume**, icon only, 88 pixels, 64 on phones. **Skip**, an `OpeningButton` of 64 pixels, 52 on phones. Volume with its icon and the name "Volume" |
-| Paused, no current song | **Resume**, icon and word |
-| Stopped after failures | **Resume**, icon and word |
+| Paused, no current song | **Resume**, the same button |
+| Stopped after failures | **Resume**, the same button |
 | Nothing playing, not paused | None |
 
 - All are off while the connection is lost, and still work while the speaker is offline: the room keeps the wish for the speaker.
@@ -189,18 +190,19 @@ In "controls that do not work yet are absent", take "Skip" and "Pause" off the l
 
 **Interfaces — Produces:**
 - `RoomConnection.openVote(play: string): void`, not sent again while unanswered, and `.castVote(play: string, choice: "skip" | "keep"): void`, which replaces an unanswered ballot.
+- `IconName` gains `"against" | "favour"`, the thumb down and the thumb up, drawn as in the mockup.
 - `useEverySecond(environment, isWanted)` moves to `use-every-second.ts`, for the progress bar and the countdown.
 
 Behaviour:
 
 | Situation | A guest sees | The owner sees |
 |---|---|---|
-| No vote, voting possible | **Vote to skip**, icon and words | Their controls |
-| Vote running | The vote with **Skip** and **Keep** as buttons; the own choice is marked "Your vote" | The vote with the same blocks, not as buttons. **Skip** becomes **Skip now** |
+| No vote, voting possible | **Vote to skip**, an `OpeningButton` with the thumb down, 64 pixels, 52 on phones | Their controls |
+| Vote running | The vote with **Skip** (thumb down) and **Keep** (thumb up) as buttons, each an icon and its count, without words; the own choice has a tick and a border | The vote with the same blocks, not as buttons. **Skip** becomes **Skip now** |
 | Song kept (`kept`) | The line below, no button | The same line |
 | `voteBlocked` is `too-few-guests` | A note | Nothing |
 
-- While a vote runs the current song shrinks, as in the mockup. The blocks grow with their votes and each has room for its words at 360 pixels.
+- While a vote runs the current song shrinks, as in the mockup. The blocks grow with their votes, and the smaller one stays easy to press at 360 pixels.
 - The countdown uses the cloud's time, as the progress bar does. It stops at 0 and waits for the room, which alone ends the vote.
 - Pressing the choice already made sends nothing. The other one changes the vote.
 - On phones the vote stays at the bottom of the screen, above the results panel if that is open, and the queue can still be scrolled to its end.
@@ -214,14 +216,15 @@ Wording, exact:
 | Where | Words |
 |---|---|
 | Heading of the vote | Guest: "Skip this song?" Owner: "Guests are voting" |
-| Under the blocks | "To skip, Skip must lead with at least 3 votes.", with the room's number |
-| Name of a block | "Skip, 3 votes", "Keep, 1 vote" |
-| Song kept | "The room kept this song: 1 skip, 3 keep." |
-| Too few guests | "Want to skip this? Ask the owner. There are too few guests for a vote." |
-| `vote-running` | "Someone else started a vote. Choose Skip or Keep." |
+| Under the blocks | "Skips with 3 votes and a lead.", with the room's number |
+| Name of a block, for screen readers | "Skip, 3 votes", "Keep, 1 vote"; tooltips "Skip" and "Keep" |
+| Song kept, seen | "Kept", a thumb up with its count, a thumb down with its count |
+| Song kept, heard | "The room kept this song: 1 skip, 3 keep." |
+| Too few guests | "Too few guests to vote. Ask the owner to skip." |
+| `vote-running` | "Someone else started a vote. Choose below." |
 | `opened-recently` | "You started a vote a few minutes ago. Wait a little." |
 | `already-kept` | "The room has already kept this song." |
-| `too-few-guests` | "There are too few guests for a vote." |
+| `too-few-guests` | "Too few guests to vote. Ask the owner to skip." |
 | `no-vote`, `vote-closed` | "The vote is over." |
 
 - [ ] **Step 1: Write the failing tests**
@@ -243,6 +246,9 @@ test("someone else's vote that came first is explained", async () => { /* refuse
 
 // contrast.test.ts
 test("the vote's two blocks are readable in every colour", () => { /* every hue, strength 0 to the cap: at least 4.5 to 1 */ });
+
+// room.test.tsx
+test("the vote's icons are named for screen readers", async () => { /* "Skip, 3 votes" and "Keep, 1 vote", each holding an svg and no visible words */ });
 ```
 
 - [ ] **Step 2: See them fail:** `pnpm vitest run room.test contrast.test`.
