@@ -2,7 +2,7 @@
 
 Five views of the system, four plus one scenario that ties them together, and two state diagrams that add detail to the logical view. They are simplified. Where a diagram and the [design](../superpowers/specs/2026-12-28-shared-speaker-room-design.md) differ, the design wins and the diagram needs fixing.
 
-The five views show the first round of build step 4. The state diagrams show the rules in the core, including some that get their buttons later.
+The five views show what is built today. The state diagrams show the rules in the core, including some that get their buttons later.
 
 | Diagram | Shows |
 |---|---|

@@ -26,13 +26,13 @@ Guests find songs by words or a YouTube link and the speaker plays them. When no
 
 ### The speaker computer
 
-It needs Linux on a 64-bit machine, Brave and the packages `xvfb` and `curl`. Ubuntu 24.04 is what we test on. The Home page shows the line that installs the player:
+It needs Linux with systemd on a 64-bit machine, Brave and the packages `xvfb` and `curl`. Ubuntu 24.04 is what we test on. The Home page shows the line that installs the player:
 
 ```sh
 curl -fsSL https://music-queue.somestuffs.workers.dev/install.sh | bash
 ```
 
-It ends with the pairing code. From then on the player starts with the computer, and the command `mueue` looks after it: `mueue status`, `update`, `back`, `sound`, `stop`, `start` and `uninstall`.
+It ends with the pairing code, unless this computer is paired already. From then on the player starts with the computer. Where the system does not allow that before somebody signs in, the installer shows the command that does. The command `mueue` looks after it: `mueue status`, `update`, `back`, `sound`, `stop`, `start` and `uninstall`.
 
 ### Working on it
 

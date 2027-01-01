@@ -99,7 +99,7 @@ Big screen   ──┘                              │           ^
 
 ### 7.2 Speaker setup
 
-1. The owner installs the player on Linux with the line that the Home page shows. The installer ends with a short pairing code, and `mueue status` shows it again.
+1. The owner installs the player on Linux with the line that the Home page shows. On a player that is not paired yet, the installer ends with a short pairing code, and `mueue status` shows it again.
 2. The owner signs in on the site and enters that code. The player is now tied to their account and remembers this across restarts.
 3. A pairing code works once and expires after 10 minutes. A player that is still unpaired then shows a new one. **(call)**
 4. Pairing codes are random and long enough that guessing is impractical within those 10 minutes. Only a signed-in person can enter one, and failed attempts are rate limited. **(call)**

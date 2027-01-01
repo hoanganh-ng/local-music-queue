@@ -30,7 +30,7 @@
       "id": "player",
       "type": "backend",
       "label": "apps/player",
-      "sublabel": "Speaker program"
+      "sublabel": "Speaker program, released on GitHub"
     },
     {
       "id": "protocol",
