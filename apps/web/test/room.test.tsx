@@ -375,7 +375,7 @@ test("a queue that had the focus hands it to the field", async () => {
   await found(page, socket);
   await page.click("Add");
   await page.click("Close");
-  one(page, ".list h2")?.focus();
+  queueTab(page).focus();
   answerAdd(socket, "live-stream");
   await until(() => list(page)?.inert === true);
   expect(document.activeElement).toBe(field(page));
@@ -428,7 +428,7 @@ test("a late refusal opens the panel and the field takes the focus while adding 
   await page.click("Close");
   show(socket, { ...owner, isSpeakerOnline: false });
   await until(() => field(page)?.placeholder === "Not available right now");
-  one(page, ".list h2")?.focus();
+  queueTab(page).focus();
   answerAdd(socket, "player-offline");
   await until(() => list(page)?.inert === true);
   expect(document.activeElement).toBe(field(page));
@@ -442,7 +442,7 @@ test("the current song says what it is and who added it", async () => {
   expect(one(page, ".haze")?.getAttribute("src")).toContain("mqdefault");
   expect(one(page, ".haze")?.getAttribute("aria-hidden")).toBe("true");
   expect(texts(page, "h1")).toHaveLength(1);
-  expect(texts(page, ".list h2")).toEqual(["Up next"]);
+  expect(queueTab(page).getAttribute("aria-selected")).toBe("true");
 });
 
 test("progress moves with the song and stands still while starting", async () => {
@@ -843,7 +843,7 @@ test("removing the last song puts the focus on the heading", async () => {
   show(socket, arranging);
   reply(socket, command);
   await until(() => said(page) === "Removed Alpha.");
-  expect(document.activeElement?.textContent).toBe("Up next");
+  expect(document.activeElement).toBe(queueTab(page));
 });
 
 test("the owner moves a song with the arrows, and the focus stays on the arrow", async () => {
@@ -942,7 +942,7 @@ test("the focus stays in the list when someone else removes the row", async () =
   // A lone song has no arrows.
   show(socket, { ...arranging, waiting: [alpha] });
   await until(() => queue(page).length === 1);
-  expect(document.activeElement?.textContent).toBe("Up next");
+  expect(document.activeElement).toBe(queueTab(page));
 });
 
 test("a focus outside the queue is left where it is", async () => {
@@ -1771,7 +1771,7 @@ test.each([
     const remove = named(page, "Remove Alpha") as HTMLElement;
     remove.focus();
     vi.spyOn(remove, "matches").mockImplementation((s) => s === ":focus-visible" && isRinged);
-    const title = one(page, ".list h2") as HTMLElement;
+    const title = queueTab(page);
     const focus = vi.spyOn(title, "focus");
     show(socket, arranging);
     await until(() => queue(page).length === 0);
@@ -2238,4 +2238,176 @@ test("turning a tablet changes the parts and keeps the text in the field", async
   await until(() => dialogHeading(page) === undefined);
   // The button that opened it went with the header.
   expect(document.activeElement).toBe(named(page, "Invite"));
+});
+
+const tabNamed = (page: Tab, name: string) =>
+  [...page.root.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
+    (each) => each.textContent === name,
+  ) as HTMLButtonElement;
+const queueTab = (page: Tab) => tabNamed(page, "Queue");
+const activityTab = (page: Tab) => tabNamed(page, "Activity");
+const panelOf = (page: Tab, name: "queue" | "activity") => one(page, `#panel-${name}`);
+/** What the tabs say, and which panel can be used. */
+const shownTabs = (page: Tab) => ({
+  selected: [...page.root.querySelectorAll('[role="tab"][aria-selected="true"]')].map(
+    (each) => each.textContent,
+  ),
+  inOrder: [...page.root.querySelectorAll<HTMLElement>('[role="tab"]')]
+    .filter((each) => each.tabIndex === 0)
+    .map((each) => each.textContent),
+  open: (["queue", "activity"] as const).filter((name) => panelOf(page, name)?.inert === false),
+});
+const onQueue = { selected: ["Queue"], inOrder: ["Queue"], open: ["queue"] };
+const onActivity = { selected: ["Activity"], inOrder: ["Activity"], open: ["activity"] };
+const keyOn = (key: string) =>
+  document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+
+test("the tabs change what is shown, by press and by arrow keys", async () => {
+  const { page, socket } = await room({ waiting: [song("Theirs", "Minh")] });
+  const tablist = one(page, '[role="tablist"]');
+  expect(tablist?.getAttribute("aria-label")).toBe("Queue and activity");
+  expect(shownTabs(page)).toEqual(onQueue);
+  expect(one(page, ".tabs .count")?.textContent).toBe("You have 0 of 5 waiting");
+  expect(page.root.querySelector(".list h2")).toBeNull();
+  const row = one(page, ".queue li");
+
+  activityTab(page).click();
+  await until(() => shownTabs(page).open[0] === "activity");
+  expect(shownTabs(page)).toEqual(onActivity);
+  expect(one(page, ".tabs .count")).toBeNull();
+  expect(panelOf(page, "activity")?.textContent).toBe("");
+  // What changes meanwhile is there on return, in the same list.
+  show(socket, { waiting: [song("Theirs", "Minh"), song("More", "Tom")] });
+  await until(() => queue(page).length === 2);
+  queueTab(page).click();
+  await until(() => shownTabs(page).open[0] === "queue");
+  expect(one(page, ".queue li")).toBe(row);
+
+  queueTab(page).focus();
+  for (const [key, expected] of [
+    ["ArrowRight", onActivity],
+    ["ArrowRight", onQueue],
+    ["ArrowLeft", onActivity],
+    ["Home", onQueue],
+    ["End", onActivity],
+    ["ArrowLeft", onQueue],
+  ] as const) {
+    keyOn(key);
+    await until(() => shownTabs(page).open[0] === expected.open[0]);
+    expect(shownTabs(page)).toEqual(expected);
+    expect(document.activeElement?.textContent).toBe(expected.selected[0]);
+  }
+});
+
+test("the tabs cannot be used while results are open", async () => {
+  const { page, socket } = await room();
+  activityTab(page).click();
+  await until(() => shownTabs(page).open[0] === "activity");
+  activityTab(page).focus();
+  expect(activityTab(page).closest<HTMLElement>("[inert]")).toBeNull();
+  await found(page, socket);
+  // The tabs are set aside with the queue, and a focus on them goes to the field.
+  for (const each of [queueTab(page), activityTab(page)]) {
+    expect(each.closest<HTMLElement>(".list")?.inert).toBe(true);
+  }
+  expect(document.activeElement).toBe(field(page));
+  await page.click("Close");
+  await until(() => list(page)?.inert === false);
+  expect(shownTabs(page)).toEqual(onActivity);
+});
+
+const record = (page: Tab) => one(page, ".record");
+const isTurning = (page: Tab) => record(page)?.classList.contains("is-playing");
+
+test("the record turns only while a song plays", async () => {
+  const { page, socket } = await room();
+  expect(record(page)?.getAttribute("aria-hidden")).toBe("true");
+  expect(isTurning(page)).toBe(false);
+  expect(record(page)?.querySelector("img")).toBeNull();
+  const playing = { current: play({ videoId: "A1b2C3d4E_5" }) };
+  show(socket, playing);
+  await until(() => isTurning(page) === true);
+  expect(record(page)?.querySelector("img")?.getAttribute("src")).toBe(
+    "https://i.ytimg.com/vi/A1b2C3d4E_5/mqdefault.jpg",
+  );
+  for (const still of [
+    { current: play({ isStarting: true }) },
+    { ...playing, pausedBecause: "owner" },
+    { pausedBecause: "failures" },
+    { ...playing, isSpeakerOnline: false },
+    {},
+  ]) {
+    show(socket, playing);
+    await until(() => isTurning(page) === true);
+    show(socket, still);
+    await until(() => isTurning(page) === false);
+  }
+  show(socket, playing);
+  await until(() => isTurning(page) === true);
+  socket.drop();
+  await until(() => isTurning(page) === false);
+});
+
+test("a phone shows the queue without tabs", async () => {
+  resize(390);
+  const { page } = await room({ waiting: [song("Theirs", "Minh")] });
+  expect(page.root.querySelector('[role="tablist"], [role="tab"], [role="tabpanel"]')).toBeNull();
+  expect(record(page)).toBeNull();
+  expect(texts(page, ".list h2")).toEqual(["Up next"]);
+  expect(page.text()).toContain("You have 0 of 5 waiting");
+});
+
+test("a change of width keeps the chosen tab, the queue and the focus", async () => {
+  const { page } = await room({ ...arranging, waiting: three });
+  activityTab(page).click();
+  await until(() => shownTabs(page).open[0] === "activity");
+  const row = one(page, ".queue li");
+  activityTab(page).focus();
+  resize(800);
+  await until(() => one(page, '[role="tablist"]') === null);
+  await until(() => document.activeElement === one(page, ".list h2"));
+  expect(one(page, ".queue li")).toBe(row);
+  named(page, "Remove Alpha")?.focus();
+  resize(1024);
+  // The queue it was in is behind the other tab.
+  await until(() => document.activeElement === activityTab(page));
+  expect(shownTabs(page)).toEqual(onActivity);
+  expect(one(page, ".queue li")).toBe(row);
+
+  queueTab(page).click();
+  await until(() => shownTabs(page).open[0] === "queue");
+  named(page, "Remove Alpha")?.focus();
+  resize(800);
+  await until(() => one(page, '[role="tablist"]') === null);
+  expect(focused()).toBe("Remove Alpha");
+  one(page, ".list h2")?.focus();
+  resize(1024);
+  await until(() => document.activeElement === queueTab(page));
+});
+
+test("news of a hidden queue waits until the queue is shown", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  const command = await press(page, socket, "Remove Alpha");
+  activityTab(page).click();
+  await until(() => shownTabs(page).open[0] === "activity");
+  reply(socket, command, "not-waiting");
+  show(socket, { ...arranging, waiting: [beta] });
+  await until(() => queue(page).length === 1);
+  expect(said(page)).toBe("");
+  queueTab(page).click();
+  await until(() => said(page) !== "");
+  expect(said(page)).toBe(wordsFor("not-waiting"));
+});
+
+test("the record stays upright where motion is reduced", async () => {
+  vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockReturnValue(100);
+  const { page, socket } = await room();
+  expect(record(page)?.style.transform).toMatch(/^translateX\(100px\) rotate\([1-9]/);
+  const animate = vi.spyOn(HTMLElement.prototype, "animate");
+  vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true } as MediaQueryList);
+  activityTab(page).click();
+  await until(() => shownTabs(page).open[0] === "activity");
+  expect(record(page)?.style.transform).toBe("translateX(100px) rotate(0deg)");
+  expect(animate).not.toHaveBeenCalled();
+  socket.drop();
 });

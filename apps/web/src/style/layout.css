@@ -72,24 +72,55 @@ body:has(.room) {
     padding: var(--gap-12) var(--gap-24) 0 var(--gap-16);
   }
 
+  /* The tabs, and below them the panels, one on the other. */
   .list {
+    display: grid;
     grid-area: 3 / 2;
-    margin-top: var(--gap-8);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .panel {
+    grid-area: 2 / 1;
     overflow: auto;
     padding: var(--gap-8) 0 var(--gap-24) var(--gap-16);
   }
 
-  /* The field's width, reckoned from the columns and not from the list: a scrollbar that takes
+  /* Only hidden, so that it keeps its size and with it its scroll position. */
+  .panel[inert] {
+    visibility: hidden;
+  }
+
+  /* Drawn inside, or the edges of the window would cut it. */
+  .panel:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .tabs {
+    margin: var(--gap-8) 0 0 var(--gap-16);
+  }
+
+  /* The field's width, reckoned from the columns and not from the panel: a scrollbar that takes
      room takes it from the space on the right, and one that lies over the page takes none. */
-  .list > * {
+  .tabs,
+  .panel > * {
     width: calc(100cqw - max(340px, 43cqw) - var(--gap-16) - var(--gap-24));
   }
 
-  .list::-webkit-scrollbar {
+  .panel .queue {
+    margin-top: 0;
+  }
+
+  .panel .refused {
+    margin: 0 0 var(--gap-8);
+  }
+
+  .panel::-webkit-scrollbar {
     width: 12px;
   }
 
-  .list::-webkit-scrollbar-thumb {
+  .panel::-webkit-scrollbar-thumb {
     border: 3px solid transparent;
     border-radius: 6px;
     background: var(--edge) padding-box;
@@ -97,7 +128,7 @@ body:has(.room) {
 
   /* Without those rules a scrollbar keeps its own width, which must fit on the right. */
   @supports not selector(::-webkit-scrollbar) {
-    .list {
+    .panel {
       scrollbar-width: thin;
     }
   }

@@ -8,9 +8,9 @@ const isRinged = (held: Element) => held.matches(":focus-visible");
 /**
  * Keeps the keyboard's focus in the list while rows move and go. A browser drops the focus of an
  * element that is moved or removed, without a word. Rows need a `data-key`, their buttons a
- * `data-kind`, and the section a heading that can take the focus.
+ * `data-kind`. Without a row to go to, it is the section's heading, or `lastResort` without one.
  */
-export function useKeptFocus() {
+export function useKeptFocus(lastResort: preact.RefObject<HTMLElement | null>) {
   const section = useRef<HTMLElement>(null);
   // Read while drawing, when the page still shows what the person last saw.
   const held = heldIn(section.current);
@@ -25,7 +25,8 @@ export function useKeptFocus() {
       row?.querySelector<HTMLElement>(`[data-kind="${held.kind}"]`);
     // Else the nearest row with such a button: from the same place on, then back from there.
     const near = [same, ...rows.slice(held.place), ...rows.slice(0, held.place).reverse()];
-    const target = near.map(button).find(Boolean) ?? section.current?.querySelector("h2");
+    const heading = section.current?.querySelector("h2") ?? lastResort.current;
+    const target = near.map(button).find(Boolean) ?? heading;
     if (target !== document.activeElement) target?.focus({ preventScroll: !held.isRinged });
   });
 

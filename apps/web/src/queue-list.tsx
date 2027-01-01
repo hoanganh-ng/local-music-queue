@@ -1,5 +1,5 @@
 import type { RoomView, SongView } from "@lmq/core/usecases/room-view.ts";
-import { useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { ordinal } from "./ordinal.ts";
 import { QueueEnd } from "./queue-end.tsx";
 import { QueueRow } from "./queue-row.tsx";
@@ -8,19 +8,27 @@ import { useKeptFocus } from "./use-kept-focus.ts";
 import { useSlide } from "./use-slide.ts";
 import { wordsFor } from "./wording.ts";
 
-type Props = { connection: RoomConnection; view: RoomView };
+type Props = {
+  connection: RoomConnection;
+  view: RoomView;
+  /** On a phone. Elsewhere the tabs name the queue and count what waits. */
+  hasHeading: boolean;
+  /** Whether it is not behind the other tab. */
+  isShown: boolean;
+  /** Takes the focus where there is no heading and the last row that had it is gone. */
+  lastResort: preact.RefObject<HTMLElement | null>;
+};
 
 /** The queue as it was when a move was asked for. */
 type Asked = { readonly entry: string; readonly order: string };
 
-export function QueueList({ connection, view }: Props) {
+export function QueueList({ connection, view, hasHeading, isShown, lastResort }: Props) {
   // Before the slide, so that a scroll to the focus is worked out from where rows end up.
-  const section = useKeptFocus();
+  const section = useKeptFocus(lastResort);
   const list = useSlide();
   const asked = useRef<Asked | null>(null);
-  const said = useSaid(connection.state, view, asked);
+  const said = useWhileShown(useSaid(connection.state, view, asked), isShown);
   const { status, unanswered } = connection.state;
-  const { count, limit } = view.ownWaiting;
   const canMove = view.actions.includes("move-song") && view.waiting.length > 1;
 
   const move = (entry: SongView, toIndex: number) => {
@@ -30,13 +38,13 @@ export function QueueList({ connection, view }: Props) {
 
   return (
     <section ref={section}>
-      <div class="head">
-        {/* Takes the focus when the last row that had it is gone. */}
-        <h2 tabIndex={-1}>Up next</h2>
-        <span class="count">
-          You have {count} of {limit} waiting
-        </span>
-      </div>
+      {hasHeading && (
+        <div class="head">
+          {/* Takes the focus when the last row that had it is gone. */}
+          <h2 tabIndex={-1}>Up next</h2>
+          <WaitingCount {...view.ownWaiting} />
+        </div>
+      )}
       {/* Always here, so that what appears in it is heard. */}
       <div role="status">
         {said.refused !== null && <p class="refused">{said.refused}</p>}
@@ -65,6 +73,27 @@ export function QueueList({ connection, view }: Props) {
       <QueueEnd connection={connection} view={view} />
     </section>
   );
+}
+
+export function WaitingCount({ count, limit }: RoomView["ownWaiting"]) {
+  return (
+    <span class="count">
+      You have {count} of {limit} waiting
+    </span>
+  );
+}
+
+/**
+ * News of a queue that cannot be seen is held back, so that it is said when the queue is shown to
+ * the person who caused it. It is put in a moment after that, since a screen reader hears only
+ * what changes in a place that is already there.
+ */
+function useWhileShown(said: Said, isShown: boolean): Said {
+  const [isHeard, setHeard] = useState(isShown);
+  useEffect(() => setHeard(isShown), [isShown]);
+  const last = useRef(said);
+  if (isShown && isHeard) last.current = said;
+  return last.current;
 }
 
 function orderOf(view: RoomView): string {

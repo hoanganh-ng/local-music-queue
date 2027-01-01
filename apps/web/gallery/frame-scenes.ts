@@ -31,5 +31,19 @@ export function frameScenes({ scene, guest, owner, heard }: Room): readonly Scen
       heard,
       press: "Volume",
     }),
+    // The other tab, with the record turning, resting, and without a song. Laptops only.
+    scene("room-activity", "Room, activity, owner", owner, { press: "Activity" }),
+    scene(
+      "room-activity-paused",
+      "Room, activity, paused",
+      { ...guest, pausedBecause: "owner" },
+      { press: "Activity" },
+    ),
+    scene(
+      "room-activity-empty",
+      "Room, activity, no song",
+      { ...guest, current: null },
+      { press: "Activity" },
+    ),
   ];
 }

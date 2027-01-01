@@ -6,9 +6,9 @@ import { Dock } from "./dock.tsx";
 import type { Environment } from "./environment.ts";
 import { isPanelOpen } from "./panel-words.ts";
 import { PhoneHeader } from "./phone-header.tsx";
-import { QueueList } from "./queue-list.tsx";
 import type { RoomConnection } from "./room-connection.ts";
 import { RoomDialogs } from "./room-dialogs.tsx";
+import { RoomTabs } from "./room-tabs.tsx";
 import { RoomWarnings } from "./room-warnings.tsx";
 import { RunningVote } from "./skip-vote.tsx";
 import { useIsNarrow } from "./use-is-narrow.ts";
@@ -57,7 +57,7 @@ export function RoomContents({ connection, view, environment }: Props) {
             voting={voting}
           />
           <div class="list" ref={list}>
-            <QueueList connection={connection} view={view} />
+            <RoomTabs connection={connection} view={view} isNarrow={isNarrow} />
           </div>
         </div>
         {isNarrow && (
