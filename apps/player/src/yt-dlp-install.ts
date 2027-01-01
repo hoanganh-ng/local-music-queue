@@ -117,7 +117,7 @@ async function downloadBytes(
   }
 }
 
-function checksumFor(sums: string, name: string): string | null {
+export function checksumFor(sums: string, name: string): string | null {
   for (const line of sums.split("\n")) {
     const match = /^([0-9a-fA-F]{64})\s+\*?(\S+)$/.exec(line.trim());
     if (match?.[2] === name) return match[1]?.toLowerCase() ?? null;

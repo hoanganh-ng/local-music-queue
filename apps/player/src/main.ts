@@ -11,7 +11,7 @@ import { runProgram } from "./yt-dlp.ts";
 import { installYtDlp } from "./yt-dlp-install.ts";
 import { YtDlpRenewal } from "./yt-dlp-renewal.ts";
 
-const DEFAULT_ADDRESS = "https://music-queue.somestuffs.workers.dev";
+export const DEFAULT_ADDRESS = "https://music-queue.somestuffs.workers.dev";
 
 export type { PlayerLimits };
 export type PlayerState = { readonly isReady: boolean; readonly cloud: CloudState };
