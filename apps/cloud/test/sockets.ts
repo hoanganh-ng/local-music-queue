@@ -10,7 +10,14 @@ import { sessionCookie } from "../src/session.ts";
 import { base64Url } from "../src/signed-value.ts";
 import worker from "../src/worker.ts";
 
-export const routes = ["/api/speaker", "/api/pair", "/api/rooms", "/api/join"] as const;
+export const routes = [
+  "/api/speaker",
+  "/api/pair",
+  "/api/rooms",
+  "/api/join",
+  "/api/replace-player",
+  "/api/unpair-player",
+] as const;
 export type ApiRoute = (typeof routes)[number];
 
 const sockets: WebSocket[] = [];

@@ -466,14 +466,17 @@ test("a speaker is reported as unpaired, waiting, away or in a room", async () =
     isPaired: false,
     isWaiting: false,
     room: null,
+    pairing: null,
   });
 
   const w = await paired();
+  const pairing = (await readPairing(w.deps, owner.id))?.pairing ?? null;
   const { registryWrites } = w.count;
   expect(await readSpeaker(w.deps, owner.id)).toEqual({
     isPaired: true,
     isWaiting: true,
     room: null,
+    pairing,
   });
   expect(w.count.registryWrites).toBe(registryWrites);
 
@@ -482,6 +485,7 @@ test("a speaker is reported as unpaired, waiting, away or in a room", async () =
     isPaired: true,
     isWaiting: false,
     room: null,
+    pairing,
   });
 
   w.online.add(speaker);
@@ -492,6 +496,7 @@ test("a speaker is reported as unpaired, waiting, away or in a room", async () =
     isPaired: true,
     isWaiting: false,
     room: { id: started.room, code },
+    pairing,
   });
 });
 

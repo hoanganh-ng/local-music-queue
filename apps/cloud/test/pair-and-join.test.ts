@@ -12,7 +12,7 @@ import { ToPlayer } from "@lmq/protocol/to-player.ts";
 import { afterEach, expect, test } from "vitest";
 import { keyedHash } from "../src/session.ts";
 import worker from "../src/worker.ts";
-import { profile, registry, room, savedRegistry, savedRoom } from "./objects.ts";
+import { pairingOf, profile, registry, room, savedRegistry, savedRoom } from "./objects.ts";
 import {
   answer,
   api,
@@ -41,9 +41,19 @@ afterEach(async () => {
 });
 
 test("the whole path from an unpaired player to reconnect after its owner starts a room", async () => {
-  expect(await speaker(owner)).toEqual({ isPaired: false, isWaiting: false, room: null });
+  expect(await speaker(owner)).toEqual({
+    isPaired: false,
+    isWaiting: false,
+    room: null,
+    pairing: null,
+  });
   const { player, code } = await pairSpeaker(owner);
-  expect(await speaker(owner)).toEqual({ isPaired: true, isWaiting: true, room: null });
+  expect(await speaker(owner)).toEqual({
+    isPaired: true,
+    isWaiting: true,
+    room: null,
+    pairing: await pairingOf(owner),
+  });
   await refusal(await api("/api/pair", guest, { code }), 409, "wrong-code");
 
   const id = await start(owner);
@@ -53,9 +63,15 @@ test("the whole path from an unpaired player to reconnect after its owner starts
     isPaired: true,
     isWaiting: false,
     room: { id, code: joinCode },
+    pairing: await pairingOf(owner),
   });
   expect(await start(owner)).toBe(id);
-  expect(await speaker(guest)).toEqual({ isPaired: false, isWaiting: false, room: null });
+  expect(await speaker(guest)).toEqual({
+    isPaired: false,
+    isWaiting: false,
+    room: null,
+    pairing: null,
+  });
 
   await answer(await api("/api/join", guest, { code: typed(joinCode) }), 200, { room: id });
   expect((await savedRoom(id)).record?.room.members.members).toEqual(
@@ -152,7 +168,12 @@ test("starting with the player offline says player-offline", async () => {
   const { player } = await pairSpeaker(owner);
   await player.close();
   await refusal(await api("/api/rooms", owner), 409, "player-offline");
-  expect(await speaker(owner)).toEqual({ isPaired: true, isWaiting: false, room: null });
+  expect(await speaker(owner)).toEqual({
+    isPaired: true,
+    isWaiting: false,
+    room: null,
+    pairing: await pairingOf(owner),
+  });
 });
 
 test("an old version sees the outdated close code", async () => {
@@ -215,6 +236,7 @@ test("a bearer for a different player cannot take over a paired player's identit
     isPaired: true,
     isWaiting: false,
     room: { id, code: open },
+    pairing: await pairingOf(owner),
   });
 });
 
@@ -271,7 +293,12 @@ test("pair, start and join use only the session's account and profile", async ()
   const spoof = { by: owner.id, attemptKey: "client-key", profile: owner };
   await answer(await api("/api/pair", guest, { ...spoof, code }), 200, {});
   expect(await player.next()).toEqual({ type: "waiting" });
-  expect(await speaker(owner)).toEqual({ isPaired: false, isWaiting: false, room: null });
+  expect(await speaker(owner)).toEqual({
+    isPaired: false,
+    isWaiting: false,
+    room: null,
+    pairing: null,
+  });
   await refusal(await api("/api/rooms", owner, { profile: guest }), 409, "no-player");
   const id = await start(guest);
   const { record } = await savedRoom(id);
@@ -364,8 +391,7 @@ test("a rejected Registry call returns only try-again", async () => {
   const bindings = { ...env, REGISTRY: namespace };
   await refusal(await playerRequest(secret(1), {}, bindings), 503, "try-again");
   for (const path of routes) {
-    const code = path === "/api/pair" ? "23456789" : "234567";
-    await refusal(await api(path, owner, { code }, {}, bindings), 503, "try-again");
+    await refusal(await api(path, owner, bodyFor(path), {}, bindings), 503, "try-again");
   }
 });
 
@@ -402,6 +428,13 @@ test("a new code that cannot be saved closes the connection, so the player tries
   player.socket.send(JSON.stringify({ type: "new-code" }));
   expect(await player.closed).toBe(1011);
 });
+
+function bodyFor(path: (typeof routes)[number]): object | undefined {
+  if (path === "/api/speaker" || path === "/api/rooms") return undefined;
+  if (path === "/api/replace-player") return { code: "23456789", pairing: "seen", room: null };
+  if (path === "/api/unpair-player") return { pairing: "seen", room: null };
+  return { code: path === "/api/pair" ? "23456789" : "234567" };
+}
 
 /** As if ten minutes had passed for every player that waits with a code. */
 async function letCodesExpire(): Promise<void> {
