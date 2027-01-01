@@ -99,7 +99,7 @@ Big screen   ──┘                              │           ^
 
 ### 7.2 Speaker setup
 
-1. The owner installs the player on Linux. On first run it shows a short pairing code in the terminal and its log.
+1. The owner installs the player on Linux with the line that the Home page shows. The installer ends with a short pairing code, and `mueue status` shows it again.
 2. The owner signs in on the site and enters that code. The player is now tied to their account and remembers this across restarts.
 3. A pairing code works once and expires after 10 minutes. A player that is still unpaired then shows a new one. **(call)**
 4. Pairing codes are random and long enough that guessing is impractical within those 10 minutes. Only a signed-in person can enter one, and failed attempts are rate limited. **(call)**
@@ -303,7 +303,7 @@ Model assumptions: 4-minute songs; each guest opens the page every 10 minutes in
 - The machine also needs the package `xvfb`. Without it the player says so and stops.
 - The player manages its own `yt-dlp`. Search, mixes and song details work without the JavaScript runtime `yt-dlp` needs for playback, so none is included; `yt-dlp` warns that this may change. **(call)**
 - `yt-dlp` updates itself daily and after a failed search or mix. The player itself updates with one command. **(call)**
-- If the player is too old for the cloud application, the owner sees "update your player" rather than strange failures.
+- A player that is too old for the cloud application stops, and `mueue status` says to update it. The words "update your player" on the pages come with the first change of the message version.
 - The owner can choose the sound output.
 
 ### Security

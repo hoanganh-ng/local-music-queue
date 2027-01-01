@@ -165,7 +165,8 @@
       "dot": "emerald",
       "title": "Two things to deploy",
       "items": [
-        "Cloud, with the web pages inside it, and the player."
+        "Cloud, with the web pages inside it.",
+        "The player: apps/player/release packs it with Node.js into one download on GitHub."
       ]
     }
   ]
