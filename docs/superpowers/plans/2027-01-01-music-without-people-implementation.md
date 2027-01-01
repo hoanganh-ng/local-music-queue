@@ -104,12 +104,12 @@ test("one person's song keeps the music going for 55 songs", async () => {
 |---|---|
 | Switched off | `stops` |
 | Resting | `resting` |
-| A person's song is playing, starting or waiting, and no failed picking | `similar-songs` |
-| Nothing to go by: no seed | `needs-a-song` |
-| Picking failed, and no person's song waiting: the room wants no other pick until someone adds a song | `nothing-found` |
-| Otherwise | `similar-songs` |
+| A pick is asked for, or a seed is not tried yet | `similar-songs` |
+| A person's song is waiting, or playing but not started, and was never skipped or failed: it will be a seed | `similar-songs` |
+| No seed | `needs-a-song` |
+| Otherwise: every seed was tried | `nothing-found` |
 
-Picking has failed when the room still names a pick it asked for and no lookup for it is left. While the lookup runs, it has not.
+(This table was corrected after Task 5 and its review. A song that was skipped before never becomes a seed, so it promises nothing.)
 
 - `FromPage` gains `switch-auto-queue` with `command` and `isOn: boolean`, for `switchAutoQueue`. The cloud sends the usual `answer`.
 
@@ -228,6 +228,43 @@ test("a room saved before tried songs were kept still loads", async () => {});
 - [ ] **Step 4: See them pass:** `pnpm fix && pnpm check`, exit code 0.
 - [ ] **Step 5: Commit** `feat: try other songs before the music stops`.
 
+### Task 6: What the review found
+
+**Files:** core `after-queue.ts` (new), `auto-queue.ts`, `play-history.ts`, `room.ts`, `room-view.ts`, `room-work.ts`; player `cloud-connection.ts`; cloud `objects.test.ts`; their tests.
+
+**Interfaces — Produces:**
+- `afterQueue(autoQueue: AutoQueueSnapshot, playback: PlaybackSnapshot): AfterQueue` in the domain file `after-queue.ts`, by the table in Task 2. `RoomView.afterQueue` uses it and its type. "A seed that is not tried yet" is decided in one place, for the view and for `wantsAutoPick`.
+- `askedPick` is set only while its lookup exists. A room saved before may name a pick without a lookup: it is forgotten when the room next does anything, so the room asks again. The special case for it in `room-view.ts` goes.
+- While the speaker is away, `autoPickFailed` counts nothing, as while off or resting. When the speaker comes back, no seed counts as tried, and a mix still on its way is waited for; if it then stays without an answer, its seed may be asked again.
+- The player looks for one mix at a time. A request that arrives meanwhile waits, and a newer one takes its place. What it replaces is not answered, because the room has already forgotten it.
+
+- [ ] **Step 1: Write the failing tests**
+
+```ts
+// core, after-queue.test.ts: one test.each over the table, with a skipped song added again (waiting, starting, started) and an auto song playing without seeds
+
+// core, switch-auto-queue.test.ts
+test("a speaker that is lost in the middle of a lookup does not silence the room", async () => {
+  /* one seed; lost, 15 s pass, the view stays similar-songs; back: one new find-mix, its answer is picked */
+});
+test("a speaker that comes back before the lookup is overdue, without its answer, is asked again", async () => {});
+test("when the speaker comes back, a room that had gone quiet looks again", async () => {});
+test("a room saved with a pick nobody looks for asks again", async () => {});
+
+// player, cloud-connection.test.ts
+test("one mix is looked for at a time, and the newest waiting one comes next", async () => {
+  /* three requests while the first runs: two searches in all, the first and the third, both answered */
+});
+
+// cloud, objects.test.ts
+test("a room keeps its tried songs when it is unloaded", async () => {});
+```
+
+"a room saved before tried songs were kept still loads" must begin with a room that has tried songs, or it proves nothing.
+
+- [ ] **Step 2: See them fail.** **Step 3: Implement.** **Step 4:** `pnpm fix && pnpm check`, exit code 0.
+- [ ] **Step 5: Commit** `fix: keep looking for similar songs when the speaker returns`.
+
 ### Task 4: Check it for real
 
 - [ ] **Step 1: By hand, locally,** with a second, real player and real YouTube. One song, then nobody: at least 5 auto songs in a row, skipping ahead. A person's song replaces the waiting pick, and not the playing one. Remove a pick: another comes. Switch off and on. A song without a mix: the page says none was found. In Chrome, Firefox and WebKit at phone size, with a page that loses its connection and returns. Once with only a keyboard. Light and dark.
@@ -244,4 +281,4 @@ test("a room saved before tried songs were kept still loads", async () => {});
 
 ## Who builds
 
-Tasks 1, 2 and 5 go to Grok, Task 3 to Claude Sonnet, as in group 2. Claude Opus coordinates, reviews each task, commits, and does Task 4. The Product Owner merges and decides on deploying.
+Tasks 1, 2, 5 and 6 go to Grok, Task 3 to Claude Sonnet, as in group 2. Claude Opus coordinates, reviews each task, commits, and does Task 4. The Product Owner merges and decides on deploying.

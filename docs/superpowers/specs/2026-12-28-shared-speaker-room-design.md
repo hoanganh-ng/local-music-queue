@@ -165,7 +165,8 @@ The room enforces these. Hiding a button is not enforcement.
 - After 3 hours without any human activity, auto queue pauses, so a headless player does not play to an empty room all night. Any activity resumes it. **(call)**
 - A request for similar songs without an answer after 15 seconds counts as failed picking.
 - If picking fails for one seed, the room tries the next, each seed once. If all fail, it goes quiet until someone adds a song. Nothing else is affected. Changed by the Product Owner on 2027-01-01, because one video without similar songs had silenced a room whose other songs had plenty.
-- An answer, or the lack of one, that comes while auto queue is off or resting is not a failure: the room asks again once it is back on. **(call)**
+- An answer, or the lack of one, that comes while auto queue is off or resting, or while the speaker is away, is not a failure: the room asks again afterwards. **(call)**
+- When the speaker comes back, every seed may be tried again, so the music goes on by itself. Added by the Product Owner on 2027-01-01.
 
 "Human activity" means a person opening or returning to the page, or doing anything on it. A page left open is not activity. **(call)**
 

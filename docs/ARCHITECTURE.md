@@ -41,7 +41,7 @@ Dependencies point inward only. **[auto]**
 | SkipVote | class | One vote: who counts, totals, result | `skip-vote.ts` |
 | Voting | class | When a vote may open; at most one at a time | `voting.ts` |
 | Members | class | Who is here, their role, when last seen | `members.ts` |
-| AutoQueue | class | Whether auto queue is on or resting, and which pick was asked for | `auto-queue.ts` |
+| AutoQueue | class | Whether auto queue is on or resting, which pick was asked for, and which seeds were tried for it | `auto-queue.ts` |
 | Room | class | One group and one speaker; owns all of the above | `room.ts` |
 | Pairings | class | Pairing codes, and which player belongs to whom | `pairings.ts` |
 | OpenRooms | class | Open rooms and codes: 20 in total, one per owner | `open-rooms.ts` |
@@ -58,7 +58,7 @@ Object-oriented where it helps, not everywhere. Everything is typed.
 |---|---|---|
 | Class | State that changes under rules | `Room`, `Queue`, `Play`, `SkipVote`, `Registry` |
 | Read-only type | Plain values with no behaviour | `Song`, settings, log entries, results |
-| Function | A decision that keeps no state | choosing an auto pick, counting votes needed |
+| Function | A decision that keeps no state | choosing an auto pick, what comes after the queue, counting votes needed |
 
 - Class state is private. It changes only through methods named after real actions, such as `queue.add(...)`. No setters.
 - A method that refuses leaves the object unchanged.
