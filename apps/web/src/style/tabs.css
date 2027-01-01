@@ -42,6 +42,22 @@
   font-weight: 800;
 }
 
+/* Something new in the other tab. It takes no room, so that nothing moves when it appears. */
+.tab {
+  position: relative;
+}
+
+.tab .new {
+  position: absolute;
+  top: var(--gap-16);
+  /* Its own width past the word, and a step. */
+  right: calc(-10px - var(--gap-8));
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--act);
+}
+
 /* Where the record lies. */
 .slot {
   display: grid;

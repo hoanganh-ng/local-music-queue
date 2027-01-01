@@ -1,4 +1,5 @@
 import type { FromPage } from "@lmq/protocol/from-page.ts";
+import { activityScenes } from "./activity-scenes.ts";
 import { frameScenes } from "./frame-scenes.ts";
 import type { Scene } from "./scenes.ts";
 
@@ -323,6 +324,7 @@ export const roomScenes: readonly Scene[] = [
   scene("room-failed-owner", "Room, three failures, owner", failedOwner),
   scene("room-long", "Room, long titles", longView),
   ...frameScenes({ scene, guest, owner, heard: controlling(owner) }),
+  ...activityScenes({ scene, guest, owner, now: sceneNow }),
   ...voteScenes,
   ...endingScenes,
 ];

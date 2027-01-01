@@ -1,0 +1,102 @@
+import type { LOG_ENTRIES_KEPT } from "@lmq/core/domain/limits.ts";
+import type { LogLine } from "@lmq/protocol/log-line.ts";
+import type { ToPage } from "@lmq/protocol/to-page.ts";
+
+// The page may only import types from core. This type makes any other number than the room's an error.
+const linesKept: typeof LOG_ENTRIES_KEPT = 500;
+
+type List = Extract<ToPage, { type: "activity" }>;
+
+export type Activity = {
+  readonly lines: readonly LogLine[]; // oldest first
+  readonly hasOlder: boolean;
+  readonly isAsking: boolean;
+};
+
+const empty: Activity = { lines: [], hasOlder: false, isAsking: false };
+
+/** What the page knows of the room's log. The same object stands until something changes. */
+export class ActivityLog {
+  #state: Activity = empty;
+  #askedBefore: number | null = null;
+  #listedUpTo: number | null = null;
+
+  get state(): Activity {
+    return this.#state;
+  }
+
+  /** The newest line of the first list, which is what was there when the page opened. */
+  get listedUpTo(): number | null {
+    return this.#listedUpTo;
+  }
+
+  /** Lines told as they happen. */
+  add(lines: readonly LogLine[]): void {
+    this.#keep(lines, this.#state.lines, this.#state.hasOlder);
+  }
+
+  hear({ before, lines, hasOlder }: List): void {
+    if (before !== null) this.#hearOlder(before, lines, hasOlder);
+    else this.#hearNewest(lines, hasOlder);
+  }
+
+  /** The cursor to ask for lines before, or null if there is nothing to ask. */
+  askOlder(): number | null {
+    const oldest = this.#state.lines[0]?.cursor;
+    if (oldest === undefined || !this.#state.hasOlder || this.#askedBefore !== null) return null;
+    this.#askedBefore = oldest;
+    this.#state = { ...this.#state, isAsking: true };
+    return oldest;
+  }
+
+  /** No answer comes on another connection, and the question is not repeated. */
+  disconnected(): void {
+    if (this.#askedBefore === null) return;
+    this.#askedBefore = null;
+    this.#state = { ...this.#state, isAsking: false };
+  }
+
+  /** The lines were one person's view of the room. */
+  clear(): void {
+    this.#state = empty;
+    this.#askedBefore = null;
+    this.#listedUpTo = null;
+  }
+
+  /** The first list of a connection. */
+  #hearNewest(newestFirst: readonly LogLine[], hasOlder: boolean): void {
+    const oldest = newestFirst.at(-1)?.cursor;
+    const newest = newestFirst[0]?.cursor;
+    if (oldest === undefined || newest === undefined) {
+      this.#listedUpTo ??= 0;
+      return;
+    }
+    const { lines } = this.#state;
+    // Without the line just before the list, some are missing between it and what came earlier.
+    const isJoined = lines.some((line) => line.cursor === oldest - 1);
+    const kept = isJoined ? lines : lines.filter((line) => line.cursor >= oldest);
+    const isKnown = isJoined && this.#listedUpTo !== null;
+    this.#listedUpTo ??= newest;
+    this.#keep(newestFirst, kept, isKnown ? this.#state.hasOlder : hasOlder);
+  }
+
+  #hearOlder(before: number, older: readonly LogLine[], hasOlder: boolean): void {
+    if (before === this.#askedBefore) {
+      this.#askedBefore = null;
+      this.#state = { ...this.#state, isAsking: false };
+    }
+    // Only what continues upwards from the oldest line here.
+    if (before === this.#state.lines[0]?.cursor) this.#keep(older, this.#state.lines, hasOlder);
+  }
+
+  /** Each cursor once, and the newest of them. A room keeps no more, so then none are older. */
+  #keep(more: readonly LogLine[], lines: readonly LogLine[], hasOlder: boolean): void {
+    const byCursor = new Map([...lines, ...more].map((line) => [line.cursor, line]));
+    const joined = [...byCursor.values()].sort((one, other) => one.cursor - other.cursor);
+    this.#state = {
+      lines: joined.slice(-linesKept),
+      hasOlder: hasOlder && joined.length < linesKept,
+      isAsking: this.#state.isAsking,
+    };
+  }
+}

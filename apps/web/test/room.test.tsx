@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import type { LogLine } from "@lmq/protocol/log-line.ts";
 import { afterEach, expect, test, vi } from "vitest";
 import { wordsFor } from "../src/wording.ts";
 import { play, roomView, type StandInSocket, song, until, video } from "./stand-ins.ts";
@@ -2617,4 +2618,267 @@ test("the record stays upright where motion is reduced", async () => {
   expect(record(page)?.style.transform).toBe("translateX(100px) rotate(0deg)");
   expect(animate).not.toHaveBeenCalled();
   socket.drop();
+});
+
+type ShownEvent = LogLine["event"];
+
+const start = new Date(2027, 0, 1, 14, 0).getTime();
+const at = (cursor: number, event: ShownEvent, minutes = 0): LogLine => ({
+  cursor,
+  at: start + minutes * 60_000,
+  event,
+});
+const numbSong = { title: "Numb", videoId: "kXYiU_JCYtU" };
+const theirsBy = { by: "Tom", isMine: false };
+const mineBy = { by: "Anh", isMine: true };
+const added = (cursor: number, who = theirsBy, minutes = 0) =>
+  at(cursor, { type: "song-added", entry: numbSong, ...who }, minutes);
+
+/** Tells a list as the room does, which is newest first. */
+function tellList(
+  socket: StandInSocket,
+  lines: readonly LogLine[],
+  hasOlder = false,
+  before: number | null = null,
+) {
+  socket.tell({ type: "activity", before, lines: lines.toReversed(), hasOlder });
+}
+const tellLive = (socket: StandInSocket, ...lines: LogLine[]) =>
+  socket.tell({ type: "log", lines });
+
+const chatLines = (page: Tab) => [...page.root.querySelectorAll(".chat li")];
+const heardLine = (line: Element) =>
+  (line.querySelector(".spoken") ?? line.querySelector("p"))?.textContent;
+const seenLine = (line: Element) =>
+  line.querySelector(".bubble, p [aria-hidden]")?.textContent ??
+  line.querySelector("p")?.textContent;
+const timeOfDay = (minutes: number) =>
+  new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(
+    start + minutes * 60_000,
+  );
+
+async function chatWith(lines: readonly LogLine[], hasOlder = false) {
+  const { page, socket } = await room();
+  tellList(socket, lines, hasOlder);
+  await until(() => chatLines(page).length === lines.length);
+  return { page, socket };
+}
+
+const entry = numbSong;
+const kinds: readonly (readonly [ShownEvent, string, string?])[] = [
+  [{ type: "song-added", entry, ...theirsBy }, "Added Numb", "Tom added Numb"],
+  [{ type: "song-removed", entry, ...theirsBy }, "Removed Numb", "Tom removed Numb"],
+  [{ type: "song-moved", entry, ...theirsBy }, "Moved Numb", "Tom moved Numb"],
+  [{ type: "song-skipped", entry, ...theirsBy }, "Skipped Numb", "Tom skipped Numb"],
+  [{ type: "paused", ...theirsBy }, "Paused the music", "Tom paused the music"],
+  [{ type: "resumed", ...mineBy }, "Resumed the music", "You resumed the music"],
+  [
+    { type: "auto-queue-switched", enabled: true, ...theirsBy },
+    "Switched auto queue on",
+    "Tom switched auto queue on",
+  ],
+  [
+    { type: "auto-queue-switched", enabled: false, ...mineBy },
+    "Switched auto queue off",
+    "You switched auto queue off",
+  ],
+  [{ type: "song-added", entry, ...mineBy }, "Added Numb", "You added Numb"],
+  [{ type: "joined", person: "Tom", isMine: false }, "Tom joined"],
+  [{ type: "joined", person: "Anh", isMine: true }, "Anh joined", "You joined"],
+  [{ type: "auto-picked", entry }, "Auto queue picked Numb"],
+  [{ type: "song-started", entry }, "Numb started"],
+  [{ type: "song-skipped", entry, by: null, isMine: false }, "Guests skipped Numb"],
+  [
+    { type: "song-failed", entry, why: "This song is not available" },
+    "Numb would not play: this song is not available",
+  ],
+  [{ type: "vote-opened" }, "A vote to skip started"],
+  [
+    { type: "vote-closed", result: "skip", totals: { skip: 4, keep: 1 } },
+    "Vote to skip: 4 skip, 1 keep",
+  ],
+  [{ type: "auto-queue-rested" }, "Auto queue is resting"],
+  [{ type: "auto-queue-woke" }, "Auto queue is back"],
+  [{ type: "paused-after-failures" }, "The music stopped after songs would not play"],
+  [{ type: "player-lost" }, "The speaker disconnected"],
+  [{ type: "player-returned" }, "The speaker is back"],
+];
+
+test("every kind of activity has its words", async () => {
+  const { page } = await chatWith(kinds.map(([event], i) => at(i + 1, event)));
+  const lines = chatLines(page);
+  expect(lines.map(seenLine)).toEqual(kinds.map(([, seen]) => seen));
+  expect(lines.map(heardLine)).toEqual(kinds.map(([, seen, heard]) => heard ?? seen));
+  // Only what people did is a bubble, with the title bold and the song's picture.
+  expect(lines.map((each) => each.querySelector(".bubble") !== null)).toEqual(
+    kinds.map((_, i) => i < 9),
+  );
+  expect(texts(page, ".bubble b")).toEqual(["Numb", "Numb", "Numb", "Numb", "Numb"]);
+  expect(lines[0]?.querySelector("img")?.getAttribute("loading")).toBe("lazy");
+  expect(lines[0]?.querySelector("img")?.getAttribute("src")).toContain(entry.videoId);
+  expect(lines[4]?.querySelector("img")).toBeNull();
+  // What is seen of a bubble is not read as well as its sentence.
+  expect(lines[0]?.querySelector(".bubble")?.getAttribute("aria-hidden")).toBe("true");
+  const chat = one(page, ".chat");
+  expect(chat?.querySelector("ol")).not.toBeNull();
+  expect(chat?.closest('[role="status"], [role="log"], [aria-live]')).toBeNull();
+  expect(chat?.querySelector('[role="status"], [role="log"], [aria-live]')).toBeNull();
+  expect(chat?.querySelector("svg")).toBeNull();
+  expect(chat?.tabIndex).toBe(0);
+  expect(panelOf(page, "activity")?.hasAttribute("tabindex")).toBe(false);
+});
+
+test("messages in a row show the name and the circle once, and the reader's own neither", async () => {
+  const tom = { by: "👩‍🚀 Tom", isMine: false };
+  const { page } = await chatWith([
+    added(1, tom),
+    added(2, tom),
+    added(3, tom),
+    added(4, mineBy),
+    added(5, mineBy),
+    added(6, tom),
+    at(7, { type: "song-started", entry }),
+    added(8, tom),
+  ]);
+  const parts = chatLines(page).map((each) => [
+    each.querySelector(".who")?.textContent ?? "",
+    each.querySelector(".face")?.textContent ?? "",
+    each.classList.contains("is-mine"),
+  ]);
+  const name = ["👩‍🚀 Tom", "", false];
+  expect(parts).toEqual([
+    name,
+    ["", "", false],
+    ["", "👩‍🚀", false],
+    ["", "", true],
+    ["", "", true],
+    ["👩‍🚀 Tom", "👩‍🚀", false],
+    ["", "", false],
+    ["👩‍🚀 Tom", "👩‍🚀", false],
+  ]);
+  const hues = [...page.root.querySelectorAll<HTMLElement>(".face")].map((each) =>
+    each.style.getPropertyValue("--face-hue"),
+  );
+  expect(new Set(hues).size).toBe(1);
+  expect(hues[0]).not.toBe("");
+});
+
+test("the time shows above the first line and after 10 quiet minutes", async () => {
+  const lost: ShownEvent = { type: "player-lost" };
+  const { page, socket } = await chatWith([added(1, theirsBy, 0), added(2, theirsBy, 9 + 59 / 60)]);
+  expect(texts(page, ".chat time")).toEqual([timeOfDay(0)]);
+  // Ten minutes after the line before it, and a message after a time starts a new row.
+  tellLive(socket, added(3, theirsBy, 19 + 59 / 60), at(4, lost, 20));
+  await until(() => chatLines(page).length === 4);
+  expect(texts(page, ".chat time")).toEqual([timeOfDay(0), timeOfDay(19 + 59 / 60)]);
+  expect(texts(page, ".chat .who")).toEqual(["Tom", "Tom"]);
+});
+
+const tabLabel = (page: Tab) => activityTab(page).getAttribute("aria-label");
+const hasDot = (page: Tab) => activityTab(page).querySelector(".new") !== null;
+
+test("the tab's dot shows for what others do, not for the reader or a song that starts", async () => {
+  const theirJoin = at(1, { type: "joined", person: "Minh", isMine: false });
+  const { page, socket } = await chatWith([theirJoin, added(2)]);
+  expect(shownTabs(page)).toEqual(onQueue);
+  expect([hasDot(page), tabLabel(page)]).toEqual([false, null]);
+
+  tellLive(
+    socket,
+    added(3, mineBy),
+    at(4, { type: "song-started", entry }),
+    at(5, { type: "song-skipped", entry, by: null, isMine: false }),
+    at(6, { type: "vote-opened" }),
+  );
+  await until(() => chatLines(page).length === 6);
+  expect(hasDot(page)).toBe(false);
+
+  tellLive(socket, added(7));
+  await until(() => hasDot(page));
+  expect(tabLabel(page)).toBe("Activity, something new");
+  activityTab(page).click();
+  await until(() => !hasDot(page));
+  expect(tabLabel(page)).toBeNull();
+  // Seen at once while the chat is open, and still seen after leaving it.
+  tellLive(socket, added(8));
+  await until(() => chatLines(page).length === 8);
+  expect(hasDot(page)).toBe(false);
+  queueTab(page).click();
+  await until(() => shownTabs(page).open[0] === "queue");
+  expect(hasDot(page)).toBe(false);
+
+  // Missed while the connection was lost: news.
+  socket.drop();
+  page.clock.advance(1000);
+  const again = await page.socket(2);
+  again.accept("person-1", roomView());
+  tellList(again, [theirJoin, added(2), added(9)]);
+  await until(() => hasDot(page));
+
+  // Another person on this browser: the old lines go, and their first list is not news.
+  again.tell({ type: "welcome", who: "person-2", expiresAt: 1, now: 1 });
+  again.tell({ type: "room", view: roomView() as View as never });
+  tellList(again, [added(20)]);
+  await until(() => chatLines(page).length === 1);
+  expect(hasDot(page)).toBe(false);
+});
+
+test("the dot shows while results cover the chat, and goes when it can be seen", async () => {
+  const { page, socket } = await chatWith([added(1)]);
+  await openTab(page, "activity");
+  await found(page, socket);
+  tellLive(socket, added(2));
+  await until(() => hasDot(page));
+  await page.click("Close");
+  await until(() => !hasDot(page));
+});
+
+const showOlder = (page: Tab) =>
+  page.root.querySelector<HTMLButtonElement>('.chat button[aria-label="Show older"]');
+const reads = (socket: StandInSocket) =>
+  socket.actions.filter((each) => each.type === "read-activity");
+const isOlderOff = (page: Tab) => showOlder(page)?.getAttribute("aria-disabled") === "true";
+
+test("older lines come on request, once for a quick double press", async () => {
+  const { page, socket } = await chatWith([added(51), added(52)], true);
+  expect(showOlder(page)?.classList.contains("opening")).toBe(true);
+  await openTab(page, "activity");
+  showOlder(page)?.focus();
+  for (const detail of [1, 2]) {
+    const click = { bubbles: true, detail, clientX: 10, clientY: 10 };
+    showOlder(page)?.dispatchEvent(new MouseEvent("click", click));
+  }
+  showOlder(page)?.click();
+  await until(() => isOlderOff(page));
+  expect(reads(socket)).toMatchObject([{ before: 51 }]);
+  expect(showOlder(page)?.disabled).toBe(false);
+
+  tellList(socket, [added(49), added(50)], true, 51);
+  await until(() => chatLines(page).length === 4);
+  expect(isOlderOff(page)).toBe(false);
+  expect(document.activeElement).toBe(showOlder(page));
+
+  showOlder(page)?.click();
+  await until(() => isOlderOff(page));
+  socket.drop();
+  await until(() => isOlderOff(page));
+  showOlder(page)?.click();
+  page.clock.advance(1000);
+  const again = await page.socket(2);
+  again.accept("person-1", roomView());
+  await until(() => !isOlderOff(page));
+  // Not repeated by itself.
+  expect(reads(again)).toEqual([]);
+  showOlder(page)?.click();
+  expect(reads(again)).toMatchObject([{ before: 49 }]);
+});
+
+test("when nothing older is left the focus stays in the chat", async () => {
+  const { page, socket } = await chatWith([added(2)], true);
+  await openTab(page, "activity");
+  showOlder(page)?.focus();
+  showOlder(page)?.click();
+  tellList(socket, [added(1)], false, 2);
+  await until(() => showOlder(page) === null);
+  expect(document.activeElement).toBe(one(page, ".chat"));
 });

@@ -1,9 +1,11 @@
 import type { RoomView } from "@lmq/core/usecases/room-view.ts";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { Chat } from "./chat.tsx";
 import { Icon } from "./icon.tsx";
 import { QueueList, WaitingCount } from "./queue-list.tsx";
 import type { RoomConnection } from "./room-connection.ts";
 import { TabRecord } from "./tab-record.tsx";
+import { useActivityNews } from "./use-activity-news.ts";
 import { useTabFocus } from "./use-tab-focus.ts";
 
 type Props = {
@@ -37,20 +39,28 @@ export function RoomTabs(props: Props) {
   const queueTab = useRef<HTMLButtonElement>(null);
   useTabFocus({ isNarrow, isQueueOpen: chosen === "queue", bar, queue, activity });
   useSlideIn(chosen, chosen === "queue" ? queue : activity);
+  const isInSight = !isCovered && !props.isBehindDialog;
+  const hasNews = useActivityNews(
+    connection.state,
+    isInSight && !isNarrow && chosen === "activity",
+  );
 
   const panel = (id: TabId): preact.HTMLAttributes<HTMLDivElement> => {
     if (isNarrow) return { class: "panel" };
     const inert = chosen !== id;
     const named = { id: `panel-${id}`, "aria-labelledby": `tab-${id}` };
+    const shared = { role: "tabpanel", inert, ...named } as const;
+    // The chat has its own scrolling area, which takes the focus.
+    if (id === "activity") return { class: "panel is-chat", ...shared };
     // It takes the focus, or a queue without buttons could not be scrolled with the keyboard.
-    return { class: "panel", role: "tabpanel", tabIndex: 0, inert, ...named };
+    return { class: "panel", tabIndex: 0, ...shared };
   };
 
   return (
     <>
       {!isNarrow && (
         <div class="tabs" ref={bar}>
-          <TabList chosen={chosen} choose={setChosen} queueTab={queueTab} />
+          <TabList chosen={chosen} choose={setChosen} queueTab={queueTab} hasNews={hasNews} />
           <TabRecord connection={connection} view={view} chosen={chosen} isCovered={isCovered} />
           {chosen === "queue" && <WaitingCount {...view.ownWaiting} />}
         </div>
@@ -60,11 +70,15 @@ export function RoomTabs(props: Props) {
           connection={connection}
           view={view}
           hasHeading={isNarrow}
-          isShown={!isCovered && !props.isBehindDialog && (isNarrow || chosen === "queue")}
+          isShown={isInSight && (isNarrow || chosen === "queue")}
           lastResort={queueTab}
         />
       </div>
-      {!isNarrow && <div ref={activity} {...panel("activity")} />}
+      {!isNarrow && (
+        <div ref={activity} {...panel("activity")}>
+          <Chat connection={connection} />
+        </div>
+      )}
     </>
   );
 }
@@ -73,9 +87,11 @@ type ListProps = {
   chosen: TabId;
   choose: (next: TabId) => void;
   queueTab: preact.RefObject<HTMLButtonElement | null>;
+  /** Whether Activity holds something new. */
+  hasNews: boolean;
 };
 
-function TabList({ chosen, choose, queueTab }: ListProps) {
+function TabList({ chosen, choose, queueTab, hasNews }: ListProps) {
   const onKeyDown = (event: KeyboardEvent & { currentTarget: HTMLElement }) => {
     const at = tabs.findIndex((each) => each.id === chosen);
     const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: tabs.length - 1 }[event.key];
@@ -99,6 +115,7 @@ function TabList({ chosen, choose, queueTab }: ListProps) {
           id={`tab-${id}`}
           aria-selected={chosen === id}
           aria-controls={`panel-${id}`}
+          aria-label={id === "activity" && hasNews ? "Activity, something new" : undefined}
           tabIndex={chosen === id ? 0 : -1}
           onClick={() => choose(id)}
         >
@@ -106,6 +123,7 @@ function TabList({ chosen, choose, queueTab }: ListProps) {
             <Icon name={icon} />
           </span>
           {words}
+          {id === "activity" && hasNews && <span class="new" aria-hidden="true" />}
         </button>
       ))}
     </div>

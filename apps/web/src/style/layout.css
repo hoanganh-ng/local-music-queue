@@ -87,6 +87,13 @@ body:has(.room) {
     padding: var(--gap-8) 0 var(--gap-24) var(--gap-16);
   }
 
+  /* The chat fills the panel and scrolls by itself. */
+  .panel.is-chat {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
   /* Only hidden, so that it keeps its size and with it its scroll position. */
   .panel[inert] {
     visibility: hidden;

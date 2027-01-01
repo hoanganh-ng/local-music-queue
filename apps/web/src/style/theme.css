@@ -82,6 +82,9 @@
   --vinyl-groove: light-dark(#2b2b32, #2b2b32);
   --vinyl-shine: light-dark(#ffffff38, #ffffff38);
   --ready: light-dark(oklch(0.62 0.15 150), oklch(0.62 0.15 150));
+  /* A circle in the chat: the hue comes from the name, the rest is the same for every one. */
+  --face-lightness: 0.45;
+  --face-strength: 0.1;
   --sleeve-first: light-dark(oklch(0.86 0.09 195), oklch(0.86 0.09 195));
   --sleeve-second: light-dark(oklch(0.86 0.09 75), oklch(0.86 0.09 75));
   --sleeve-third: light-dark(oklch(0.86 0.09 20), oklch(0.86 0.09 20));

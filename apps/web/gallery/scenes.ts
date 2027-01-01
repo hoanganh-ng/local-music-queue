@@ -1,5 +1,6 @@
 import { CLOSED } from "@lmq/protocol/connection.ts";
 import type { FromPage } from "@lmq/protocol/from-page.ts";
+import type { LogLine } from "@lmq/protocol/log-line.ts";
 import { roomScenes } from "./room-scenes.ts";
 
 /** One state of a page: what the stand-in cloud answers, and what a person did to get there. */
@@ -19,6 +20,8 @@ export type Scene = {
   readonly view?: object;
   /** What the room answers to each message from the page. */
   readonly heard?: (sent: FromPage) => readonly object[];
+  /** The room's whole log, oldest first. Its newest lines follow the view, and older on request. */
+  readonly log?: readonly LogLine[];
   readonly drops?: boolean; // the connection is lost after the view
   readonly path?: string; // the address opened, "/" if none
   readonly userAgent?: string; // an ordinary desktop browser if none
