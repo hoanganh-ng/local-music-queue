@@ -7,8 +7,8 @@ export default defineConfig({
         test: {
           name: "unit",
           exclude: [...configDefaults.exclude, "apps/cloud/**"],
-          // Vitest empties style sheets. The contrast test reads the colours from this one.
-          css: { include: [/theme\.css/] },
+          // Vitest empties style sheets. The contrast and spacing tests read the pages' own.
+          css: { include: [/src\/style\//] },
         },
       },
       "apps/cloud/vitest.config.ts",

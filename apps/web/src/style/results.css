@@ -13,8 +13,8 @@
 
 .find label {
   position: absolute;
-  top: 5px;
-  left: 20px;
+  top: var(--gap-4);
+  left: var(--gap-16);
   font-size: 14px;
   font-weight: 700;
   line-height: 1.2;
@@ -22,7 +22,7 @@
 
 .find.pill input {
   width: 100%;
-  padding: 18px 8px 0 20px;
+  padding: var(--gap-16) var(--gap-8) 0 var(--gap-16);
   font-size: 17px;
   text-overflow: ellipsis;
 }
@@ -40,7 +40,7 @@
   /* `--seen` is what a phone's keyboard leaves of the screen. The page does not scroll, so the
      panel must end inside it. */
   max-height: calc(var(--seen, 100dvh) - 110px);
-  padding: 0 16px 16px;
+  padding: 0 var(--gap-16) var(--gap-16);
   overflow: auto;
   /* At the end of the results, the page behind stays where it is. */
   overscroll-behavior: contain;
@@ -62,7 +62,7 @@
   }
 
   .results::-webkit-scrollbar-track {
-    margin-block: 26px;
+    margin-block: var(--gap-24);
   }
 
   .results::-webkit-scrollbar-thumb {
@@ -86,7 +86,7 @@
 }
 
 .results .head {
-  padding: 10px 0 0 8px;
+  padding: var(--gap-8) 0 0 var(--gap-8);
 }
 
 .results .head .btn {
@@ -95,7 +95,7 @@
 }
 
 .results .hint {
-  padding: 0 8px 6px;
+  padding: 0 var(--gap-8) var(--gap-8);
   color: var(--soft);
 }
 
@@ -117,8 +117,8 @@
 .results li {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 10px 8px;
+  gap: var(--gap-12);
+  padding: var(--gap-8);
 }
 
 .results li + li {
@@ -142,12 +142,7 @@
 }
 
 @media (max-width: 860px) {
-  .find label {
-    left: 14px;
-  }
-
   .find.pill input {
-    padding-left: 14px;
     font-size: 16px;
   }
 
@@ -157,28 +152,25 @@
     top: auto;
     bottom: calc(100% + 8px);
     max-height: min(var(--seen, 100dvh) - 110px, 100dvh - 170px);
-    padding: 0 var(--gap-8) var(--gap-12);
-  }
-
-  .results .head {
-    padding-top: 8px;
+    padding: 0 var(--gap-4) var(--gap-8);
   }
 
   /* The panel is only as wide as the field: a small picture leaves the words their room. */
   .results li {
     display: grid;
     grid-template-columns: 56px minmax(0, 1fr) auto;
-    gap: 10px;
-    padding: 8px 4px;
+    gap: var(--gap-8);
   }
 
   .results .song-picture.is-small {
     align-self: start;
     width: 56px;
+    height: 32px;
   }
 
   .results .words strong {
     display: -webkit-box;
+    line-height: 20px;
     overflow-wrap: anywhere;
     white-space: normal;
     -webkit-box-orient: vertical;

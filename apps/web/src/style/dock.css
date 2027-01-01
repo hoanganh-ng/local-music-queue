@@ -27,7 +27,7 @@
 .dock .home-link {
   flex: none;
   height: 56px;
-  /* This and the buttons' sides centre the drawings in the closed dock. */
+  /* Off the scale: this and the buttons' sides centre the drawings in the closed dock. */
   padding-left: 7px;
   border-radius: 26px;
   white-space: nowrap;
@@ -69,7 +69,7 @@
   gap: var(--gap-12);
   width: 100%;
   min-height: 52px;
-  /* Centres the icon in the closed dock. */
+  /* Off the scale: centres the icon in the closed dock. */
   padding: 0 13px;
   border-radius: 26px;
 }
@@ -109,6 +109,7 @@
   .dock:hover .word .note {
     width: 0.556em;
     height: 0.555em;
+    /* Off the scale: the note's place between the letters, which is drawing. */
     margin: 0 0.05em 0 0.035em;
     transition-delay: 0.12s;
   }
@@ -132,5 +133,6 @@
 .dock:is(:has(:focus-visible), :focus-within:active) .word .note {
   width: 0.556em;
   height: 0.555em;
+  /* Off the scale: the note's place between the letters, which is drawing. */
   margin: 0 0.05em 0 0.035em;
 }

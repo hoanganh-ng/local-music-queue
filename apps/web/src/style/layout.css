@@ -25,7 +25,7 @@ body:has(.room) {
 .strip .icon {
   width: 48px;
   height: 48px;
-  /* Centres the drawing in its round. */
+  /* Off the scale: centres the drawing in its round. */
   padding: 11px;
   border-radius: 24px;
   background: var(--ink);
@@ -36,7 +36,7 @@ body:has(.room) {
    which alone scrolls. The dock lies over the room's left edge. */
 @media (min-width: 861px) {
   .room {
-    /* The dock's width, with a step on each side of it. */
+    /* Off the scale: the dock's own width of 64, with a step on each side of it. */
     padding-left: calc(64px + 2 * var(--gap-12));
   }
 

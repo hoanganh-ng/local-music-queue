@@ -4,13 +4,14 @@
   flex-direction: column;
   min-height: 100vh;
   font-size: 17px;
+  line-height: 24px;
 }
 
 .alone main {
   display: flex;
   flex: 1;
   flex-direction: column;
-  padding: 0 12px 12px;
+  padding: 0 var(--gap-12) var(--gap-12);
 }
 
 .alone section {
@@ -19,7 +20,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 44px 48px;
+  padding: var(--gap-32) var(--gap-48);
   border-radius: 36px;
   background: var(--side);
   color: var(--white-field);
@@ -29,7 +30,7 @@
 /* Wide enough for the three covers, so that they sit in the middle. */
 .alone .sleeves {
   width: 256px;
-  margin-bottom: 26px;
+  margin-bottom: var(--gap-24);
 }
 
 .alone h1 {
@@ -44,22 +45,23 @@
 .alone .lead {
   max-width: 32em;
   /* The refusal's reason sits in a block of its own, not straight in the centred column. */
-  margin: 10px auto 0;
+  margin: var(--gap-8) auto 0;
   color: var(--on-side-soft);
   font-size: 19px;
+  line-height: 28px;
   text-wrap: pretty;
 }
 
 .alone .small {
   max-width: 34em;
-  margin-top: 18px;
+  margin-top: var(--gap-16);
   color: var(--on-side-soft);
   font-size: 16px;
 }
 
 .alone form,
 .alone section > .btn.main {
-  margin-top: 26px;
+  margin-top: var(--gap-24);
 }
 
 /* Dark teal would be lost on the dark panel. */
@@ -73,7 +75,7 @@
 }
 
 .alone .to-home {
-  margin-top: 18px;
+  margin-top: var(--gap-16);
   /* A link would otherwise take the browser's blue, which is lost on the dark panel. */
   color: inherit;
   text-decoration: underline;
@@ -92,16 +94,16 @@
 }
 
 .elsewhere .copy-link {
-  margin-top: 26px;
+  margin-top: var(--gap-24);
 }
 
 .elsewhere > .btn.plain {
-  margin-top: 12px;
+  margin-top: var(--gap-8);
   text-decoration: underline;
 }
 
 .copy-link p:not(:empty) {
-  margin-top: 8px;
+  margin-top: var(--gap-8);
 }
 
 /* One press selects the whole link, for copying by hand. */
@@ -121,7 +123,7 @@
 .sign-in h3 {
   font-family: "Bricolage Grotesque Variable", "Nunito Sans Variable", system-ui, sans-serif;
   font-size: 24px;
-  line-height: 1.2;
+  line-height: 28px;
 }
 
 .sign-in .elsewhere {
@@ -129,21 +131,21 @@
 }
 
 .sign-in .elsewhere .copy-link {
-  margin-top: 18px;
+  margin-top: var(--gap-16);
 }
 
 /* A button without a background: its words line up with the column, not its edge. */
 .sign-in .elsewhere > .btn.plain {
-  margin-left: -22px;
+  margin-left: calc(-1 * var(--gap-24));
 }
 
 @media (max-width: 860px) {
   .alone main {
-    padding: 0 8px 8px;
+    padding: 0 var(--gap-8) var(--gap-8);
   }
 
   .alone section {
-    padding: 30px 22px;
+    padding: var(--gap-24);
     border-radius: 30px;
   }
 }

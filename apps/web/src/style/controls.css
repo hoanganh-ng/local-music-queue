@@ -5,9 +5,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: var(--gap-8);
   min-height: 48px;
-  padding: 10px 22px;
+  padding: var(--gap-8) var(--gap-24);
   border: 0;
   border-radius: 24px;
   background: var(--card);
@@ -67,6 +67,7 @@
 }
 
 .opening .icon {
+  /* Off the scale: centres the 22px icon in the round of 52. */
   margin-inline: 15px;
 }
 
@@ -85,11 +86,11 @@
   overflow: hidden;
 }
 
-/* Space after the words, which closes with them. */
+/* Space after the words, which closes with them: a button's own side. */
 .reveal > span::after {
   content: "";
   display: inline-block;
-  width: 20px;
+  width: var(--gap-24);
 }
 
 /* Not on a touch screen, where a press would leave the button open. The short wait keeps a
@@ -112,7 +113,7 @@
 .pill {
   display: flex;
   align-items: center;
-  padding: 7px;
+  padding: var(--gap-8);
   border-radius: 38px;
   background: var(--white-field);
   color: var(--white-field-ink);
@@ -122,7 +123,7 @@
   flex: 1;
   min-width: 0;
   height: 52px;
-  padding: 0 8px 0 20px;
+  padding: 0 var(--gap-8) 0 var(--gap-16);
   border: 0;
   background: transparent;
   outline: 0;
@@ -154,7 +155,8 @@
 
 /* On the page itself, a field needs an edge to be seen. */
 .pill.is-edged {
-  padding: 5px;
+  /* With the edge, a step from the rim to what is in it. */
+  padding: var(--gap-4);
   border: 2px solid var(--edge);
   background: var(--field);
   color: var(--ink);
@@ -196,7 +198,7 @@
 dialog {
   width: min(440px, calc(100vw - 32px));
   margin: auto;
-  padding: 28px;
+  padding: var(--gap-24);
   border: 0;
   border-radius: 36px;
   background: var(--bg);
@@ -208,15 +210,16 @@ dialog::backdrop {
 }
 
 dialog h2 {
-  margin-bottom: 6px;
+  margin-bottom: var(--gap-8);
+  line-height: 36px;
   font-size: 30px;
 }
 
 .notice {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 18px 20px;
+  gap: var(--gap-16);
+  padding: var(--gap-16);
   border-radius: 28px;
   background: var(--next);
 }
@@ -224,6 +227,7 @@ dialog h2 {
 .notice strong {
   display: block;
   font-size: 18px;
+  line-height: 24px;
 }
 
 .icon {
@@ -258,6 +262,8 @@ dialog h2 {
 
 .song-picture.is-small {
   width: 88px;
+  /* A little wider than 16 to 9, so that rows are multiples of 4 high. */
+  height: 48px;
 }
 
 .song-picture.is-large {
@@ -306,6 +312,7 @@ dialog h2 {
 .word .note {
   width: 0.556em;
   height: 0.555em;
+  /* Off the scale: the note's place between the letters, which is drawing. */
   margin: 0 0.05em 0 0.035em;
   overflow: visible;
   vertical-align: -0.013em;
@@ -331,13 +338,14 @@ dialog h2 {
   display: flex;
   align-items: center;
   min-height: 76px;
-  padding: 12px 24px 8px 32px;
+  /* The logo starts where the panel's words do, and what stands at the right ends there. */
+  padding: var(--gap-8) calc(var(--gap-12) + var(--gap-24)) var(--gap-8) calc(var(--gap-12) + var(--gap-48));
 }
 
 @media (max-width: 860px) {
   .home header,
   .alone header {
     min-height: 64px;
-    padding: 8px 12px 4px 20px;
+    padding: var(--gap-8) var(--gap-16) var(--gap-4) var(--gap-32);
   }
 }

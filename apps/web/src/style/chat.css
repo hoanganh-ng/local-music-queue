@@ -57,12 +57,14 @@
   margin-top: var(--gap-8);
   color: var(--soft);
   font-size: 13px;
+  line-height: 16px;
   text-align: center;
 }
 
 .chat .told {
   color: var(--soft);
   font-size: 15px;
+  line-height: 20px;
   text-align: center;
 }
 
@@ -81,9 +83,10 @@
 
 .says .who {
   grid-column: 2;
-  padding-left: var(--gap-12);
+  padding-left: var(--gap-16);
   color: var(--soft);
   font-size: 13px;
+  line-height: 20px;
 }
 
 .face {
@@ -112,7 +115,7 @@
   padding: var(--gap-8) var(--gap-16);
   border-radius: 22px 22px 22px 6px;
   background: var(--bg);
-  line-height: 1.3;
+  line-height: 20px;
 }
 
 .bubble:has(.song-picture) {
@@ -153,6 +156,7 @@
    4 + 52 + 8. So no line moves when the one becomes the other.
    Nothing between the button and the frame may be positioned. */
 .chat-frame:has(.older :focus-visible) > .chat {
+  /* Off the scale: 52 is the button's height. */
   margin-top: calc(var(--gap-4) + 52px + var(--gap-8));
 }
 
@@ -165,6 +169,7 @@
 
 /* Its icon in the middle, and it opens to the right, so that nothing moves under the mouse. */
 .older .btn {
+  /* Off the scale: half of the button's 52, which puts its icon in the middle. */
   margin-left: calc(50% - 26px);
   background: var(--bg);
 }

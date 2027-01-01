@@ -56,6 +56,7 @@
 .room-name strong {
   font-family: "Bricolage Grotesque Variable", "Nunito Sans Variable", system-ui, sans-serif;
   font-size: 20px;
+  line-height: 28px;
   font-weight: 800;
   letter-spacing: 0.08em;
 }
@@ -95,7 +96,7 @@
 }
 
 .what {
-  margin-block: 22px 18px;
+  margin-block: var(--gap-24) var(--gap-16);
 }
 
 .now h1 {
@@ -115,9 +116,10 @@
 }
 
 .now p {
-  margin-top: 6px;
+  margin-top: var(--gap-4);
   color: var(--on-side-soft);
   font-size: 17px;
+  line-height: 24px;
   overflow-wrap: anywhere;
 }
 
@@ -138,14 +140,16 @@
 .time {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  margin-top: 6px;
+  gap: var(--gap-16);
+  margin-top: var(--gap-4);
   color: var(--on-side-soft);
   font-size: 15px;
+  line-height: 20px;
   font-variant-numeric: tabular-nums;
 }
 
 .first {
+  /* Off the scale: puts the invitation a little under the top, more in a higher window. */
   padding-top: 9vh;
 }
 
@@ -154,13 +158,14 @@
 }
 
 .now .first p {
-  margin-top: 14px;
+  margin-top: var(--gap-8);
   font-size: 19px;
+  line-height: 28px;
 }
 
 .first .sleeves {
-  height: 170px;
-  margin-bottom: 34px;
+  height: 168px;
+  margin-bottom: var(--gap-32);
 }
 
 .first .sleeves i {
@@ -262,22 +267,27 @@
     -webkit-line-clamp: 2;
   }
 
+  /* The song's title only: the invitation's larger letters keep their own line. */
+  .now .what h1 {
+    line-height: 32px;
+  }
+
   .now p {
-    margin-top: var(--gap-4);
     font-size: 15px;
+    line-height: 20px;
   }
 
   .bar {
     height: 8px;
   }
   .first {
-    padding: 12px 0;
+    padding: var(--gap-8) 0;
   }
 
   /* The covers in their usual size, which fit a phone. */
   .first .sleeves {
     height: 120px;
-    margin-bottom: 20px;
+    margin-bottom: var(--gap-24);
   }
 
   .first .sleeves i {
