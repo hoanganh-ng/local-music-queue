@@ -1,5 +1,4 @@
 import type { Api } from "./api.ts";
-import { rememberedRooms } from "./remembered-rooms.ts";
 import { type Speaker, speakerFrom } from "./speaker.ts";
 import type { HomeState } from "./use-home.ts";
 import { wordsFor } from "./wording.ts";
@@ -16,7 +15,6 @@ export type Question = {
 /** What a change needs from the visit to Home that it is part of. */
 export type Stay = {
   readonly api: Api;
-  readonly storage: Storage;
   state(): HomeState;
   set(changes: Partial<HomeState>): void;
   /** Answers false once what is asked now should no longer count. */
@@ -75,10 +73,9 @@ export class SpeakerChange {
     // Only a lost answer is looked up. With no pairing at all, the new speaker is not there.
     const now = found.ok ? (found.value.pairing ?? null) : seen.pairing;
     const isLostButDone = lost(reply) && now !== null && now !== seen.pairing;
-    if (reply.ok || isLostButDone) return this.#done(seen, found, "replace");
-    if (reply.reason === "stale-confirmation") return this.#stale(seen, found, reply.reason);
+    if (reply.ok || isLostButDone) return this.#done(found, "replace");
+    if (reply.reason === "stale-confirmation") return this.#stale(found, reply.reason);
     // The room may have ended although the code was refused, so what is there now is shown.
-    this.#forgetEnded(seen, found);
     const changes = { isBusy: false, pairingError: wordsFor(reply.reason) };
     this.#take(found, changes);
   }
@@ -93,22 +90,21 @@ export class SpeakerChange {
     const found = await this.#stay.api.speaker();
     if (!isCurrent()) return;
     if (isSignedOut(reply) || isSignedOut(found)) return this.#stay.signedOut();
-    // Another pairing, or none, can only mean that the old one is gone.
-    const isLostButDone = lost(reply) && found.ok && (found.value.pairing ?? null) !== seen.pairing;
-    if (reply.ok || isLostButDone) return this.#done(seen, found, "unpair");
-    if (reply.reason === "stale-confirmation") return this.#stale(seen, found, reply.reason);
+    if (reply.ok || (lost(reply) && isGone(found, seen))) return this.#done(found, "unpair");
+    if (reply.reason === "stale-confirmation") return this.#stale(found, reply.reason);
+    // The room may have ended all the same. The question keeps what was seen, for another try.
+    this.#take(found, { isBusy: false });
     this.#unpairFailed(wordsFor(reply.reason));
   }
 
   /** Why is said in the question, or on the page if Escape has closed it meanwhile. */
   #unpairFailed(error: string): void {
     const { question } = this.#stay.state();
-    if (question === null) this.#stay.set({ isBusy: false, problem: error });
-    else this.#stay.set({ isBusy: false, question: { ...question, error } });
+    if (question === null) this.#stay.set({ problem: error });
+    else this.#stay.set({ question: { ...question, error } });
   }
 
-  #done(seen: Seen, found: Found, kind: Question["kind"]): void {
-    if (seen.room !== null) rememberedRooms(this.#stay.storage).forgetRoom(seen.room);
+  #done(found: Found, kind: Question["kind"]): void {
     const isReplaced = kind === "replace";
     // Without an answer: a new player may need a moment, and a freed one is surely gone.
     const unknown: Speaker = { status: isReplaced ? "looking" : "unpaired" };
@@ -122,8 +118,7 @@ export class SpeakerChange {
     });
   }
 
-  #stale(seen: Seen, found: Found, reason: string): void {
-    this.#forgetEnded(seen, found);
+  #stale(found: Found, reason: string): void {
     const changes = { isBusy: false, question: null, moving: null, problem: wordsFor(reason) };
     this.#take(found, changes);
   }
@@ -132,14 +127,15 @@ export class SpeakerChange {
     const speaker = found.ok ? speakerFrom(found.value, "offline") : null;
     this.#stay.arrive(speaker, found.ok ? (found.value.pairing ?? null) : null, changes);
   }
-
-  /** A person has one room at most, so any other answer means the one they saw has ended. */
-  #forgetEnded(seen: Seen, found: Found): void {
-    if (seen.room === null || !found.ok || found.value.room?.id === seen.room) return;
-    rememberedRooms(this.#stay.storage).forgetRoom(seen.room);
-  }
 }
 
 const isSignedOut = (reply: { ok: boolean; reason?: string }) => reply.reason === "signed-out";
 /** Nothing that says what happened came back. */
 const lost = (reply: { ok: boolean; reason?: string }) => reply.reason === "try-again";
+
+/** A missing pairing, as an older cloud sends it, is no sign that anything has changed. */
+function isGone(found: Found, seen: Seen): boolean {
+  if (!found.ok) return false;
+  const { isPaired, pairing } = found.value;
+  return !isPaired || (typeof pairing === "string" && pairing !== seen.pairing);
+}

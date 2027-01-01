@@ -13,6 +13,7 @@ export function useOpeners() {
 type Props = { visit: HomeVisit; openers: ReturnType<typeof useOpeners> };
 
 export function SpeakerLinks({ visit, openers }: Props) {
+  const { isBusy } = visit.state;
   return (
     <div class="links">
       <button
@@ -27,6 +28,8 @@ export function SpeakerLinks({ visit, openers }: Props) {
         type="button"
         class="btn plain"
         ref={openers.unpair}
+        // Seen if a browser closed the question while it was being answered.
+        aria-disabled={isBusy || undefined}
         onClick={() => visit.change.ask("unpair")}
       >
         Unpair
@@ -62,6 +65,7 @@ export function SpeakerQuestions({ visit, openers }: Props) {
         heading="Unpair this speaker?"
         opener={openers.unpair}
         close={cancel}
+        isHeld={isBusy}
       >
         <p>
           This ends your open room, if you have one. The speaker goes back to showing a pairing

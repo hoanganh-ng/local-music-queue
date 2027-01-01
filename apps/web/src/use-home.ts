@@ -198,7 +198,6 @@ export class HomeVisit {
   #stay(): Stay {
     return {
       api: this.#api,
-      storage: this.#environment.storage,
       state: () => this.#state,
       set: (changes) => this.#set(changes),
       hold: () => {
@@ -223,8 +222,15 @@ export class HomeVisit {
   #show(speaker: Speaker, pairing?: string | null): void {
     const { account } = this.#state;
     if (account.phase !== "signed-in") return;
+    this.#forgetEnded(account.speaker, speaker);
     const now = pairing === undefined ? account.pairing : pairing;
     this.#set({ account: { ...account, speaker, pairing: now } });
+  }
+
+  /** A person has one room at most, so a room no longer shown has ended. */
+  #forgetEnded(before: Speaker, now: Speaker): void {
+    if (before.status !== "open" || (now.status === "open" && now.room === before.room)) return;
+    rememberedRooms(this.#environment.storage).forgetRoom(before.room);
   }
 
   #showChecked(speaker: Speaker, pairing: string | null): void {
