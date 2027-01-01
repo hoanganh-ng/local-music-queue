@@ -288,6 +288,37 @@ test("a member returning to an overdue vote that passes sees the next song at on
   });
 });
 
+test("the view says how many skip votes are needed, and more when guests arrive", async () => {
+  const guests = Array.from({ length: 11 }, (_, index) => ({
+    id: personId(`sub-guest-${index}`),
+    name: `Guest ${index}`,
+    picture: null,
+  }));
+  const opener = guests[0];
+  if (opener === undefined) throw new Error("Need a guest to open the vote");
+  const p = await listening(guests.slice(0, 5), "one");
+  await open(p, opener);
+  expect((await viewOf(p, opener)).vote?.skipsNeeded).toBe(2);
+  expect((await screenOf(p)).vote?.skipsNeeded).toBe(2);
+  for (const guest of guests.slice(5)) await p.join(guest);
+  expect((await viewOf(p, opener)).vote?.skipsNeeded).toBe(3);
+  expect((await screenOf(p)).vote?.skipsNeeded).toBe(3);
+});
+
+test("the view of a kept song has the totals until the next song", async () => {
+  const p = await listening([ann, ben], "one", "two");
+  await open(p, ann);
+  await p.world.advance(VOTE_LENGTH_MS);
+  expect(await viewOf(p, ann)).toMatchObject({
+    vote: null,
+    kept: { skip: 1, keep: 0 },
+    voteBlocked: "already-kept",
+  });
+  await reportEnded(p.world.deps, p.player(), cur(p));
+  expect(p.current?.entry.song.title).toBe("two");
+  expect((await viewOf(p, ann)).kept).toBeNull();
+});
+
 test("views show the totals, the deadline and only the reader's own choice", async () => {
   const p = await listening([ann, ben, cat, dan], "one");
   p.world.open.push({ id: SCREEN, person: "screen", room: p.room });
@@ -303,11 +334,11 @@ test("views show the totals, the deadline and only the reader's own choice", asy
     [owner, null],
   ];
   for (const [person, choice] of mine) {
-    const vote = { closesAt, totals, mine: choice };
+    const vote = { closesAt, totals, mine: choice, skipsNeeded: 2 };
     expect(p.world.to(tab(person))).toMatchObject([{ type: "room", view: { vote } }]);
     expect((await viewOf(p, person)).vote).toEqual(vote);
   }
-  const screenVote = { closesAt, totals };
+  const screenVote = { closesAt, totals, skipsNeeded: 2 };
   expect(p.world.to(SCREEN)).toMatchObject([{ type: "screen", view: { vote: screenVote } }]);
   expect((await screenOf(p)).vote).toEqual(screenVote);
 });

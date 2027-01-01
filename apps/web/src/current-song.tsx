@@ -1,27 +1,37 @@
 import type { PlayView, RoomView } from "@lmq/core/usecases/room-view.ts";
 import { channelAndWho } from "./added-by.ts";
 import type { Environment } from "./environment.ts";
+import { OwnerControls } from "./owner-controls.tsx";
 import { pictureAddress } from "./picture-address.ts";
+import { PlaybackLine } from "./playback-line.tsx";
 import type { RoomConnection } from "./room-connection.ts";
+import { KeptLine, SkipVote, VoteNews } from "./skip-vote.tsx";
 import { Sleeves } from "./sleeves.tsx";
 import { SongPicture } from "./song-picture.tsx";
 import { SongProgress } from "./song-progress.tsx";
+import { useMusicFocus } from "./use-kept-focus.ts";
 
 type Props = { connection: RoomConnection; view: RoomView; environment: Environment };
 
 export function CurrentSong({ connection, view, environment }: Props) {
   const { current } = view;
+  const isStill = current !== null && view.pausedBecause !== null;
+  const side = useMusicFocus();
+  let look = isStill ? "now is-still" : "now";
+  if (view.vote !== null) look += " is-voting";
   return (
-    <section class="now" aria-label="Now playing">
+    <section class={look} aria-label="Now playing" ref={side}>
+      {/* Each part keeps its place here, so that the controls are never drawn anew. */}
+      {current !== null && <Haze current={current} />}
       {current === null ? (
         <NothingPlaying view={view} isConnected={connection.state.status === "open"} />
       ) : (
-        <>
-          <Haze current={current} />
+        <div class="playing">
           <div class="song-top">
             <SongPicture videoId={current.song.videoId} size="large" />
             <div class="what">
-              <h1>{current.song.title}</h1>
+              {/* Takes the focus when the control that had it is gone. */}
+              <h1 tabIndex={-1}>{current.song.title}</h1>
               <p>{channelAndWho(current)}</p>
             </div>
           </div>
@@ -32,8 +42,14 @@ export function CurrentSong({ connection, view, environment }: Props) {
             environment={environment}
             connection={connection}
           />
-        </>
+        </div>
       )}
+      <KeptLine kept={view.kept} />
+      <OwnerControls connection={connection} view={view} environment={environment} />
+      {/* Above the vote, which its words may point to. */}
+      <PlaybackLine connection={connection} view={view} />
+      <SkipVote connection={connection} view={view} environment={environment} />
+      <VoteNews view={view} />
     </section>
   );
 }
@@ -45,13 +61,27 @@ function Haze({ current }: { current: PlayView }) {
 }
 
 function NothingPlaying({ view, isConnected }: { view: RoomView; isConnected: boolean }) {
-  const hasFailed = view.pausedBecause === "failures";
-  const isReady = !hasFailed && view.isSpeakerOnline;
+  const { pausedBecause } = view;
+  const isReady = pausedBecause === null && view.isSpeakerOnline;
   return (
     <div class="first">
       {isReady && <Sleeves />}
-      <h1>{hasFailed ? "The music has stopped" : "Pick a song"}</h1>
+      <h1 tabIndex={-1}>{headings[pausedBecause ?? "none"]}</h1>
+      {pausedBecause !== null && <p>{whatResumeDoes(view)}</p>}
       {isReady && isConnected && <p>The speaker is ready. Whatever you add plays right away.</p>}
     </div>
   );
+}
+
+const headings = {
+  none: "Pick a song",
+  owner: "The music is paused",
+  failures: "The music has stopped",
+};
+
+function whatResumeDoes({ role, waiting }: RoomView): string {
+  if (role !== "owner") return "The owner can start it again.";
+  return waiting.length > 0
+    ? "Resume starts the next waiting song."
+    : "Resume, and whatever is added plays right away.";
 }

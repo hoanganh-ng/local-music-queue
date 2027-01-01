@@ -44,15 +44,22 @@ function colour(name: string, mode: Mode, hue: number, strength: number): Rgb {
   const half = (mode === "light" ? value.slice(0, comma) : value.slice(comma + 1)).trim();
   if (half.startsWith("#")) return fromHex(half);
   const oklch =
-    /^oklch\(\s*([\d.]+)\s+(calc\(.*\)|var\(--c\)|[\d.]+)\s+(var\(--h\)|[\d.]+)\s*\)$/.exec(half);
+    /^oklch\(\s*([\d.]+)\s+(calc\(.*\)|var\(--c\)|[\d.]+)\s+(calc\(.*\)|var\(--h\)|[\d.]+)\s*\)$/.exec(
+      half,
+    );
   if (oklch === null) throw new Error(`Cannot read --${name}: ${half}`);
   const [, lightness = "", chroma = "", turn = ""] = oklch;
-  const times = /^calc\(var\(--c\) \* ([\d.]+)\)$/.exec(chroma)?.[1];
+  const [, times, more = "0"] =
+    /^calc\(var\(--c\) \* ([\d.]+)(?: \+ ([\d.]+))?\)$/.exec(chroma) ?? [];
   let amount = Number(chroma);
   if (chroma === "var(--c)") amount = strength;
-  else if (times !== undefined) amount = strength * Number(times);
+  else if (times !== undefined) amount = strength * Number(times) + Number(more);
   if (Number.isNaN(amount)) throw new Error(`Cannot read --${name}: ${half}`);
-  return fromOklch(Number(lightness), amount, turn === "var(--h)" ? hue : Number(turn));
+  const offset = /^calc\(var\(--h\) \+ ([\d.]+)\)$/.exec(turn)?.[1];
+  let angle = turn === "var(--h)" ? hue : Number(turn);
+  if (offset !== undefined) angle = hue + Number(offset);
+  if (Number.isNaN(angle)) throw new Error(`Cannot read --${name}: ${half}`);
+  return fromOklch(Number(lightness), amount, angle);
 }
 
 const luminance = ([r, g, b]: Rgb) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
@@ -112,4 +119,22 @@ test("text and edges stay readable for every song", () => {
     }
   }
   expect(Object.fromEntries(worst)).toEqual({});
+});
+
+test("the vote's two blocks are readable in every colour", () => {
+  const failures: string[] = [];
+  for (const mode of ["light", "dark"] as const) {
+    for (const strength of [0, 0.04, 0.07, 0.11]) {
+      for (let hue = 0; hue < 360; hue++) {
+        const of = (name: string) => colour(name, mode, hue, strength);
+        for (const block of ["vote-skip", "vote-keep"]) {
+          // The icon and the count, and the tick on its own dark round.
+          const found = ratio(of("vote-ink"), of(block));
+          if (found < 4.5) failures.push(`${mode} ${block} ${hue} ${strength}: ${found}`);
+        }
+        if (ratio(of("white-field"), of("vote-ink")) < 4.5) failures.push(`tick ${mode} ${hue}`);
+      }
+    }
+  }
+  expect(failures.slice(0, 5)).toEqual([]);
 });

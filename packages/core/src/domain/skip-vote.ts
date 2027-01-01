@@ -69,6 +69,10 @@ export class SkipVote {
     return { skip, keep: this.#choices.size - skip };
   }
 
+  get skipsNeeded(): number {
+    return skipsNeeded(this.#guests.size);
+  }
+
   countGuest(id: PersonId, now: EpochMs): void {
     if (this.result(now) === "open") {
       this.#guests.add(id);

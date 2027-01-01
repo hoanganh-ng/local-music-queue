@@ -1,0 +1,154 @@
+/* The owner's controls and what the room refuses them, on the dark side of the Room page. */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 18px;
+}
+
+.controls .btn {
+  min-width: 64px;
+  min-height: 64px;
+  border-radius: 32px;
+  background: var(--side-raised);
+  color: var(--white-field);
+}
+
+.controls .btn:hover:not([aria-disabled="true"]) {
+  background: var(--side-raised-hover);
+}
+
+.controls .btn:active:not([aria-disabled="true"]) {
+  border-radius: 18px;
+}
+
+.controls .btn.big {
+  width: 88px;
+  height: 88px;
+  padding: 0;
+  border-radius: 44px;
+  background: var(--white-field);
+  color: var(--white-field-ink);
+}
+
+.controls .btn.big:hover:not([aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--white-field) 92%, var(--white-field-ink));
+}
+
+.controls .btn.big:active:not([aria-disabled="true"]),
+.is-still .controls .btn.big {
+  border-radius: 28px;
+}
+
+.controls .btn.big .icon {
+  width: 36px;
+  height: 36px;
+}
+
+.controls .opening .icon {
+  margin-inline: 21px;
+}
+
+/* The white field's ring, because the usual one is faint on the dark side. */
+.controls :focus-visible {
+  outline-color: var(--white-field-focus);
+}
+
+/* Narrows before it would wrap, also while the button beside it is open. */
+.volume {
+  display: flex;
+  flex: 1 1 108px;
+  gap: 8px;
+  align-items: center;
+  max-width: 164px;
+  margin-left: auto;
+}
+
+.volume input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  border-radius: 8px;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.volume input[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.volume:has([aria-disabled="true"]) {
+  opacity: 0.45;
+}
+
+/* Each engine has its own names, and drops a whole rule that holds a name it does not know. */
+.volume input::-webkit-slider-runnable-track {
+  height: 16px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--white-field) var(--at), var(--slider-rest) var(--at));
+}
+
+.volume input::-webkit-slider-thumb {
+  width: 8px;
+  height: 34px;
+  margin-top: -9px;
+  border: 0;
+  border-radius: 4px;
+  appearance: none;
+  background: var(--white-field);
+  box-shadow: 0 0 0 4px var(--side);
+}
+
+.volume input::-moz-range-track {
+  height: 16px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--white-field) var(--at), var(--slider-rest) var(--at));
+}
+
+.volume input::-moz-range-thumb {
+  width: 8px;
+  height: 34px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--white-field);
+  box-shadow: 0 0 0 4px var(--side);
+}
+
+/* The page's red for a refusal cannot be read on the dark side. */
+.now .refused {
+  margin-top: 10px;
+  color: var(--white-field);
+  font-weight: 700;
+}
+
+@media (max-width: 860px) {
+  .controls {
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .controls .btn {
+    min-width: 52px;
+    min-height: 52px;
+  }
+
+  .controls .btn.big {
+    width: 64px;
+    height: 64px;
+  }
+
+  .controls .opening .icon {
+    margin-inline: 15px;
+  }
+}
+
+/* A short laptop screen, as in room.css. */
+@media (min-width: 861px) and (max-height: 860px) {
+  .controls {
+    margin-top: 10px;
+  }
+}

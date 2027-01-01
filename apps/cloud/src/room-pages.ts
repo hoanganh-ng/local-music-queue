@@ -1,19 +1,31 @@
-import { commandId, entryId, type RoomId, roomId } from "@lmq/core/domain/ids.ts";
+import { commandId, entryId, playId, type RoomId, roomId } from "@lmq/core/domain/ids.ts";
 import { parseVideoId } from "@lmq/core/domain/song.ts";
 import { addSong } from "@lmq/core/usecases/add-song.ts";
+import { castVote } from "@lmq/core/usecases/cast-vote.ts";
 import { connectMember } from "@lmq/core/usecases/connect-member.ts";
 import { endRoom } from "@lmq/core/usecases/end-room.ts";
 import type { MemberRequest, RoomDeps } from "@lmq/core/usecases/messages.ts";
 import { moveSong } from "@lmq/core/usecases/move-song.ts";
+import { openVote } from "@lmq/core/usecases/open-vote.ts";
+import { pauseRoom } from "@lmq/core/usecases/pause-room.ts";
 import { removeSong } from "@lmq/core/usecases/remove-song.ts";
 import { resolveLink } from "@lmq/core/usecases/resolve-link.ts";
+import { resumeRoom } from "@lmq/core/usecases/resume-room.ts";
 import { searchSongs } from "@lmq/core/usecases/search-songs.ts";
+import { setVolume } from "@lmq/core/usecases/set-volume.ts";
+import { skipSong } from "@lmq/core/usecases/skip-song.ts";
 import { CLOSED, parseMessage } from "@lmq/protocol/connection.ts";
 import { FromPage } from "@lmq/protocol/from-page.ts";
 import type { PageIdentity } from "./player-identity.ts";
 import { type PageSocket, type RoomSockets, tooBig } from "./room-sockets.ts";
 import { keyedHash } from "./session.ts";
 import { wantedSong } from "./wanted-song.ts";
+
+type PlaybackOrVote = Extract<
+  FromPage,
+  { type: "skip-song" | "pause-room" | "resume-room" | "set-volume" | "open-vote" | "cast-vote" }
+>;
+type QueueMessage = Exclude<FromPage, PlaybackOrVote>;
 
 export async function openPage(
   sockets: RoomSockets,
@@ -79,6 +91,31 @@ export async function onPageMessage(
     connection: page.connection,
     command: commandId(message.command),
   };
+  if (isPlaybackOrVote(message)) {
+    await playbackOrVote(sockets, deps, socket, from, message);
+    return;
+  }
+  await queueMessage(sockets, deps, socket, from, message);
+}
+
+function isPlaybackOrVote(message: FromPage): message is PlaybackOrVote {
+  return (
+    message.type === "skip-song" ||
+    message.type === "pause-room" ||
+    message.type === "resume-room" ||
+    message.type === "set-volume" ||
+    message.type === "open-vote" ||
+    message.type === "cast-vote"
+  );
+}
+
+async function queueMessage(
+  sockets: RoomSockets,
+  deps: RoomDeps,
+  socket: WebSocket,
+  from: MemberRequest,
+  message: QueueMessage,
+): Promise<void> {
   if (message.type === "find") await find(sockets, deps, socket, from, message.text);
   else if (message.type === "add-song") {
     await add(sockets, deps, socket, from, message.lookup, message.videoId);
@@ -92,6 +129,35 @@ export async function onPageMessage(
       await moveSong(deps, from, entryId(message.entry), message.toIndex),
     );
   } else await end(sockets, socket, from, deps);
+}
+
+async function playbackOrVote(
+  sockets: RoomSockets,
+  deps: RoomDeps,
+  socket: WebSocket,
+  from: MemberRequest,
+  message: PlaybackOrVote,
+): Promise<void> {
+  if (message.type === "skip-song") {
+    answer(sockets, socket, from.command, await skipSong(deps, from, playId(message.play)));
+  } else if (message.type === "pause-room") {
+    const seen = message.play === null ? null : playId(message.play);
+    answer(sockets, socket, from.command, await pauseRoom(deps, from, seen));
+  } else if (message.type === "resume-room") {
+    const seen = message.play === null ? null : playId(message.play);
+    answer(sockets, socket, from.command, await resumeRoom(deps, from, seen));
+  } else if (message.type === "set-volume") {
+    answer(sockets, socket, from.command, await setVolume(deps, from, message.percent));
+  } else if (message.type === "open-vote") {
+    answer(sockets, socket, from.command, await openVote(deps, from, playId(message.play)));
+  } else {
+    answer(
+      sockets,
+      socket,
+      from.command,
+      await castVote(deps, from, playId(message.play), message.choice),
+    );
+  }
 }
 
 export function roomIdFromPage(request: Request): RoomId | null {

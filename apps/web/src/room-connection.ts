@@ -84,6 +84,30 @@ export class RoomConnection {
     if (!this.#isStopped) this.#deliver(this.#actions.move(entry, toIndex));
   }
 
+  skip(play: string): void {
+    if (!this.#isStopped) this.#deliver(this.#actions.skip(play));
+  }
+
+  pause(play: string | null): void {
+    if (!this.#isStopped) this.#deliver(this.#actions.toggle("pause-room", play));
+  }
+
+  resume(play: string | null): void {
+    if (!this.#isStopped) this.#deliver(this.#actions.toggle("resume-room", play));
+  }
+
+  setVolume(percent: number): void {
+    if (!this.#isStopped) this.#deliver(this.#actions.setVolume(percent));
+  }
+
+  openVote(play: string): void {
+    if (!this.#isStopped) this.#deliver(this.#actions.openVote(play));
+  }
+
+  castVote(play: string, choice: "skip" | "keep"): void {
+    if (!this.#isStopped) this.#deliver(this.#actions.castVote(play, choice));
+  }
+
   dismiss(): void {
     this.#actions.dismiss();
     this.#changed();

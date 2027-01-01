@@ -568,11 +568,11 @@ test("with the speaker offline, nothing playing shows only its heading", async (
   );
 });
 
-test("after three failures the owner is told to start a new room", async () => {
+test("after three failures the owner is told to check the player and resume", async () => {
   const { page, socket } = await room({ ...owner, pausedBecause: "failures" });
   expect(warning(page)).toContain("3 songs in a row would not play");
   expect(warning(page)).toContain(
-    "Check the player on the speaker's computer, then end this room and start a new one.",
+    "Check the player on the speaker's computer, then resume. Waiting songs are kept.",
   );
   show(socket, { pausedBecause: "failures" });
   await until(() => warning(page).includes("Waiting songs are kept, and you can still add more."));
@@ -613,10 +613,10 @@ test("controls that do not work yet are absent", async () => {
   const names = [...page.root.querySelectorAll("button, input")].map(
     (each) => each.getAttribute("aria-label") ?? each.textContent,
   );
-  for (const absent of ["Skip", "Pause", "Unpair"]) {
+  for (const absent of ["Unpair"]) {
     expect(names.filter((name) => name?.includes(absent))).toEqual([]);
   }
-  expect(page.root.querySelector('input[type="range"], [role="switch"]')).toBeNull();
+  expect(page.root.querySelector('[role="switch"]')).toBeNull();
 });
 
 test("the owner ends the room after confirming, and can try again when refused", async () => {
@@ -971,9 +971,23 @@ test("the queue cannot be arranged while the connection is lost", async () => {
   expect(sent(next)).toEqual([]);
 });
 
-/** A click as a browser reports it: `detail` counts a quick series, and is 0 for a key. */
-function clicked(page: Tab, name: string, detail: number) {
-  named(page, name)?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail }));
+let clickedMs = 0;
+
+/**
+ * A click as a browser reports it: `detail` counts a quick series, and is 0 for a key. A touch
+ * screen may count every tap 1, so only the time since the last one tells a quick second tap.
+ */
+function clicked(
+  page: Tab,
+  name: string,
+  detail: number,
+  afterMs = detail > 1 ? 100 : 1_000,
+  clientX = 0,
+) {
+  clickedMs += afterMs;
+  const event = new MouseEvent("click", { bubbles: true, detail, clientX });
+  Object.defineProperty(event, "timeStamp", { value: clickedMs });
+  named(page, name)?.dispatchEvent(event);
 }
 
 test("a quick second click does not remove the song that moved under the pointer", async () => {
@@ -1112,3 +1126,654 @@ test("the heading and what the search says stay above the rows together", async 
   expect(status?.closest(".field")?.lastElementChild?.getAttribute("style") ?? "").toBe("");
   vi.unstubAllGlobals();
 });
+
+/** An owner as the room describes them, with the controls of playback. */
+const dj = {
+  role: "owner",
+  actions: ["search", "add-song", "skip-directly", "control-playback", "end-room"],
+};
+const first = { ...play(), play: "play-1" };
+const second = { ...play({ title: "Next Song" }), play: "play-2" };
+const next = song("Waiting Song", "Minh");
+const slider = (page: Tab) => one(page, 'input[aria-label="Volume"]') as HTMLInputElement | null;
+const playbackStatus = (page: Tab) => one(page, '.now [role="status"]');
+const controlNames = (page: Tab) =>
+  [...page.root.querySelectorAll(".now button, .now input")].map((each) =>
+    each.getAttribute("aria-label"),
+  );
+
+/** A move of the slider that is let go, or one step with an arrow key. */
+function slide(page: Tab, value: number) {
+  const input = slider(page);
+  if (input === null) throw new Error("No slider");
+  input.value = `${value}`;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+async function pressed(page: Tab, socket: StandInSocket, name: string) {
+  const before = socket.actions.length;
+  await until(() => off(page, name) === null);
+  named(page, name)?.click();
+  await until(() => socket.actions.length > before);
+  return socket.actions.at(-1);
+}
+
+test("the owner pauses and resumes, naming the play on the page", async () => {
+  const { page, socket } = await room({ ...dj, current: first });
+  const button = named(page, "Pause");
+  expect(button?.title).toBe("Pause");
+  button?.focus();
+  const pause = await pressed(page, socket, "Pause");
+  expect(pause).toMatchObject({ type: "pause-room", play: "play-1" });
+  show(socket, { ...dj, current: first, pausedBecause: "owner" });
+  reply(socket, pause?.command ?? "");
+  await until(() => named(page, "Resume") !== undefined);
+  expect(named(page, "Resume")).toBe(button);
+  expect(button?.title).toBe("Resume");
+  expect(document.activeElement).toBe(button);
+  expect(one(page, ".now")?.classList.contains("is-still")).toBe(true);
+  const resume = await pressed(page, socket, "Resume");
+  expect(resume).toMatchObject({ type: "resume-room", play: "play-1" });
+});
+
+test("a quick second click or a held key on Skip skips one song", async () => {
+  const { page, socket } = await room({ ...dj, current: first });
+  clicked(page, "Skip", 1);
+  show(socket, { ...dj, current: second });
+  await until(() => heading(page) === "Next Song");
+  reply(socket, socket.actions[0]?.command ?? "");
+  clicked(page, "Skip", 2);
+  expect(socket.actions).toMatchObject([{ type: "skip-song", play: "play-1" }]);
+
+  named(page, "Skip")?.focus();
+  keyDown("Enter", false);
+  show(socket, { ...dj, current: first });
+  await until(() => heading(page) === "Now Song");
+  reply(socket, socket.actions[1]?.command ?? "");
+  await until(() => off(page, "Skip") === null);
+  expect([keyDown("Enter", true), keyDown(" ", true)]).toEqual([false, false]);
+  expect(socket.actions.map((each) => each.type)).toEqual(["skip-song", "skip-song"]);
+});
+
+test("a skip while paused leaves the music paused, and Resume is offered", async () => {
+  const { page, socket } = await room({ ...dj, current: first, pausedBecause: "owner" });
+  const button = named(page, "Resume");
+  button?.focus();
+  show(socket, { ...dj, pausedBecause: "owner", waiting: [next] });
+  await until(() => heading(page) === "The music is paused");
+  expect(page.text()).toContain("Resume starts the next waiting song.");
+  expect(named(page, "Resume")).toBe(button);
+  expect(document.activeElement).toBe(button);
+  expect(controlNames(page)).toEqual(["Resume"]);
+  const resume = await pressed(page, socket, "Resume");
+  expect(resume).toMatchObject({ type: "resume-room", play: null });
+  show(socket, { ...dj, pausedBecause: "owner" });
+  await until(() => page.text().includes("Resume, and whatever is added plays right away."));
+});
+
+test("nothing playing and not paused has no playback controls", async () => {
+  const { page } = await room(dj);
+  expect(controlNames(page)).toEqual([]);
+});
+
+test("after three failures the owner can resume", async () => {
+  const { page, socket } = await room({ ...dj, pausedBecause: "failures", waiting: [next] });
+  expect(heading(page)).toBe("The music has stopped");
+  expect(page.text()).toContain("Resume starts the next waiting song.");
+  expect(controlNames(page)).toEqual(["Resume"]);
+  const resume = await pressed(page, socket, "Resume");
+  expect(resume).toMatchObject({ type: "resume-room", play: null });
+});
+
+test("a guest sees that the music is paused and has no controls", async () => {
+  const { page, socket } = await room({ current: first, pausedBecause: "owner" });
+  expect(bar(page)?.getAttribute("aria-valuetext")).toContain("paused by the owner");
+  // No playback controls. A vote can be started while the music is paused.
+  expect(controlNames(page)).toEqual(["Vote to skip"]);
+  show(socket, { pausedBecause: "owner", waiting: [next] });
+  await until(() => heading(page) === "The music is paused");
+  expect(page.text()).toContain("The owner can start it again.");
+  show(socket, { pausedBecause: "failures" });
+  await until(() => heading(page) === "The music has stopped");
+  expect(page.text()).toContain("The owner can start it again.");
+  expect(controlNames(page)).toEqual([]);
+});
+
+test("the volume is sent once after the slider rests, and does not jump back meanwhile", async () => {
+  const { page, socket } = await room({ ...dj, current: first, volume: 80 });
+  expect(slider(page)?.value).toBe("80");
+  slide(page, 60);
+  page.clock.advance(100);
+  slide(page, 55);
+  page.clock.advance(100);
+  slide(page, 50);
+  show(socket, { ...dj, current: first, volume: 70, waiting: [next] });
+  await until(() => queue(page).length === 1);
+  expect(slider(page)?.value).toBe("50");
+  page.clock.advance(299);
+  expect(socket.actions).toEqual([]);
+  page.clock.advance(1);
+  expect(socket.actions).toMatchObject([{ type: "set-volume", percent: 50 }]);
+  show(socket, { ...dj, current: first, volume: 70 });
+  await until(() => queue(page).length === 0);
+  expect(slider(page)?.value).toBe("50");
+  show(socket, { ...dj, current: first, volume: 50 });
+  reply(socket, socket.actions[0]?.command ?? "");
+  show(socket, { ...dj, current: first, volume: 20 });
+  await until(() => slider(page)?.value === "20");
+  expect(socket.actions).toHaveLength(1);
+});
+
+test("a volume changed on another page moves the slider", async () => {
+  const { page, socket } = await room({ ...dj, current: first, volume: 80 });
+  show(socket, { ...dj, current: first, volume: 30 });
+  await until(() => slider(page)?.value === "30");
+  expect(socket.actions).toEqual([]);
+});
+
+test("a slider dragged back to where it was follows the room again", async () => {
+  const { page, socket } = await room({ ...dj, current: first, volume: 80 });
+  const input = slider(page);
+  if (input === null) throw new Error("No slider");
+  // No change event: a browser gives none when the value ends where it began.
+  for (const value of ["60", "80"]) {
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  input.dispatchEvent(new Event("pointerup", { bubbles: true }));
+  show(socket, { ...dj, current: first, volume: 30 });
+  await until(() => input.value === "30");
+});
+
+test("a refused skip is said on the music side, and the results stay closed", async () => {
+  const { page, socket } = await room({ ...dj, current: first });
+  const status = playbackStatus(page);
+  expect(status?.textContent).toBe("");
+  const skip = await pressed(page, socket, "Skip");
+  reply(socket, skip?.command ?? "", "stale-play");
+  await until(() => status?.textContent === "That song is already over.");
+  expect(playbackStatus(page)).toBe(status);
+  expect(one(page, ".results")).toBeNull();
+  expect(list(page)?.inert).toBe(false);
+  expect(said(page)).toBe("");
+  await pressed(page, socket, "Pause"); // the next action takes it away
+  await until(() => status?.textContent === "");
+});
+
+test("playback cannot be controlled while the connection is lost", async () => {
+  const { page, socket } = await room({
+    ...dj,
+    current: first,
+    volume: 80,
+    isSpeakerOnline: false,
+  });
+  const names = ["Pause", "Skip", "Volume"];
+  const offNow = () => controlNames(page).map((name) => off(page, name ?? ""));
+  const volumeOff = () => slider(page)?.getAttribute("aria-disabled");
+  expect([...offNow().slice(0, 2), volumeOff()]).toEqual([null, null, null]);
+  socket.drop();
+  await until(() => volumeOff() === "true");
+  expect(controlNames(page)).toEqual(names);
+  expect(offNow().slice(0, 2)).toEqual(["true", "true"]);
+  named(page, "Pause")?.click();
+  named(page, "Skip")?.click();
+  slide(page, 10);
+  expect(slider(page)?.value).toBe("80");
+  page.clock.advance(1_000);
+  const again = await page.socket(2);
+  again.accept("person-1", roomView({ ...dj, current: first, volume: 80 }));
+  await until(() => volumeOff() === null);
+  expect(again.actions).toEqual([]);
+});
+
+/** A vote as a guest's view has it. The clock of these tests starts at the cloud's time 1. */
+const vote = (changes: Record<string, unknown> = {}) => ({
+  closesAt: 30_001,
+  totals: { skip: 3, keep: 1 },
+  skipsNeeded: 3,
+  mine: null as string | null,
+  ...changes,
+});
+const voting = (changes: Record<string, unknown> = {}) => ({ current: first, vote: vote(changes) });
+const block = (page: Tab, choice: "Skip" | "Keep") =>
+  one(page, `.side[aria-label^="${choice},"]`) as HTMLElement | null;
+const sideStatus = (page: Tab) =>
+  [...page.root.querySelectorAll('.now [role="status"]')].map((each) => each.textContent).join("");
+const tick = (page: Tab) => one(page, ".vote time")?.textContent;
+const offer = (page: Tab) => named(page, "Vote to skip");
+
+test("a guest starts a vote, sees their own choice and changes it", async () => {
+  const { page, socket } = await room({ current: first });
+  offer(page)?.focus();
+  offer(page)?.click();
+  expect(socket.actions).toMatchObject([{ type: "open-vote", play: "play-1" }]);
+  show(socket, voting({ mine: "skip" }));
+  await until(() => block(page, "Skip") !== null);
+  expect(heading(page)).toBe("Now Song");
+  expect(one(page, ".vote h2")?.textContent).toBe("Skip this song?");
+  expect(one(page, ".vote")?.textContent).toContain("Skips with 3 votes and a lead.");
+  expect(block(page, "Skip")?.getAttribute("aria-pressed")).toBe("true");
+  expect(block(page, "Keep")?.getAttribute("aria-pressed")).toBe("false");
+  expect(document.activeElement).toBe(block(page, "Skip"));
+  expect(offer(page)).toBeUndefined();
+  reply(socket, socket.actions[0]?.command ?? "");
+  block(page, "Skip")?.click(); // the choice already made
+  expect(socket.actions).toHaveLength(1);
+  block(page, "Keep")?.click();
+  block(page, "Keep")?.click(); // asked already
+  expect(socket.actions.slice(1)).toMatchObject([
+    { type: "cast-vote", play: "play-1", choice: "keep" },
+  ]);
+  block(page, "Skip")?.click(); // back, before the room has answered
+  expect(socket.actions.at(-1)).toMatchObject({ type: "cast-vote", choice: "skip" });
+});
+
+test("a quick second click on Vote to skip casts no other vote", async () => {
+  const { page, socket } = await room({ current: first });
+  offer(page)?.focus();
+  clicked(page, "Vote to skip", 1);
+  clicked(page, "Vote to skip", 2);
+  show(socket, voting({ mine: "skip" }));
+  await until(() => block(page, "Keep") !== null);
+  block(page, "Keep")?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
+  expect(document.activeElement).toBe(block(page, "Skip"));
+  expect([keyDown("Enter", true), keyDown(" ", true)]).toEqual([false, false]);
+  expect(socket.actions.map((each) => each.type)).toEqual(["open-vote"]);
+});
+
+test("the countdown follows the cloud's clock and stops at 0", async () => {
+  const page = tab("/r/ABCDEF", joined);
+  const socket = await page.socket();
+  page.clock.nowMs = 300_001; // five minutes ahead of the cloud
+  socket.accept("person-1", roomView(voting()));
+  await until(() => tick(page) === "30 s");
+  page.clock.advance(1_000);
+  await until(() => tick(page) === "29 s");
+  page.clock.advance(40_000);
+  await until(() => tick(page) === "0 s");
+  expect(block(page, "Skip")).not.toBeNull(); // the room alone ends the vote
+  expect(socket.actions).toEqual([]);
+});
+
+test("the owner sees the vote without voting, and can skip now", async () => {
+  const { page, socket } = await room({ ...dj, current: first });
+  const skip = named(page, "Skip");
+  skip?.focus();
+  show(socket, { ...dj, ...voting() });
+  await until(() => named(page, "Skip now") !== undefined);
+  expect(named(page, "Skip now")).toBe(skip);
+  expect(document.activeElement).toBe(skip);
+  expect(one(page, ".vote h2")?.textContent).toBe("Guests are voting");
+  expect(one(page, ".vote button")).toBeNull();
+  expect(block(page, "Skip")?.getAttribute("role")).toBe("img");
+  expect(block(page, "Keep")?.title).toBe("Keep");
+  const sent = await pressed(page, socket, "Skip now");
+  expect(sent).toMatchObject({ type: "skip-song", play: "play-1" });
+});
+
+test("a kept song says so with its totals, and offers no other vote", async () => {
+  const kept = { current: first, kept: { skip: 1, keep: 3 }, voteBlocked: "already-kept" };
+  const { page, socket } = await room(kept);
+  const line = one(page, ".kept");
+  expect(line?.textContent).toBe("Kept 31");
+  expect(line?.querySelectorAll("svg")).toHaveLength(2);
+  expect(sideStatus(page)).toBe("The room kept this song: 1 skip, 3 keep.");
+  expect(offer(page)).toBeUndefined();
+  show(socket, { ...dj, ...kept, voteBlocked: null });
+  await until(() => named(page, "Skip") !== undefined);
+  expect(one(page, ".kept")?.textContent).toBe("Kept 31");
+  // A room saved before totals were kept says only that it was.
+  show(socket, { current: first, voteBlocked: "already-kept" });
+  await until(() => one(page, ".kept") === null);
+  expect(offer(page)).toBeUndefined();
+});
+
+test("with too few guests the page says to ask the owner", async () => {
+  const words = "Too few guests to vote. Ask the owner to skip.";
+  const { page, socket } = await room({ current: first, voteBlocked: "too-few-guests" });
+  expect(one(page, ".now")?.textContent).toContain(words);
+  expect(offer(page)).toBeUndefined();
+  show(socket, { ...dj, current: first });
+  await until(() => named(page, "Skip") !== undefined);
+  expect(page.text()).not.toContain(words);
+  expect(offer(page)).toBeUndefined();
+});
+
+test("voting leaves the results open", async () => {
+  const { page, socket } = await room(voting({ mine: "skip" }));
+  await found(page, socket);
+  const keep = block(page, "Keep");
+  keep?.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  keep?.click();
+  await until(() => socket.actions.at(-1)?.type === "cast-vote");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(rows(page)).toHaveLength(1);
+  one(page, "h1")?.click();
+  await until(() => rows(page).length === 0);
+});
+
+test("when the vote ends the focus goes to the song's title", async () => {
+  const { page, socket } = await room(voting({ mine: "keep" }));
+  block(page, "Keep")?.focus();
+  show(socket, { current: second });
+  await until(() => heading(page) === "Next Song");
+  expect(document.activeElement).toBe(one(page, "h1"));
+  // Also when the vote kept the song, and the same title stays.
+  show(socket, voting({ mine: "keep" }));
+  await until(() => block(page, "Keep") !== null);
+  block(page, "Keep")?.focus();
+  show(socket, { current: first, kept: { skip: 1, keep: 3 }, voteBlocked: "already-kept" });
+  await until(() => block(page, "Keep") === null);
+  expect(document.activeElement).toBe(one(page, "h1"));
+});
+
+test("a control that goes hands the focus to the heading, and no other focus moves", async () => {
+  const { page, socket } = await room({ ...dj, pausedBecause: "owner" });
+  named(page, "Resume")?.focus();
+  show(socket, dj);
+  await until(() => heading(page) === "Pick a song");
+  expect(document.activeElement).toBe(one(page, "h1"));
+  // And on to the title of the song that comes.
+  show(socket, { ...dj, current: first });
+  await until(() => heading(page) === "Now Song");
+  expect(document.activeElement).toBe(one(page, "h1"));
+  show(socket, { ...dj, pausedBecause: "owner" });
+  await until(() => named(page, "Resume") !== undefined);
+  field(page)?.focus();
+  show(socket, dj);
+  await until(() => heading(page) === "Pick a song");
+  expect(document.activeElement).toBe(field(page));
+});
+
+test("a vote is announced once, not at every ballot", async () => {
+  const { page, socket } = await room({ current: first });
+  const statuses = [...page.root.querySelectorAll('.now [role="status"]')];
+  expect(sideStatus(page)).toBe("");
+  show(socket, voting());
+  await until(() => sideStatus(page) === "Skip this song?");
+  const said = statuses.flatMap((each) => [...each.childNodes]);
+  const changes: MutationRecord[] = [];
+  const observer = new MutationObserver((records) => changes.push(...records));
+  for (const each of statuses) {
+    observer.observe(each, { childList: true, subtree: true, characterData: true });
+  }
+  show(socket, voting({ totals: { skip: 4, keep: 2 } }));
+  await until(() => block(page, "Skip")?.getAttribute("aria-label") === "Skip, 4 votes");
+  page.clock.advance(5_000);
+  await until(() => tick(page) === "25 s");
+  expect(changes).toEqual([]);
+  expect(statuses.flatMap((each) => [...each.childNodes])).toEqual(said);
+  observer.disconnect();
+  show(socket, { current: first, kept: { skip: 1, keep: 3 } });
+  await until(() => sideStatus(page) === "The room kept this song: 1 skip, 3 keep.");
+});
+
+test("someone else's vote that came first is explained", async () => {
+  const { page, socket } = await room({ current: first });
+  offer(page)?.click();
+  show(socket, voting());
+  reply(socket, socket.actions[0]?.command ?? "", "vote-running");
+  await until(() => sideStatus(page).includes("Someone else started a vote. Choose below."));
+  expect(block(page, "Skip")?.getAttribute("aria-pressed")).toBe("false");
+});
+
+test("the words about voting", () => {
+  expect(
+    ["opened-recently", "already-kept", "too-few-guests", "no-vote", "vote-closed"].map(wordsFor),
+  ).toEqual([
+    "You started a vote a few minutes ago. Wait a little.",
+    "The room has already kept this song.",
+    "Too few guests to vote. Ask the owner to skip.",
+    "The vote is over.",
+    "The vote is over.",
+  ]);
+});
+
+test("the vote cannot be used while the connection is lost", async () => {
+  const { page, socket } = await room(voting({ mine: "skip" }));
+  socket.drop();
+  await until(() => block(page, "Keep")?.getAttribute("aria-disabled") === "true");
+  expect((block(page, "Keep") as HTMLButtonElement).disabled).toBe(false);
+  block(page, "Keep")?.click();
+  page.clock.advance(1_000);
+  const again = await page.socket(2);
+  again.accept("person-1", roomView({ current: first }));
+  await until(() => offer(page)?.getAttribute("aria-disabled") === null);
+  expect(again.actions).toEqual([]);
+});
+
+test("the vote's icons are named for screen readers", async () => {
+  const { page } = await room(voting({ totals: { skip: 3, keep: 1 } }));
+  for (const [choice, name, count] of [
+    ["Skip", "Skip, 3 votes", "3"],
+    ["Keep", "Keep, 1 vote", "1"],
+  ] as const) {
+    const side = block(page, choice);
+    expect([side?.getAttribute("aria-label"), side?.title]).toEqual([name, choice]);
+    expect(side?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(side?.textContent).toBe(count);
+  }
+});
+
+test("a quick double tap on Skip skips one song, and a later tap counts", async () => {
+  const { page, socket } = await room({ ...dj, current: first });
+  clicked(page, "Skip", 1);
+  show(socket, { ...dj, current: second });
+  await until(() => heading(page) === "Next Song");
+  reply(socket, socket.actions[0]?.command ?? "");
+  await until(() => off(page, "Skip") === null);
+  clicked(page, "Skip", 1, 200);
+  expect(socket.actions).toHaveLength(1);
+  // Each ignored tap moves the time on, so a fast series is one press.
+  for (let tap = 0; tap < 3; tap++) clicked(page, "Skip", 1, 400);
+  expect(socket.actions).toHaveLength(1);
+  clicked(page, "Skip", 1, 500);
+  expect(socket.actions).toMatchObject([{ play: "play-1" }, { play: "play-2" }]);
+});
+
+test("a series that the browser starts counting anew is still one press", async () => {
+  const { page, socket } = await room({ ...dj, current: first });
+  clicked(page, "Skip", 1);
+  reply(socket, socket.actions[0]?.command ?? "");
+  await until(() => off(page, "Skip") === null);
+  // Chromium counts 1, 2, 3 and then 1 again.
+  clicked(page, "Skip", 2, 200);
+  clicked(page, "Skip", 3, 200);
+  clicked(page, "Skip", 1, 200);
+  expect(socket.actions).toHaveLength(1);
+});
+
+test("a slow double click that the browser counts is one press too", async () => {
+  const { page, socket } = await room({ ...dj, current: first });
+  clicked(page, "Skip", 1);
+  reply(socket, socket.actions[0]?.command ?? "");
+  await until(() => off(page, "Skip") === null);
+  clicked(page, "Skip", 2, 700); // some systems wait longer than the page does
+  expect(socket.actions).toHaveLength(1);
+});
+
+test("two buttons pressed quickly one after the other both count", async () => {
+  const { page, socket } = await room({ ...dj, current: first });
+  clicked(page, "Pause", 1);
+  clicked(page, "Skip", 1, 200, 90);
+  expect(socket.actions.map((each) => each.type)).toEqual(["pause-room", "skip-song"]);
+});
+
+test("a quick double tap on Remove removes one song, though another has moved there", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  clicked(page, "Remove Beta", 1);
+  show(socket, { ...arranging, waiting: [alpha, gamma] });
+  reply(socket, sent(socket)[0]?.command ?? "");
+  await until(() => queue(page).length === 2);
+  clicked(page, "Remove Gamma", 1, 200);
+  expect(sent(socket)).toMatchObject([{ entry: "entry-Beta" }]);
+  clicked(page, "Remove Gamma", 1, 500);
+  expect(sent(socket)).toHaveLength(2);
+});
+
+test("a quick double tap on a queue arrow moves once", async () => {
+  const { page, socket } = await room({ ...arranging, waiting: three });
+  clicked(page, "Move Gamma up", 1);
+  show(socket, { ...arranging, waiting: [alpha, gamma, beta] });
+  reply(socket, sent(socket)[0]?.command ?? "");
+  await until(() => said(page) === "Gamma, now 2nd in line.");
+  clicked(page, "Move Beta up", 1, 200); // now under the finger
+  expect(sent(socket)).toHaveLength(1);
+});
+
+/** A step of a drag: the slider moves, and nothing is let go. */
+function dragTo(page: Tab, value: number) {
+  const input = slider(page);
+  if (input === null) throw new Error("No slider");
+  input.value = `${value}`;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+test("a drag let go while the connection is lost is sent after it returns", async () => {
+  const { page, socket } = await room({ ...dj, current: first, volume: 80 });
+  dragTo(page, 60);
+  socket.drop();
+  await until(() => slider(page)?.getAttribute("aria-disabled") === "true");
+  dragTo(page, 40);
+  expect(slider(page)?.value).toBe("40");
+  slider(page)?.dispatchEvent(new Event("pointerup", { bubbles: true }));
+  slider(page)?.dispatchEvent(new Event("change", { bubbles: true }));
+  page.clock.advance(1_000);
+  const again = await page.socket(2);
+  again.accept("person-1", roomView({ ...dj, current: first, volume: 80 }));
+  await until(() => slider(page)?.getAttribute("aria-disabled") === null);
+  expect(again.actions).toMatchObject([{ type: "set-volume", percent: 40 }]);
+  expect(slider(page)?.value).toBe("40");
+  reply(again, again.actions[0]?.command ?? "");
+  show(again, { ...dj, current: first, volume: 25 });
+  await until(() => slider(page)?.value === "25");
+});
+
+test("a drag back to where it began while the connection is lost sends nothing", async () => {
+  const { page, socket } = await room({ ...dj, current: first, volume: 80 });
+  dragTo(page, 60);
+  socket.drop();
+  await until(() => slider(page)?.getAttribute("aria-disabled") === "true");
+  dragTo(page, 80);
+  slider(page)?.dispatchEvent(new Event("pointerup", { bubbles: true }));
+  page.clock.advance(1_000);
+  const again = await page.socket(2);
+  again.accept("person-1", roomView({ ...dj, current: first, volume: 30 }));
+  await until(() => slider(page)?.value === "30");
+  expect(again.actions).toEqual([]);
+});
+
+const third = { ...play({ title: "Third Song" }), play: "play-3" };
+const over = "That song is already over.";
+
+/** Skip on the first song, refused as stale. */
+async function staleSkip(viewFirst: boolean) {
+  const { page, socket } = await room({ ...dj, current: first });
+  const skip = await pressed(page, socket, "Skip");
+  if (viewFirst) show(socket, { ...dj, current: second });
+  reply(socket, skip?.command ?? "", "stale-play");
+  await until(() => playbackStatus(page)?.textContent === over);
+  return { page, socket };
+}
+
+/** Shows the view and waits for the page to have drawn it. */
+async function moveTo(page: Tab, socket: StandInSocket, current: typeof first) {
+  show(socket, { ...dj, current });
+  await until(() => heading(page) === current.song.title);
+}
+
+test("a refusal that arrives after the next song stays until the song changes again", async () => {
+  const { page, socket } = await staleSkip(true);
+  show(socket, { ...dj, current: second, volume: 30 });
+  await until(() => slider(page)?.value === "30");
+  expect(playbackStatus(page)?.textContent).toBe(over);
+  await moveTo(page, socket, third);
+  expect(playbackStatus(page)?.textContent).toBe("");
+  await moveTo(page, socket, second); // gone for good
+  expect(playbackStatus(page)?.textContent).toBe("");
+});
+
+test("a refusal that arrives before the next song goes with it", async () => {
+  const { page, socket } = await staleSkip(false);
+  await moveTo(page, socket, second);
+  expect(playbackStatus(page)?.textContent).toBe("");
+  await moveTo(page, socket, first);
+  expect(playbackStatus(page)?.textContent).toBe("");
+});
+
+test("a refusal goes when nothing plays any more, or something plays again", async () => {
+  const { page, socket } = await staleSkip(false);
+  show(socket, dj);
+  await until(() => heading(page) === "Pick a song");
+  expect(playbackStatus(page)?.textContent).toBe("");
+  show(socket, { ...dj, pausedBecause: "owner" });
+  const resume = await pressed(page, socket, "Resume");
+  reply(socket, resume?.command ?? "", "not-paused");
+  await until(() => playbackStatus(page)?.textContent === "The music is already playing.");
+  await moveTo(page, socket, second);
+  expect(playbackStatus(page)?.textContent).toBe("");
+});
+
+const running = "Someone else started a vote. Choose below.";
+
+test.each(["before", "after"])(
+  "the vote-running line, the view %s it, goes with the vote",
+  async (order) => {
+    const { page, socket } = await room({ current: first });
+    offer(page)?.click();
+    const command = socket.actions[0]?.command ?? "";
+    if (order === "before") show(socket, voting());
+    reply(socket, command, "vote-running");
+    await until(() => playbackStatus(page)?.textContent === running);
+    if (order === "after") show(socket, voting());
+    await until(() => block(page, "Skip") !== null);
+    expect(playbackStatus(page)?.textContent).toBe(running);
+    // On a laptop the blocks are below the words.
+    const line = one(page, ".now .refused") as HTMLElement;
+    const blocks = one(page, ".vote") as HTMLElement;
+    expect(line.compareDocumentPosition(blocks)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    show(socket, { current: first, kept: { skip: 1, keep: 3 }, voteBlocked: "already-kept" });
+    await until(() => block(page, "Skip") === null);
+    expect(playbackStatus(page)?.textContent).toBe("");
+    show(socket, voting());
+    await until(() => block(page, "Skip") !== null);
+    expect(playbackStatus(page)?.textContent).toBe("");
+  },
+);
+
+test.each([
+  ["a ring", true, false],
+  ["no ring, as after a tap", false, true],
+])(
+  "the focus of a gone control with %s scrolls only for the keyboard",
+  async (_, isRinged, stays) => {
+    const { page, socket } = await room(voting({ mine: "keep" }));
+    const keep = block(page, "Keep") as HTMLElement;
+    keep.focus();
+    vi.spyOn(keep, "matches").mockImplementation((s) => s === ":focus-visible" && isRinged);
+    const title = one(page, "h1") as HTMLElement;
+    const focus = vi.spyOn(title, "focus");
+    show(socket, { current: first });
+    await until(() => block(page, "Keep") === null);
+    expect(focus.mock.calls).toEqual([[{ preventScroll: stays }]]);
+  },
+);
+
+test.each([
+  ["a ring", true, false],
+  ["no ring, as after a tap", false, true],
+])(
+  "the focus of a removed song's button with %s scrolls only for the keyboard",
+  async (_, isRinged, stays) => {
+    const { page, socket } = await room({ ...arranging, waiting: [alpha] });
+    const remove = named(page, "Remove Alpha") as HTMLElement;
+    remove.focus();
+    vi.spyOn(remove, "matches").mockImplementation((s) => s === ":focus-visible" && isRinged);
+    const title = one(page, ".list h2") as HTMLElement;
+    const focus = vi.spyOn(title, "focus");
+    show(socket, arranging);
+    await until(() => queue(page).length === 0);
+    expect(focus.mock.calls).toEqual([[{ preventScroll: stays }]]);
+  },
+);

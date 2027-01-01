@@ -44,6 +44,16 @@
   );
 
   /* The same in light and dark. */
+  /* The vote's two blocks on the music side, and what is written on them. */
+  --vote-skip: light-dark(
+    oklch(0.88 calc(var(--c) * 0.8 + 0.015) var(--h)),
+    oklch(0.88 calc(var(--c) * 0.8 + 0.015) var(--h))
+  );
+  --vote-keep: light-dark(
+    oklch(0.88 calc(var(--c) * 0.8 + 0.015) calc(var(--h) + 70)),
+    oklch(0.88 calc(var(--c) * 0.8 + 0.015) calc(var(--h) + 70))
+  );
+  --vote-ink: light-dark(#1b1b22, #1b1b22);
   --focus: light-dark(#5f86f0, #5f86f0);
   --shade: light-dark(#0009, #0009);
   --white-field: light-dark(#fff, #fff);
@@ -64,6 +74,8 @@
   --google-edge: light-dark(#747775, #747775);
   /* The part of a progress bar still to play, and the shadows of what stands above the page. */
   --track: light-dark(#ffffff4d, #ffffff4d);
+  /* The rest of a slider: at least 3 to 1 against both the panel and the filled part. */
+  --slider-rest: light-dark(#ffffff70, #ffffff70);
   --lift: light-dark(#0006, #000c);
   --ready: light-dark(oklch(0.62 0.15 150), oklch(0.62 0.15 150));
   --sleeve-first: light-dark(oklch(0.86 0.09 195), oklch(0.86 0.09 195));

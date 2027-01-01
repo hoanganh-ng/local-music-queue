@@ -3,8 +3,10 @@
 @import "./home.css";
 @import "./one-panel.css";
 @import "./room.css";
+@import "./owner-controls.css";
 @import "./results.css";
 @import "./queue.css";
+@import "./vote.css";
 
 *,
 *::before,

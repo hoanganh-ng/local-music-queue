@@ -240,6 +240,10 @@ dialog h2 {
   stroke-linejoin: round;
 }
 
+.icon.is-solid {
+  fill: currentColor;
+}
+
 /* A picture that does not load leaves its space in a plain colour. */
 .song-picture {
   display: block;
