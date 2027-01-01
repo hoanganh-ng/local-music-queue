@@ -43,13 +43,11 @@ export function connectCloud(deps: {
 }
 
 export function renewEveryHour(renewal: YtDlpRenewal): () => void {
-  void renewal.renewIfOld();
-  const hourly = setInterval(
-    () => {
-      void renewal.renewIfOld();
-    },
-    60 * 60 * 1_000,
-  );
+  const check = () => {
+    void renewal.renewIfOld().catch(() => undefined);
+  };
+  check();
+  const hourly = setInterval(check, 60 * 60 * 1_000);
   hourly.unref();
   return () => clearInterval(hourly);
 }

@@ -95,6 +95,7 @@ test("a leftover temporary file is not taken for a finished one", async () => {
   const path = await installYtDlp(dir, download({}));
   expect(path).toBe(join(dir, BINARY));
   expect(Buffer.from(await readFile(path))).toEqual(BODY);
+  expect(await readdir(dir)).toEqual([BINARY]);
 });
 
 test("a failed HTTP answer is an error with a clear message", async () => {

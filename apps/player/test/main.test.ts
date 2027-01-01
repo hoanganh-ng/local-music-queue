@@ -1,12 +1,24 @@
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { chmod, mkdir, mkdtemp, readFile, rm, symlink, unlink, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  unlink,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseVideoId } from "@lmq/core/domain/song.ts";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { startPlayer } from "../src/main.ts";
+import { beside } from "../src/yt-dlp-install.ts";
 import { writeStandInBrowser } from "./stand-in-browser.ts";
 import { type StandIn, startStandIn, until } from "./stand-in-server.ts";
 
@@ -28,6 +40,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   for (const stop of stops.splice(0)) await stop();
   await server?.close();
   server = undefined;
@@ -857,6 +870,221 @@ setInterval(() => {}, 1000);
   expect(JSON.parse(await readFile(screenEnv, "utf8"))).toEqual({ pulseSink: "owner-choice" });
   expect(JSON.parse(await readFile(ytEnv, "utf8"))).toEqual({ pulseSink: "owner-choice" });
   expect(process.env.PULSE_SINK).toBe("owner-choice");
+});
+
+const RELEASE = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/";
+const BINARY = process.arch === "arm64" ? "yt-dlp_linux_aarch64" : "yt-dlp_linux";
+const DAY_MS = 24 * 60 * 60 * 1_000;
+
+function sumsFor(hash: string): string {
+  return `${hash}  ${BINARY}\n`;
+}
+
+function stubYtDlpFetch(options: {
+  sums: string;
+  body?: Buffer | string;
+  urls: string[];
+  fail?: boolean;
+}): void {
+  const realFetch = globalThis.fetch.bind(globalThis);
+  vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    if (url === `${RELEASE}SHA2-256SUMS` || url === `${RELEASE}${BINARY}`) {
+      options.urls.push(url);
+      if (options.fail === true) throw new Error("offline");
+      if (url === `${RELEASE}SHA2-256SUMS`) return new Response(options.sums, { status: 200 });
+      return new Response(options.body ?? "", { status: 200 });
+    }
+    return realFetch(input, init);
+  });
+}
+
+async function ageYtDlp(home: string): Promise<string> {
+  const path = join(home, ".local/share/local-music-queue", BINARY);
+  const at = new Date(Date.now() - DAY_MS - 1_000);
+  await utimes(path, at, at);
+  return path;
+}
+
+test("the first yt-dlp check starts at the first answer of the cloud, not before", async () => {
+  server = await startStandIn();
+  server.refuse = 503;
+  const home = await homeWithYtDlp();
+  const path = await ageYtDlp(home);
+  const hash = createHash("sha256")
+    .update(await readFile(path))
+    .digest("hex");
+  const urls: string[] = [];
+  stubYtDlpFetch({ sums: sumsFor(hash), urls });
+  const argsFile = join(home, "args.json");
+  const browser = await writeStandInBrowser(home, { argsFile, openPage: true });
+  const printed: string[] = [];
+  const player = await startPlayer({
+    home,
+    address: server.address,
+    browser,
+    print: (text) => {
+      printed.push(text);
+    },
+    exit: () => undefined,
+    limits,
+  });
+  stops.push(async () => {
+    await player.stop();
+    await rm(home, { recursive: true, force: true });
+  });
+  await until(() => printed.some((line) => line.includes("Cannot connect")));
+  await expect(until(() => urls.length > 0, 1_000)).rejects.toThrow(/Timed out/);
+  expect(urls).toEqual([]);
+  server.refuse = null;
+  await until(() => (server?.sockets.length ?? 0) === 1, 10_000);
+  expect(urls).toEqual([]);
+  server.sockets[0]?.send(JSON.stringify({ type: "waiting" }));
+  await until(() => urls.length === 1, 10_000);
+  expect(urls).toEqual([`${RELEASE}SHA2-256SUMS`]);
+});
+
+test("a reconnect does not start the yt-dlp check again", async () => {
+  server = await startStandIn();
+  const home = await homeWithYtDlp();
+  const path = await ageYtDlp(home);
+  const hash = createHash("sha256")
+    .update(await readFile(path))
+    .digest("hex");
+  const urls: string[] = [];
+  stubYtDlpFetch({ sums: sumsFor(hash), urls });
+  const argsFile = join(home, "args.json");
+  const browser = await writeStandInBrowser(home, { argsFile, openPage: true });
+  const player = await startPlayer({
+    home,
+    address: server.address,
+    browser,
+    print: () => undefined,
+    exit: () => undefined,
+    limits,
+  });
+  stops.push(async () => {
+    await player.stop();
+    await rm(home, { recursive: true, force: true });
+  });
+  await until(() => (server?.sockets.length ?? 0) === 1);
+  server.sockets[0]?.send(JSON.stringify({ type: "waiting" }));
+  await until(() => urls.length === 1, 10_000);
+  await ageYtDlp(home);
+  server.sockets[0]?.drop();
+  await until(() => (server?.sockets.length ?? 0) === 2, 10_000);
+  server.sockets[1]?.send(JSON.stringify({ type: "waiting" }));
+  const socket = server.sockets[1];
+  if (socket === undefined) throw new Error("No socket");
+  socket.send(JSON.stringify({ type: "in-room", room: "room-1" }));
+  socket.send(JSON.stringify({ type: "search", lookup: "lookup-1", text: "a song" }));
+  await until(() => socket.received.some((text) => text.includes('"type":"found"')), 10_000);
+  await expect(until(() => urls.length > 1, 1_000)).rejects.toThrow(/Timed out/);
+  expect(urls).toEqual([`${RELEASE}SHA2-256SUMS`]);
+});
+
+test("a failed search and a failed mix renew, a failed link does not", {
+  timeout: 20_000,
+}, async () => {
+  const newer = `#!/usr/bin/env node
+if (process.argv.includes("--version")) {
+  process.stdout.write("2026.01.01\\n");
+  process.exit(0);
+}
+process.exit(1);
+`;
+  const newerHash = createHash("sha256").update(newer).digest("hex");
+
+  async function runLookup(
+    message: Record<string, string>,
+  ): Promise<{ urls: string[]; found: boolean }> {
+    server = await startStandIn();
+    const home = await homeWithYtDlp();
+    const folder = join(home, ".local/share/local-music-queue");
+    await writeFile(join(folder, BINARY), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+    const urls: string[] = [];
+    stubYtDlpFetch({ sums: sumsFor(newerHash), body: newer, urls });
+    const argsFile = join(home, "args.json");
+    const browser = await writeStandInBrowser(home, { argsFile, openPage: true });
+    const player = await startPlayer({
+      home,
+      address: server.address,
+      browser,
+      print: () => undefined,
+      exit: () => undefined,
+      limits,
+    });
+    stops.push(async () => {
+      await player.stop();
+      await rm(home, { recursive: true, force: true });
+    });
+    await until(() => (server?.sockets.length ?? 0) === 1);
+    const socket = server.sockets[0];
+    if (socket === undefined) throw new Error("No socket");
+    socket.send(JSON.stringify({ type: "in-room", room: "room-1" }));
+    socket.send(JSON.stringify(message));
+    await until(() => socket.received.some((text) => text.includes('"type":"found"')), 10_000);
+    const found = socket.received.some((text) => text.includes('"type":"found"'));
+    await player.stop();
+    await server.close();
+    server = undefined;
+    vi.unstubAllGlobals();
+    return { urls, found };
+  }
+
+  const search = await runLookup({ type: "search", lookup: "lookup-1", text: "a song" });
+  expect(search.found).toBe(true);
+  expect(search.urls).toContain(`${RELEASE}SHA2-256SUMS`);
+
+  const mix = await runLookup({ type: "find-mix", lookup: "mix-1", seed: VIDEO });
+  expect(mix.found).toBe(true);
+  expect(mix.urls).toContain(`${RELEASE}SHA2-256SUMS`);
+
+  const link = await runLookup({ type: "resolve", lookup: "lookup-2", videoId: VIDEO });
+  expect(link.found).toBe(true);
+  expect(link.urls).toEqual([]);
+});
+
+test("a cleanup failure of a renewal does not end the player", async () => {
+  server = await startStandIn();
+  const home = await homeWithYtDlp();
+  const path = await ageYtDlp(home);
+  await mkdir(beside(path));
+  const urls: string[] = [];
+  stubYtDlpFetch({
+    sums: sumsFor("a".repeat(64)),
+    urls,
+    fail: true,
+  });
+  const argsFile = join(home, "args.json");
+  const browser = await writeStandInBrowser(home, { argsFile, openPage: true });
+  const codes: number[] = [];
+  const unhandled: unknown[] = [];
+  const onUnhandled = (reason: unknown) => {
+    unhandled.push(reason);
+  };
+  process.on("unhandledRejection", onUnhandled);
+  const player = await startPlayer({
+    home,
+    address: server.address,
+    browser,
+    print: () => undefined,
+    exit: (code) => {
+      codes.push(code);
+    },
+    limits,
+  });
+  stops.push(async () => {
+    process.off("unhandledRejection", onUnhandled);
+    await player.stop();
+    await rm(home, { recursive: true, force: true });
+  });
+  await until(() => (server?.sockets.length ?? 0) === 1);
+  server.sockets[0]?.send(JSON.stringify({ type: "waiting" }));
+  await until(() => urls.length > 0, 10_000);
+  expect(unhandled).toEqual([]);
+  expect(codes).toEqual([]);
+  expect(player.browserPid()).not.toBeNull();
 });
 
 test("startPlayer without options keeps today's folder and profile", async () => {

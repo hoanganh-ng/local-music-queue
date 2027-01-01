@@ -146,6 +146,8 @@ function connectWhenReady(deps: {
   folder: string;
   tell: (state: CloudState) => void;
 }): { hear: (event: SoundEvent) => void; stopRenewal: () => void } {
+  let stopRenewal: (() => void) | undefined;
+  let started = false;
   const player = connectCloud({
     address: deps.address,
     secret: deps.secret,
@@ -155,9 +157,18 @@ function connectWhenReady(deps: {
     print: deps.print,
     session: deps.session,
     asked: new AskedSong(deps.folder),
-    onState: deps.tell,
+    onState: (state) => {
+      deps.tell(state);
+      if (started) return;
+      if (state.type !== "pairing" && state.type !== "paired") return;
+      started = true;
+      stopRenewal = renewEveryHour(deps.renewal);
+    },
   });
-  return { hear: (event) => player.hear(event), stopRenewal: renewEveryHour(deps.renewal) };
+  return {
+    hear: (event) => player.hear(event),
+    stopRenewal: () => stopRenewal?.(),
+  };
 }
 
 function openSession(deps: {

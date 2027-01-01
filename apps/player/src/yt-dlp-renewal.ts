@@ -11,6 +11,7 @@ import {
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 const HOUR_MS = 60 * 60 * 1_000;
+const WAIT_MS = 10_000;
 const RENEWED = "Renewed yt-dlp.";
 const FAILED = "Could not renew yt-dlp. Going on with the one that is here.";
 
@@ -21,6 +22,7 @@ export class YtDlpRenewal {
     now: () => number;
     runs: (path: string) => Promise<boolean>;
     print?: (text: string) => void;
+    later?: (ms: number, run: () => void) => () => void;
   };
   #lastAttempt: number | null = null;
   #running: Promise<void> | null = null;
@@ -31,6 +33,7 @@ export class YtDlpRenewal {
     now: () => number;
     runs: (path: string) => Promise<boolean>;
     print?: (text: string) => void;
+    later?: (ms: number, run: () => void) => () => void;
   }) {
     this.#deps = deps;
   }
@@ -43,7 +46,7 @@ export class YtDlpRenewal {
   async withRenewal<T>(find: () => Promise<T | null>): Promise<T | null> {
     const first = await find();
     if (first !== null) return first;
-    await this.#attempt();
+    await this.#waitAtMost(this.#attempt());
     return find();
   }
 
@@ -62,11 +65,31 @@ export class YtDlpRenewal {
     }
     if (this.#lastAttempt !== null && this.#deps.now() - this.#lastAttempt < HOUR_MS) return;
     this.#lastAttempt = this.#deps.now();
-    const run = this.#renew().finally(() => {
-      this.#running = null;
-    });
+    const run = this.#renew()
+      .catch(() => {
+        this.#say(FAILED);
+      })
+      .finally(() => {
+        this.#running = null;
+      });
     this.#running = run;
     await run;
+  }
+
+  async #waitAtMost(work: Promise<void>): Promise<void> {
+    await new Promise<void>((resolve) => {
+      const cancel = this.#later(WAIT_MS, resolve);
+      void work.then(
+        () => {
+          cancel();
+          resolve();
+        },
+        () => {
+          cancel();
+          resolve();
+        },
+      );
+    });
   }
 
   async #renew(): Promise<void> {
@@ -107,6 +130,12 @@ export class YtDlpRenewal {
       throw new Error("The new yt-dlp copy did not run.");
     }
     await rename(next, this.#deps.path);
+  }
+
+  #later(ms: number, run: () => void): () => void {
+    if (this.#deps.later !== undefined) return this.#deps.later(ms, run);
+    const timer = setTimeout(run, ms);
+    return () => clearTimeout(timer);
   }
 
   #say(text: string): void {

@@ -59,7 +59,8 @@ export function hashOf(body: Uint8Array): string {
 }
 
 export function beside(path: string): string {
-  return `${path}.${process.pid}.part`;
+  // One name, so the next download replaces a leftover from a stop.
+  return `${path}.part`;
 }
 
 export async function putCopy(path: string, body: Uint8Array): Promise<void> {
@@ -70,8 +71,8 @@ export async function putCopy(path: string, body: Uint8Array): Promise<void> {
 export async function removeCopy(path: string): Promise<void> {
   try {
     await unlink(path);
-  } catch (error) {
-    if (!isMissing(error)) throw error;
+  } catch {
+    // A leftover that cannot be removed must not hide the renewal or the retry.
   }
 }
 

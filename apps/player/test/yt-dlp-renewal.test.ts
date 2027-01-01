@@ -1,9 +1,13 @@
 import { createHash } from "node:crypto";
-import { mkdtemp, readdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
+import { NewestOnly } from "../src/newest-only.ts";
+import { beside } from "../src/yt-dlp-install.ts";
 import { YtDlpRenewal } from "../src/yt-dlp-renewal.ts";
+import { Clock } from "./clock.ts";
 import { until } from "./stand-in-server.ts";
 
 const RELEASE = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/";
@@ -65,6 +69,7 @@ function renewal(
     now?: () => number;
     runs?: (path: string) => Promise<boolean>;
     print?: (text: string) => void;
+    later?: (ms: number, run: () => void) => () => void;
   } = {},
 ): YtDlpRenewal {
   return new YtDlpRenewal({
@@ -73,6 +78,7 @@ function renewal(
     now: options.now ?? (() => Date.now()),
     runs: options.runs ?? (async () => true),
     print: options.print ?? (() => undefined),
+    ...(options.later === undefined ? {} : { later: options.later }),
   });
 }
 
@@ -93,7 +99,19 @@ test("the newest copy is not downloaded again", async () => {
   await copy.renewIfOld();
   expect(urls).toEqual([`${RELEASE}SHA2-256SUMS`]);
   expect(Buffer.from(await readFile(path))).toEqual(OLD);
+  expect((await stat(path)).mtimeMs).toBe(now);
   await copy.renewIfOld();
+  expect(urls).toEqual([`${RELEASE}SHA2-256SUMS`]);
+  const later = now + HOUR_MS + 1;
+  await renewal(path, {
+    now: () => later,
+    fetch: download({
+      sums: sumsFor(OLD_HASH),
+      onCall: (url) => {
+        urls.push(url);
+      },
+    }),
+  }).renewIfOld();
   expect(urls).toEqual([`${RELEASE}SHA2-256SUMS`]);
 });
 
@@ -277,11 +295,131 @@ test("two failures at once renew once", async () => {
       })(input, init);
     },
   });
-  const first = copy.withRenewal(async () => null);
-  const second = copy.withRenewal(async () => null);
+  const seen = { first: [] as Buffer[], second: [] as Buffer[] };
+  const look = (which: "first" | "second") => async () => {
+    const body = Buffer.from(await readFile(path));
+    seen[which].push(body);
+    return body.equals(NEW) ? [which] : null;
+  };
+  const first = copy.withRenewal(look("first"));
+  const second = copy.withRenewal(look("second"));
   await until(() => fetches > 0);
   expect(fetches).toBe(1);
   release?.();
-  await Promise.all([first, second]);
+  expect(await Promise.all([first, second])).toEqual([["first"], ["second"]]);
+  expect(seen.first.at(-1)).toEqual(NEW);
+  expect(seen.second.at(-1)).toEqual(NEW);
   expect(fetches).toBe(2);
+});
+
+test("a failed search waits at most 10 seconds for the renewal, then tries again", async () => {
+  const path = await placed(OLD);
+  const clock = new Clock();
+  let fetches = 0;
+  let release: (() => void) | undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const copy = renewal(path, {
+    now: clock.now,
+    later: clock.later,
+    fetch: async (input, init) => {
+      fetches += 1;
+      await held;
+      return download({})(input, init);
+    },
+  });
+  let tries = 0;
+  const pending = copy.withRenewal(async () => {
+    tries += 1;
+    return tries === 1 ? null : ["song"];
+  });
+  await until(() => fetches > 0 && clock.nextIn === 10_000);
+  expect(tries).toBe(1);
+  clock.advance(10_000);
+  expect(await pending).toEqual(["song"]);
+  expect(tries).toBe(2);
+  expect(Buffer.from(await readFile(path))).toEqual(OLD);
+  release?.();
+  await until(() => fetches >= 2);
+  await until(() => Buffer.from(readFileSync(path)).equals(NEW));
+});
+
+test("a second mix is looked for while the renewal still runs", async () => {
+  const path = await placed(OLD);
+  const clock = new Clock();
+  let fetches = 0;
+  let release: (() => void) | undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const copy = renewal(path, {
+    now: clock.now,
+    later: clock.later,
+    fetch: async (input, init) => {
+      fetches += 1;
+      await held;
+      return download({})(input, init);
+    },
+  });
+  const mixes = new NewestOnly();
+  let firstDone = false;
+  let secondLooked = false;
+  mixes.run(async () => {
+    await copy.withRenewal(async () => null);
+    firstDone = true;
+  });
+  await until(() => fetches > 0 && clock.nextIn === 10_000);
+  mixes.run(async () => {
+    secondLooked = true;
+  });
+  expect(secondLooked).toBe(false);
+  clock.advance(10_000);
+  await until(() => firstDone && secondLooked);
+  expect(Buffer.from(await readFile(path))).toEqual(OLD);
+  release?.();
+  await until(() => Buffer.from(readFileSync(path)).equals(NEW));
+});
+
+test("a cleanup failure still tries the search once more", async () => {
+  const path = await placed(OLD);
+  await mkdir(beside(path));
+  let tries = 0;
+  const copy = renewal(path, {
+    fetch: async () => {
+      throw new Error("offline");
+    },
+  });
+  const found = await copy.withRenewal(async () => {
+    tries += 1;
+    return tries === 1 ? null : ["song"];
+  });
+  expect(found).toEqual(["song"]);
+  expect(tries).toBe(2);
+  expect(Buffer.from(await readFile(path))).toEqual(OLD);
+});
+
+test("a cleanup failure does not reject the daily check", async () => {
+  const path = await placed(OLD);
+  const now = Date.now();
+  await age(path, DAY_MS + 1_000, now);
+  await mkdir(beside(path));
+  const copy = renewal(path, {
+    now: () => now,
+    fetch: async () => {
+      throw new Error("offline");
+    },
+  });
+  await expect(copy.renewIfOld()).resolves.toBeUndefined();
+  expect(Buffer.from(await readFile(path))).toEqual(OLD);
+});
+
+test("a leftover unfinished copy is replaced by the next download", async () => {
+  const path = await placed(OLD);
+  const now = Date.now();
+  await age(path, DAY_MS + 1_000, now);
+  await writeFile(`${path}.part`, "leftover");
+  await renewal(path, { now: () => now }).renewIfOld();
+  expect(Buffer.from(await readFile(path))).toEqual(NEW);
+  expect(await readdir(join(path, ".."))).toEqual([BINARY]);
 });
