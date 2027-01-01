@@ -15,29 +15,32 @@ const quietMs = 10 * 60_000;
  */
 export function Chat({ connection }: { connection: RoomConnection }) {
   const { activity, status } = connection.state;
-  const { box, content, onScroll } = useChatPlace(connection);
+  const { box, content, follow } = useChatPlace(connection);
   const older = useRef<HTMLButtonElement>(null);
   useFocusWhenGone(older, box);
   // Drawn again only for other lines: there can be 500, and the page is drawn at every event.
   const lines = useMemo(() => <Lines lines={activity.lines} />, [activity.lines]);
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling area must take the focus, or the keyboard cannot scroll it
-    <section class="chat" ref={box} onScroll={onScroll} aria-label="Activity" tabIndex={0}>
-      <div class="chat-content" ref={content}>
-        {activity.hasOlder && (
-          <div class="older">
-            <OpeningButton
-              icon="up"
-              words="Show older"
-              opener={older}
-              isOff={activity.isAsking || status === "connecting"}
-              {...onePress(() => connection.readOlder())}
-            />
-          </div>
-        )}
-        {lines}
-      </div>
-    </section>
+    // Where Show older stands while the keyboard is on it.
+    <div class="chat-frame">
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling area must take the focus, or the keyboard cannot scroll it */}
+      <section class="chat" ref={box} {...follow} aria-label="Activity" tabIndex={0}>
+        <div class="chat-content" ref={content}>
+          {activity.hasOlder && (
+            <div class="older">
+              <OpeningButton
+                icon="up"
+                words="Show older"
+                opener={older}
+                isOff={activity.isAsking || status === "connecting"}
+                {...onePress(() => connection.readOlder())}
+              />
+            </div>
+          )}
+          {lines}
+        </div>
+      </section>
+    </div>
   );
 }
 

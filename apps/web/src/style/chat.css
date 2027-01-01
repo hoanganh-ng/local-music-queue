@@ -1,4 +1,14 @@
 /* The chat: people on the sides, the room in the middle, the newest at the bottom. */
+.chat-frame {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 26px;
+  background: var(--card);
+}
+
 .chat {
   display: flex;
   flex: 1;
@@ -138,15 +148,19 @@
 }
 
 /* Older lines arrive under the reader's lines, not over them, which leaves the button far above.
-   With the keyboard's focus it stays at the top, keeping its own room, on a strip of the chat's
-   colour so that no text shows through it. */
-.older:has(:focus-visible) {
-  position: sticky;
-  z-index: 1;
+   With the keyboard's focus it leaves the scrolling area for a strip of its own above it, so that
+   no line can lie under it. The strip is as high as the room the button takes among the lines:
+   4 + 52 + 8. So no line moves when the one becomes the other.
+   Nothing between the button and the frame may be positioned. */
+.chat-frame:has(.older :focus-visible) > .chat {
+  margin-top: calc(var(--gap-4) + 52px + var(--gap-8));
+}
+
+.chat-frame .older:has(:focus-visible) {
+  position: absolute;
   top: 0;
-  background: var(--card);
-  /* Over the chat's padding above it. */
-  box-shadow: 0 calc(-1 * var(--gap-4)) 0 var(--card);
+  right: var(--gap-16);
+  left: var(--gap-16);
 }
 
 /* Its icon in the middle, and it opens to the right, so that nothing moves under the mouse. */

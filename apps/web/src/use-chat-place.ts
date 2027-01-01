@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import type { RoomConnection } from "./room-connection.ts";
+import { topOf, useButtonStrip } from "./use-button-strip.ts";
 
 /** Where the reader is: with the newest line, or by the lines in view and how far down each is. */
 type Place = "newest" | readonly { readonly cursor: string; readonly offset: number }[];
@@ -43,7 +44,6 @@ export function useChatPlace(connection: RoomConnection) {
     leftAt.current = chat.scrollTop;
     size.current = sizeOf(chat);
   };
-
   useLayoutEffect(keep);
   useLayoutEffect(() => {
     const observer = new ResizeObserver(keep);
@@ -56,7 +56,17 @@ export function useChatPlace(connection: RoomConnection) {
     };
   }, []);
 
-  return { box, content, onScroll: note };
+  const strip = useButtonStrip(
+    box,
+    () => place.current !== "newest",
+    (chat) => {
+      leftAt.current = chat.scrollTop;
+      size.current = sizeOf(chat);
+      place.current = placeIn(chat);
+    },
+  );
+  const follow = { onScroll: note, ...strip };
+  return { box, content, follow };
 }
 
 const sizeOf = (chat: HTMLElement) => `${chat.clientWidth}x${chat.clientHeight}`;
@@ -64,12 +74,13 @@ const sizeOf = (chat: HTMLElement) => `${chat.clientWidth}x${chat.clientHeight}`
 function placeIn(chat: HTMLElement): Place {
   if (chat.scrollHeight - chat.clientHeight - chat.scrollTop <= slackPx) return "newest";
   const { top, bottom } = chat.getBoundingClientRect();
+  const from = topOf(chat);
   const seen: Exclude<Place, string>[number][] = [];
   for (const line of chat.querySelectorAll<HTMLElement>("[data-cursor]")) {
     const rect = line.getBoundingClientRect();
     if (rect.top >= bottom) break;
     if (rect.bottom > top) {
-      seen.push({ cursor: line.dataset.cursor ?? "", offset: rect.top - top });
+      seen.push({ cursor: line.dataset.cursor ?? "", offset: rect.top - from });
     }
   }
   return seen;
@@ -81,7 +92,7 @@ function putBack(chat: HTMLElement, place: Place): boolean {
     chat.scrollTop = chat.scrollHeight;
     return true;
   }
-  const { top } = chat.getBoundingClientRect();
+  const top = topOf(chat);
   // The first of them that is still there: the oldest lines go when the room has too many.
   for (const { cursor, offset } of place) {
     const line = chat.querySelector(`[data-cursor="${cursor}"]`);

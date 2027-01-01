@@ -2899,6 +2899,7 @@ const box = (top: number, left: number, height: number) =>
   }) as DOMRect;
 
 const linePx = 50;
+const stripPx = 64;
 const chatPx = 200;
 
 /**
@@ -2909,10 +2910,11 @@ function layOut(page: Tab) {
   const chat = one(page, ".chat") as HTMLElement;
   const cursorsNow = () => [...chat.querySelectorAll<HTMLElement>("[data-cursor]")];
   let scrolled = 0;
+  let width = 600;
   const highest = () => Math.max(0, cursorsNow().length * linePx - chatPx);
   Object.defineProperties(chat, {
     clientHeight: { get: () => chatPx },
-    clientWidth: { get: () => 600 },
+    clientWidth: { get: () => width },
     scrollHeight: { get: () => Math.max(chatPx, cursorsNow().length * linePx) },
     scrollTop: {
       get: () => Math.min(scrolled, highest()),
@@ -2922,8 +2924,11 @@ function layOut(page: Tab) {
     },
   });
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-    if (this === chat) return box(0, 0, chatPx);
-    const at = cursorsNow().indexOf(this as HTMLElement);
+    // With the keyboard on Show older, the button's strip stands above the scrolling area.
+    const isPinned = chat.querySelector(".older :focus-visible") !== null;
+    if (this === chat) return box(isPinned ? stripPx : 0, 0, isPinned ? chatPx - stripPx : chatPx);
+    const marked = this.matches("li") ? this.querySelector("[data-cursor]") : this;
+    const at = cursorsNow().indexOf(marked as HTMLElement);
     return box(at < 0 ? 0 : at * linePx - chat.scrollTop, 0, linePx);
   });
   const topOf = (cursor: number) =>
@@ -2932,7 +2937,10 @@ function layOut(page: Tab) {
     chat.scrollTop = top;
     chat.dispatchEvent(new Event("scroll"));
   };
-  return { chat, topOf, scrollByReader };
+  const narrow = () => {
+    width -= 100;
+  };
+  return { chat, topOf, scrollByReader, narrow };
 }
 
 const run = (from: number, to: number) =>
@@ -3014,4 +3022,67 @@ test("the record goes to the chosen tab's place, whatever the tabs are measured 
   activityTab(page).click();
   await until(() => shownTabs(page).open[0] === "activity");
   await until(() => record(page)?.style.transform.startsWith("translateX(155px)") === true);
+});
+
+test("the keyboard's focus on Show older moves a line out from under its strip, once", async () => {
+  const { page, socket } = await chatWith(run(81, 129), true);
+  await openTab(page, "activity");
+  const chat = layOut(page);
+  tellLive(socket, added(130));
+  await until(() => chatLines(page).length === 50);
+  // Line 100 is the first that is fully in view, 10px down.
+  chat.scrollByReader(19 * linePx - 10);
+  expect(chat.topOf(100)).toBe(10);
+
+  showOlder(page)?.focus();
+  expect(chat.topOf(100)).toBe(stripPx);
+  showOlder(page)?.click();
+  tellList(socket, run(31, 80), true, 81);
+  await until(() => chatLines(page).length === 100);
+  expect(chat.topOf(100)).toBe(stripPx);
+  // The button is outside the scrolling area now, so its scroll keys are passed on to it.
+  const press = (key: string) =>
+    showOlder(page)?.dispatchEvent(
+      new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+    );
+  const from = chat.chat.scrollTop;
+  expect(press("ArrowUp")).toBe(false);
+  expect(chat.chat.scrollTop).toBe(from - 40);
+  press("PageDown");
+  expect(chat.chat.scrollTop).toBe(from - 40 + chatPx - 40);
+  press("Home");
+  expect(chat.chat.scrollTop).toBe(0);
+  press("End");
+  expect(chat.chat.scrollTop).toBeGreaterThan(from);
+  // Keys held with Ctrl, Alt or the command key are the browser's.
+  const home = { key: "Home", ctrlKey: true, bubbles: true, cancelable: true };
+  expect(showOlder(page)?.dispatchEvent(new KeyboardEvent("keydown", home))).toBe(true);
+  // Other keys are the button's own.
+  expect(press("Enter")).toBe(true);
+  chat.scrollByReader(from);
+  expect(chat.topOf(100)).toBe(stripPx);
+  // A key let go while the button is pinned moves nothing more.
+  chat.scrollByReader(chat.chat.scrollTop + 20);
+  showOlder(page)?.dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowDown", bubbles: true }));
+  expect(chat.topOf(100)).toBe(stripPx - 20);
+  // The chat may change its size before the browser has said that a key scrolled it.
+  press("ArrowUp");
+  chat.narrow();
+  tellLive(socket, added(131));
+  await until(() => chatLines(page).length === 101);
+  expect(chat.topOf(100)).toBe(stripPx + 20);
+  showOlder(page)?.blur();
+  expect(chat.topOf(100)).toBe(stripPx + 20);
+});
+
+test("a reader at the newest line stays there when Show older takes the focus", async () => {
+  const { page, socket } = await chatWith(run(81, 129), true);
+  await openTab(page, "activity");
+  const chat = layOut(page);
+  tellLive(socket, added(130));
+  await until(() => chatLines(page).length === 50);
+  chat.scrollByReader(Number.MAX_SAFE_INTEGER);
+  const bottom = chat.chat.scrollTop;
+  showOlder(page)?.focus();
+  expect(chat.chat.scrollTop).toBe(bottom);
 });
