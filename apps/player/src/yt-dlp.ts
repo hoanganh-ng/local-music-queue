@@ -24,7 +24,10 @@ const dumpShape = v.object({
   is_live: v.optional(v.nullable(v.boolean())),
 });
 
-export type RunProgram = (args: readonly string[]) => Promise<{ code: number; stdout: string }>;
+export type RunProgram = (
+  args: readonly string[],
+  limitMs?: number,
+) => Promise<{ code: number; stdout: string }>;
 
 export async function lookUpVideo(run: RunProgram, videoId: VideoId): Promise<FoundVideo | null> {
   const result = await run([
@@ -72,7 +75,7 @@ export function runProgram(
   limitMs = LOOKUP_LIMIT_MS,
   outputLimit = OUTPUT_LIMIT,
 ): RunProgram {
-  return (args) => startProgram(program, args, limitMs, outputLimit);
+  return (args, timeout = limitMs) => startProgram(program, args, timeout, outputLimit);
 }
 
 function readDump(stdout: string, videoId: VideoId): FoundVideo | null {

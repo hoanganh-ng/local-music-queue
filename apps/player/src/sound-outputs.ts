@@ -1,11 +1,19 @@
 import * as v from "valibot";
 import type { RunProgram } from "./yt-dlp.ts";
 
+const NAME_LIMIT = 1_000;
+
+/** Empty, a NUL, or a name too long for the environment cannot be given to the browser. */
+export function canUseOutput(name: string): boolean {
+  return name !== "" && !name.includes("\0") && name.length <= NAME_LIMIT;
+}
+
 const sink = v.object({
+  type: v.literal("PipeWire:Interface:Node"),
   info: v.object({
     props: v.object({
       "media.class": v.literal("Audio/Sink"),
-      "node.name": v.string(),
+      "node.name": v.pipe(v.string(), v.check(canUseOutput)),
       "node.description": v.string(),
     }),
   }),

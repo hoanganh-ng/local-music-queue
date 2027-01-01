@@ -115,6 +115,7 @@ async function publishedPid(path: string): Promise<number> {
   });
   const pid = positivePid(readFileSync(path, "utf8"));
   if (pid === null) throw new Error("No process number");
+  children.push({ close: () => killPositive(pid) });
   return pid;
 }
 
@@ -276,10 +277,12 @@ test("a stalled scope command is ended at the deadline", { timeout: 3_000 }, asy
   const log = join(dir, "systemctl.json");
   const stallPidFile = join(dir, "systemctl.pid");
   const systemctl = await standInSystemctl(dir, { log, stallPid: stallPidFile });
-  const ending = endHolder(profile, systemctl, proc, 300);
-  const stallPid = await publishedPid(stallPidFile);
-  children.push({ close: () => killPositive(stallPid) });
-  await expect(ending).rejects.toThrow("The browser could not be closed.");
+  const [stallPid] = await Promise.all([
+    publishedPid(stallPidFile),
+    expect(endHolder(profile, systemctl, proc, 300)).rejects.toThrow(
+      "The browser could not be closed.",
+    ),
+  ]);
   await until(() => !isRunning(stallPid));
   expect(isProfileInUse(profile, proc)).toBe(true);
   expect(isRunning(pid)).toBe(true);
@@ -336,18 +339,26 @@ test("a scope command that does not end after SIGKILL is not waited for", {
   const stallPidFile = join(dir, "systemctl.pid");
   const systemctl = await standInSystemctl(dir, { log, stallPid: stallPidFile });
   const kill = ChildProcess.prototype.kill;
+  const unhandled: unknown[] = [];
+  const onUnhandled = (reason: unknown) => unhandled.push(reason);
+  process.on("unhandledRejection", onUnhandled);
+  let reachedDeadline = false;
   ChildProcess.prototype.kill = function withheld() {
+    reachedDeadline = true;
     return true;
   };
   try {
     const ending = endHolder(profile, systemctl, proc, 200);
-    const stallPid = await publishedPid(stallPidFile);
-    children.push({ close: () => killPositive(stallPid) });
-    await expect(ending).rejects.toThrow("The browser could not be closed.");
+    const failed = expect(ending).rejects.toThrow("The browser could not be closed.");
+    // A busy machine may not show the PID until after the deadline.
+    await until(() => reachedDeadline);
+    const [stallPid] = await Promise.all([publishedPid(stallPidFile), failed]);
+    expect(unhandled).toEqual([]);
     expect(isRunning(stallPid)).toBe(true);
     expect(isProfileInUse(profile, proc)).toBe(true);
     expect(isRunning(pid)).toBe(true);
   } finally {
+    process.off("unhandledRejection", onUnhandled);
     ChildProcess.prototype.kill = kill;
   }
 });

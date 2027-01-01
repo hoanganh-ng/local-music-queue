@@ -57,3 +57,41 @@ test("a missing pw-dump gives null", async () => {
 test("broken pw-dump output gives null", async () => {
   expect(await listOutputs(async () => ({ code: 0, stdout: "{" }))).toBeNull();
 });
+
+function sink(name: string, description: string, type = "PipeWire:Interface:Node") {
+  return {
+    type,
+    info: {
+      props: {
+        "media.class": "Audio/Sink",
+        "node.name": name,
+        "node.description": description,
+      },
+    },
+  };
+}
+
+test("a name that cannot be used is left out", async () => {
+  const longest = "b".repeat(1_000);
+  const stdout = JSON.stringify([
+    sink("", "Empty"),
+    sink("has\0nul", "Nul"),
+    sink("a".repeat(1_001), "Too long"),
+    sink(longest, "Longest"),
+    sink("alsa_output.gone", "Unplugged"),
+  ]);
+  expect(await listOutputs(async () => ({ code: 0, stdout }))).toEqual([
+    { name: longest, description: "Longest" },
+    { name: "alsa_output.gone", description: "Unplugged" },
+  ]);
+});
+
+test("a sink that is not a node is left out", async () => {
+  const stdout = JSON.stringify([
+    sink("not-a-node", "Device", "PipeWire:Interface:Device"),
+    sink("alsa_output.pci", "Built-in Audio"),
+  ]);
+  expect(await listOutputs(async () => ({ code: 0, stdout }))).toEqual([
+    { name: "alsa_output.pci", description: "Built-in Audio" },
+  ]);
+});

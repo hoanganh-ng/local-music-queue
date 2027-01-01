@@ -1,0 +1,72 @@
+import type { RunProgram } from "../yt-dlp.ts";
+
+export type ServiceView = {
+  isInstalled: boolean;
+  isEnabled: boolean;
+  isRunning: boolean;
+  exitStatus: number;
+  isSwitching: boolean;
+};
+
+export type Service = {
+  view(): Promise<ServiceView>;
+  reload(): Promise<void>;
+  turnOn(): Promise<void>;
+  turnOff(): Promise<void>;
+  restart(): Promise<void>;
+  restartIfRunning(): Promise<void>;
+  runSwitch(): Promise<void>;
+  remove(): Promise<void>;
+};
+
+const QUERY_MS = 12_000;
+// Shutdown alone can use the unit's full 30 seconds.
+const CHANGE_MS = 60_000;
+const SWITCH_MS = 5 * 60_000;
+
+export function systemdService(run: RunProgram): Service {
+  async function command(ms: number, ...args: string[]): Promise<void> {
+    const result = await run(["--user", ...args], ms);
+    if (result.code !== 0) throw new Error(`systemctl ${args[0]} failed.`);
+  }
+
+  const restart = () => command(CHANGE_MS, "restart", "mueue");
+  return {
+    view: () => view(run),
+    reload: () => command(CHANGE_MS, "daemon-reload"),
+    async turnOn() {
+      await command(CHANGE_MS, "enable", "mueue", "mueue-switch");
+      await command(CHANGE_MS, "start", "mueue");
+    },
+    turnOff: () => command(CHANGE_MS, "disable", "--now", "mueue"),
+    restart,
+    async restartIfRunning() {
+      if ((await view(run)).isRunning) await restart();
+    },
+    runSwitch: () => command(SWITCH_MS, "start", "mueue-switch"),
+    remove: () => command(CHANGE_MS, "disable", "--now", "mueue", "mueue-switch"),
+  };
+}
+
+async function view(run: RunProgram): Promise<ServiceView> {
+  const player = await show(run, "mueue", "LoadState,ActiveState,UnitFileState,ExecMainStatus");
+  const switching = await show(run, "mueue-switch", "ActiveState");
+  const status = Number(player.get("ExecMainStatus"));
+  return {
+    isInstalled: player.get("LoadState") === "loaded",
+    isEnabled: player.get("UnitFileState") === "enabled",
+    isRunning: player.get("ActiveState") === "active",
+    exitStatus: Number.isInteger(status) ? status : 0,
+    isSwitching: ["active", "activating"].includes(switching.get("ActiveState") ?? ""),
+  };
+}
+
+async function show(run: RunProgram, unit: string, properties: string) {
+  const { stdout } = await run(["--user", "show", unit, `--property=${properties}`], QUERY_MS);
+  const fields = new Map<string, string>();
+  for (const line of stdout.split("\n")) {
+    const [key, value] = line.split("=");
+    if (key && value) fields.set(key, value);
+  }
+  return fields;
+}

@@ -190,13 +190,19 @@ export async function openWhenProfileFree(options: {
       throw new Error("The player is stopping.");
     }
     const opened = Date.now();
-    const browser = openBrowser({
-      program: options.program,
-      profile: options.profile,
-      address: options.address,
-      screen,
-      ...(options.output === undefined ? {} : { output: options.output }),
-    });
+    let browser: OpenedBrowser;
+    try {
+      browser = openBrowser({
+        program: options.program,
+        profile: options.profile,
+        address: options.address,
+        screen,
+        ...(options.output === undefined ? {} : { output: options.output }),
+      });
+    } catch (error) {
+      screen.close();
+      throw error;
+    }
     options.onOpen(browser);
     if (!(await waitForExit(browser.child, options.earlyExitMs))) {
       await waitForProfile(options.profile, browser.child, options.profileMs, opened);

@@ -1,13 +1,14 @@
 import { chmod, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as v from "valibot";
+import { canUseOutput } from "./sound-outputs.ts";
 
 export type Settings = { output: string | null; turnedOnLingering: boolean };
 
 const DEFAULTS: Settings = { output: null, turnedOnLingering: false };
 const FILE = "settings.json";
 const shape = v.object({
-  output: v.nullable(v.string()),
+  output: v.nullable(v.pipe(v.string(), v.check(canUseOutput))),
   turnedOnLingering: v.boolean(),
 });
 

@@ -14,13 +14,14 @@ export async function writeStandInBrowser(
     readonly silentFile?: string;
     readonly aliveFile?: string;
     readonly breakFile?: string;
+    readonly playFile?: string;
   },
 ): Promise<string> {
   const path = join(folder, "stand-in-browser");
   const source = `#!/usr/bin/env node
 import { existsSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 const args = process.argv.slice(2);
-writeFileSync(${JSON.stringify(options.argsFile)}, JSON.stringify({
+writeFileSync(${JSON.stringify(options.argsFile)} + "." + process.pid + ".part", JSON.stringify({
   argv: args,
   execPath: process.argv[1],
   pid: process.pid,
@@ -28,6 +29,7 @@ writeFileSync(${JSON.stringify(options.argsFile)}, JSON.stringify({
   wayland: process.env.WAYLAND_DISPLAY,
   pulseSink: process.env.PULSE_SINK,
 }));
+renameSync(${JSON.stringify(options.argsFile)} + "." + process.pid + ".part", ${JSON.stringify(options.argsFile)});
 const dirFlag = args.find((arg) => arg.startsWith("--user-data-dir="));
 const dir = dirFlag === undefined ? "" : dirFlag.slice("--user-data-dir=".length);
 const busy = ${JSON.stringify(options.busyFile ?? "")};
@@ -79,7 +81,11 @@ if (${options.openPage === true ? "true" : "false"}) {
       if (line === undefined) continue;
       const call = JSON.parse(line.slice(5).trim());
       if (call.call === "close") process.exit(0);
-      if (call.call === "play") post({ type: "started", play: call.play });
+      if (call.call === "play") {
+        const file = ${JSON.stringify(options.playFile ?? "")};
+        if (file) writeFileSync(file, JSON.stringify(call));
+        post({ type: "started", play: call.play });
+      }
     }
   };
   const openStream = async () => {

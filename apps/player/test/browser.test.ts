@@ -2,9 +2,11 @@ import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import {
   chmod,
+  link,
   mkdir,
   mkdtemp,
   readFile,
+  rm,
   symlink,
   unlink,
   utimes,
@@ -31,13 +33,18 @@ import { until } from "./stand-in-server.ts";
 const SCREEN: Screen = { display: ":7", close: () => undefined };
 const children: { close: () => unknown }[] = [];
 
-afterEach(() => {
+const folders: string[] = [];
+
+afterEach(async () => {
   for (const child of children.splice(0)) child.close();
   vi.unstubAllEnvs();
+  for (const dir of folders.splice(0)) await rm(dir, { recursive: true, force: true });
 });
 
 async function folder(): Promise<string> {
-  return mkdtemp(join(tmpdir(), "lmq-browser-"));
+  const dir = await mkdtemp(join(tmpdir(), "lmq-browser-"));
+  folders.push(dir);
+  return dir;
 }
 
 /** The tests also run where Brave's snap is not installed. */
@@ -154,6 +161,26 @@ test("the argument list opens the address with its own profile and nothing that 
     "--ozone-platform=x11",
     "http://127.0.0.1:9/secret-part/",
   ]);
+});
+
+test("readers of the earlier argument record never see a partial replacement", async () => {
+  const dir = await folder();
+  const argsFile = join(dir, "args.json");
+  const earlier = join(dir, "earlier");
+  await writeFile(argsFile, "{}");
+  // A reader that already opened the file still sees this inode.
+  await link(argsFile, earlier);
+  const profile = join(dir, "profile");
+  const { child } = openBrowser({
+    program: await writeStandInBrowser(dir, { argsFile }),
+    profile,
+    address: "http://127.0.0.1:9/page/",
+    screen: SCREEN,
+  });
+  children.push({ close: () => child.kill("SIGKILL") });
+  await waitForProfile(profile, child, 3_000);
+  expect(await readFile(earlier, "utf8")).toBe("{}");
+  expect(JSON.parse(await readFile(argsFile, "utf8"))).toMatchObject({ pid: child.pid });
 });
 
 test("a browser that never writes its profile is refused", async () => {
@@ -299,6 +326,26 @@ test("a browser that cannot be started counts as stopped", async () => {
   await endBrowser(browser, () => undefined, 200, "/unused");
 });
 
+test("a screen opened for a browser that cannot start is closed", async () => {
+  const dir = await folder();
+  const closed: string[] = [];
+  await expect(
+    openWhenProfileFree({
+      program: await writeStandInBrowser(dir, { argsFile: join(dir, "args.json") }),
+      profile: join(dir, "profile"),
+      address: "http://127.0.0.1:9/page/",
+      output: "has\0nul",
+      openScreen: async () => ({ display: ":7", close: () => closed.push("screen") }),
+      earlyExitMs: 100,
+      retryForMs: 200,
+      profileMs: 200,
+      onOpen: () => undefined,
+      isEnding: () => false,
+    }),
+  ).rejects.toThrow();
+  expect(closed).toEqual(["screen"]);
+});
+
 test("a chosen output is given to the browser as PULSE_SINK", async () => {
   const dir = await folder();
   const argsFile = join(dir, "args.json");
@@ -359,8 +406,7 @@ test("startScreen gives the number Xvfb chose, and closes it", async () => {
 });
 
 test("an Xvfb that is there but may not run is not called missing", async () => {
-  const folder = await mkdtemp(join(tmpdir(), "lmq-screen-"));
-  const program = join(folder, "Xvfb");
+  const program = join(await folder(), "Xvfb");
   await writeFile(program, "", { mode: 0o600 });
   await expect(startScreen(program)).rejects.toThrow("Xvfb did not start.");
 });
