@@ -318,6 +318,17 @@ body{display:flex;flex-direction:column;min-height:0;height:100dvh;overflow:hidd
 .transport>:last-child{justify-self:start}
 .transport>.only{grid-column:2;justify-self:center}
 .sound{display:none}
+/* the sound opens like the skip button, away from pause, so nothing else moves */
+@media(min-width:1181px){
+ .transport>:first-child:not(.only){justify-self:stretch;display:flex;justify-content:flex-end}
+ .transport .volume{display:flex;align-items:center;gap:0;margin:0;width:64px;max-width:230px;height:64px;padding:0;border-radius:32px;overflow:hidden;background:#ffffff2e;cursor:pointer;transition:width .3s cubic-bezier(.2,.8,.3,1),background .2s}
+ .transport .volume svg{flex:none;margin-inline:20px 16px;width:24px;height:24px}
+ .transport .volume input{flex:1;width:0;min-width:0;margin-right:22px;opacity:0;transition:opacity .15s}
+ .transport .volume:has(:focus-visible){width:100%}
+ .transport .volume:has(:focus-visible) input{opacity:1}
+}
+@media(min-width:1181px) and (hover:hover){.transport .volume:hover{width:100%;background:#ffffff45;transition-delay:.12s}.transport .volume:hover input{opacity:1;transition-delay:.2s}}
+@media(min-width:1181px) and (hover:none){.transport .volume:focus-within{width:100%}.transport .volume:focus-within input{opacity:1}}
 /* dock */
 .dock{position:absolute;z-index:20;left:12px;top:12px;bottom:12px;width:64px;overflow:hidden;display:flex;flex-direction:column;gap:6px;padding:6px;border-radius:32px;background:var(--card);transition:width .3s cubic-bezier(.2,.8,.3,1),box-shadow .3s,background .6s}
 .dock a{text-decoration:none;color:inherit}
@@ -354,6 +365,14 @@ body{display:flex;flex-direction:column;min-height:0;height:100dvh;overflow:hidd
 .record .disc i::after{content:"";position:absolute;inset:0;margin:auto;width:5px;height:5px;border-radius:50%;background:#fff}
 .is-quiet-room .disc i{animation-play-state:paused!important}
 @keyframes turn{to{transform:rotate(1turn)}}
+/* with less room the sound is pressed, and its slider lies over the controls */
+@media(max-width:1180px){
+ .transport>:first-child:not(.only){justify-self:end}
+ .transport .volume{display:none}
+ .sound{display:inline-flex;width:64px;padding:0!important}
+ .transport.is-loud .volume{display:flex;position:absolute;z-index:2;inset:0;justify-self:stretch;background:var(--side);border-radius:36px;padding:0 20px;gap:14px}
+ .transport.is-loud .volume input{flex:1}
+}
 .phone{display:none}
 @media(prefers-reduced-motion:reduce){.disc i{animation:none!important}.record .disc{transition:none}}
 @media(min-width:861px) and (max-height:760px){.cover{max-height:34vh}.stage:has(.notice) .cover{max-height:22vh}.now{padding-block:18px}}
@@ -379,10 +398,6 @@ body{display:flex;flex-direction:column;min-height:0;height:100dvh;overflow:hidd
  .now .btn.big{width:72px;height:72px}
  .now .transport .btn:not(.big),.now .transport .opening{min-width:56px;width:auto;min-height:56px;border-radius:28px;padding:0}
  .now .transport .opening svg{margin-inline:17px}
- .transport .volume{display:none}
- .sound{display:inline-flex;width:56px}
- .transport.is-loud .volume{display:flex;position:absolute;z-index:2;inset:0;justify-self:stretch;background:var(--side);border-radius:36px;padding:0 20px;gap:14px}
- .transport.is-loud .volume input{flex:1}
  .col{display:block;padding:0}
  .list{overflow:visible;padding:8px 8px 20px}
  .list .head{display:flex}
