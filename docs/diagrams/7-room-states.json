@@ -218,10 +218,10 @@
     },
     {
       "dot": "amber",
-      "title": "In round 1",
+      "title": "When the speaker changes",
       "items": [
-        "These rules are built, not yet on Cloudflare.",
-        "Replacing or unpairing a player comes in round 2."
+        "The open room ends first, then the pairing changes.",
+        "A wrong pairing code ends nothing."
       ]
     }
   ]
