@@ -15,6 +15,11 @@ export function InstallLine({ environment, namedBy }: Props) {
   const { copying, press, forget } = useCopy(environment.copy);
   useAfterCopying(copying, box, environment.later, forget);
   const isCopied = copying?.isRefused === false;
+  const onCopy = () => {
+    // Emptied first, or a second refusal would leave the words unchanged and unheard.
+    if (copying?.isRefused) forget();
+    void press(line);
+  };
   return (
     <div class="install">
       {/* Takes the focus, so that the keyboard can scroll to the end of the line. */}
@@ -23,12 +28,13 @@ export function InstallLine({ environment, namedBy }: Props) {
       <div class="command" role="group" aria-labelledby={namedBy} tabIndex={0} ref={box}>
         <code>{line}</code>
       </div>
-      <button type="button" class="btn white" onClick={() => void press(line)}>
+      <button type="button" class="btn white" onClick={onCopy}>
         {isCopied ? "Copied" : "Copy"}
       </button>
       {/* A button's new words are not read out by themselves. */}
       <span class="spoken" role="status">
         {isCopied && "Copied"}
+        {copying?.isRefused && "Couldn't copy. The line is selected."}
       </span>
     </div>
   );

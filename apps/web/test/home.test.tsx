@@ -566,9 +566,19 @@ test("copying says so, and the words come back after 2 seconds", async () => {
 test("where copying is refused the line is selected", async () => {
   const page = await steps({ isCopyRefused: true });
   await page.click("Copy");
-  await until(() => window.getSelection()?.toString() === installLine());
+  const words = "Couldn't copy. The line is selected.";
+  await until(() => heard(page) === words);
+  expect(window.getSelection()?.toString()).toBe(installLine());
   expect(page.button("Copy")).toBeDefined();
-  expect(heard(page)).toBe("");
+  // A screen reader reads only what changes, so a second press empties the words first.
+  const said: (string | undefined)[] = [];
+  const watcher = new MutationObserver(() => said.push(heard(page)));
+  const options = { subtree: true, childList: true, characterData: true };
+  watcher.observe(page.root, options);
+  await page.click("Copy");
+  await until(() => said.at(-1) === words);
+  expect(said).toContain("");
+  watcher.disconnect();
 });
 
 test("a wrong pairing code is explained at its field", async () => {
