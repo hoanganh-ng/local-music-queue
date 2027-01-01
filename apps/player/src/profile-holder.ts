@@ -15,16 +15,18 @@ export async function endHolder(
   profile: string,
   systemctl = "systemctl",
   proc = "/proc",
+  limitMs = FREE_MS,
 ): Promise<void> {
   // Read once: a later holder may be a new browser that must be left alone.
   const holder = readHolder(profile, proc);
   if (holder === null || !holdsProfile(holder.cmdline, profile)) return;
+  // One clock for the command and the wait: a stuck systemctl must not hold the player.
+  const deadline = performance.now() + limitMs;
   const scope = snapScope(holder.pid, proc);
   if (scope === null) killProcess(holder.pid);
   // The snap's kill command exits with 1 even when the scope is gone.
-  else await run(systemctl, ["--user", "kill", "--signal=SIGKILL", scope]);
-  const started = Date.now();
-  while (Date.now() - started < FREE_MS) {
+  else await runUntil(systemctl, ["--user", "kill", "--signal=SIGKILL", scope], deadline);
+  while (performance.now() < deadline) {
     if (!isProfileInUse(profile, proc)) return;
     await delay(20);
   }
@@ -50,8 +52,11 @@ function holdsProfile(cmdline: string, profile: string): boolean {
   for (;;) {
     const at = cmdline.indexOf(flag, from);
     if (at === -1) return false;
+    const before = at === 0 ? undefined : cmdline[at - 1];
     const next = cmdline[at + flag.length];
-    if (next === undefined || next === " " || next === "\0") return true;
+    const begins = before === undefined || before === " " || before === "\0";
+    const ends = next === undefined || next === " " || next === "\0";
+    if (begins && ends) return true;
     from = at + 1;
   }
 }
@@ -77,11 +82,24 @@ function killProcess(pid: number): void {
   }
 }
 
-function run(program: string, args: readonly string[]): Promise<void> {
+function runUntil(program: string, args: readonly string[], deadline: number): Promise<void> {
   return new Promise((resolve) => {
     const child = spawn(program, [...args], { shell: false, stdio: "ignore" });
-    child.on("error", () => resolve());
-    child.on("exit", () => resolve());
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve();
+    };
+    child.on("error", done);
+    child.on("exit", done);
+    const timer = setTimeout(
+      () => {
+        child.kill("SIGKILL");
+      },
+      Math.max(0, deadline - performance.now()),
+    );
   });
 }
 

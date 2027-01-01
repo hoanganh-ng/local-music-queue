@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, symlink, unlink, writeFile } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
+import { chmod, mkdir, mkdtemp, readFile, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
@@ -7,13 +8,25 @@ import { endHolder, isProfileInUse } from "../src/profile-holder.ts";
 import { until } from "./stand-in-server.ts";
 
 const children: { close: () => unknown }[] = [];
+const folders: string[] = [];
 
-afterEach(() => {
+afterEach(async () => {
   for (const child of children.splice(0)) child.close();
+  for (const dir of folders.splice(0)) await rm(dir, { recursive: true, force: true });
 });
 
 async function folder(): Promise<string> {
-  return mkdtemp(join(tmpdir(), "lmq-holder-"));
+  const dir = await mkdtemp(join(tmpdir(), "lmq-holder-"));
+  folders.push(dir);
+  return dir;
+}
+
+async function idlePid(): Promise<number> {
+  const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"]);
+  children.push({ close: () => child.kill("SIGKILL") });
+  const pid = child.pid;
+  if (pid === undefined) throw new Error("No child");
+  return pid;
 }
 
 function isRunning(pid: number): boolean {
@@ -51,17 +64,28 @@ async function fakeProc(
 
 async function standInSystemctl(
   dir: string,
-  options: { readonly log: string; readonly free?: string; readonly code?: number },
+  options: {
+    readonly log: string;
+    readonly free?: string;
+    readonly code?: number;
+    readonly stallPid?: string;
+  },
 ): Promise<string> {
   const path = join(dir, "systemctl");
   const source = `#!/usr/bin/env node
 import { unlinkSync, writeFileSync } from "node:fs";
 writeFileSync(${JSON.stringify(options.log)}, JSON.stringify(process.argv.slice(2)));
-const free = ${JSON.stringify(options.free ?? "")};
-if (free !== "") {
-  try { unlinkSync(free); } catch {}
+const stallPid = ${JSON.stringify(options.stallPid ?? "")};
+if (stallPid !== "") {
+  writeFileSync(stallPid, String(process.pid));
+  setInterval(() => {}, 1000);
+} else {
+  const free = ${JSON.stringify(options.free ?? "")};
+  if (free !== "") {
+    try { unlinkSync(free); } catch {}
+  }
+  process.exit(${options.code ?? 0});
 }
-process.exit(${options.code ?? 0});
 `;
   await writeFile(path, source);
   await chmod(path, 0o755);
@@ -84,7 +108,7 @@ const SNAP_CGROUP = `0::/user.slice/user-1000.slice/user@1000.service/app.slice/
 test("a holder in a snap scope is ended through its scope", async () => {
   const dir = await folder();
   const profile = join(dir, "profile");
-  const pid = 424_242;
+  const pid = await idlePid();
   await mkdir(profile);
   await symlink(`machine-${pid}`, join(profile, "SingletonLock"));
   const proc = await fakeProc(
@@ -106,6 +130,8 @@ test("a holder in a snap scope is ended through its scope", async () => {
     SNAP_SCOPE,
   ]);
   expect(isProfileInUse(profile, proc)).toBe(false);
+  // A missed scope must not fall through to a signal of this process number.
+  expect(isRunning(pid)).toBe(true);
 });
 
 test("a holder outside a snap is killed", async () => {
@@ -158,7 +184,7 @@ test("a browser with another profile is never ended", async () => {
 test("a scope command that exits with 1 counts as done once the profile is free", async () => {
   const dir = await folder();
   const profile = join(dir, "profile");
-  const pid = 424_243;
+  const pid = await idlePid();
   await mkdir(profile);
   await symlink(`machine-${pid}`, join(profile, "SingletonLock"));
   const proc = await fakeProc(
@@ -175,4 +201,61 @@ test("a scope command that exits with 1 counts as done once the profile is free"
   });
   await expect(endHolder(profile, systemctl, proc)).resolves.toBeUndefined();
   expect(isProfileInUse(profile, proc)).toBe(false);
+  expect(isRunning(pid)).toBe(true);
+});
+
+test("an option that does not begin an argument does not hold the profile", async () => {
+  const dir = await folder();
+  const profile = join(dir, "profile");
+  await mkdir(profile);
+  const cases = [
+    `brave\0--note=--user-data-dir=${profile}\0`,
+    `brave\0--user-data-dir=${profile}-dev\0`,
+    `brave --note=--user-data-dir=${profile}`,
+    `brave --user-data-dir=${profile}-dev --no-first-run`,
+  ];
+  for (const cmdline of cases) {
+    const pid = await idlePid();
+    await pointLock(profile, pid);
+    const proc = await fakeProc(dir, pid, cmdline, "0::/user.slice/user-1000.slice\n");
+    expect(isProfileInUse(profile, proc)).toBe(false);
+    const log = join(dir, `systemctl-${pid}.json`);
+    const systemctl = await standInSystemctl(dir, { log });
+    await endHolder(profile, systemctl, proc);
+    expect(isRunning(pid)).toBe(true);
+    await expect(readFile(log, "utf8")).rejects.toThrow();
+  }
+});
+
+test("a stalled scope command is ended at the deadline", { timeout: 3_000 }, async () => {
+  const dir = await folder();
+  const profile = join(dir, "profile");
+  const pid = await idlePid();
+  await mkdir(profile);
+  await symlink(`machine-${pid}`, join(profile, "SingletonLock"));
+  const proc = await fakeProc(
+    dir,
+    pid,
+    `/snap/brave/1/opt/brave.com/brave/brave --user-data-dir=${profile} --no-first-run`,
+    SNAP_CGROUP,
+  );
+  const log = join(dir, "systemctl.json");
+  const stallPidFile = join(dir, "systemctl.pid");
+  const systemctl = await standInSystemctl(dir, { log, stallPid: stallPidFile });
+  const ending = endHolder(profile, systemctl, proc, 300);
+  await until(() => existsSync(stallPidFile));
+  const stallPid = Number(readFileSync(stallPidFile, "utf8"));
+  children.push({
+    close: () => {
+      try {
+        process.kill(stallPid, "SIGKILL");
+      } catch {
+        // The deadline already ended it.
+      }
+    },
+  });
+  await expect(ending).rejects.toThrow("The browser could not be closed.");
+  await until(() => !isRunning(stallPid));
+  expect(isProfileInUse(profile, proc)).toBe(true);
+  expect(isRunning(pid)).toBe(true);
 });

@@ -25,6 +25,8 @@ export async function startPlayer(
     print?: (text: string) => void;
     exit?: (code: number) => void;
     limits?: Partial<PlayerLimits>;
+    systemctl?: string;
+    proc?: string;
     onState?: (state: PlayerState) => void;
   } = {},
 ): Promise<{
@@ -60,13 +62,11 @@ export async function startPlayer(
     limits,
     browser: options.browser || process.env.MUSIC_QUEUE_BROWSER,
     address: server.address,
+    systemctl: options.systemctl,
+    proc: options.proc,
     server,
-    onPage: () => {
-      tell();
-    },
-    onEnding: () => {
-      options.onState?.({ isReady: false, cloud });
-    },
+    onPage: () => tell(),
+    onEnding: () => options.onState?.({ isReady: false, cloud }),
     onPageReady: () => {
       const player = connectCloud({
         address: options.address || process.env.MUSIC_QUEUE_ADDRESS || DEFAULT_ADDRESS,

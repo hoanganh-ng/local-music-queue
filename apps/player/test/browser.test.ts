@@ -40,6 +40,15 @@ async function folder(): Promise<string> {
   return mkdtemp(join(tmpdir(), "lmq-browser-"));
 }
 
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** The tests also run where Brave's snap is not installed. */
 const isInstalled = (path: string) => path === "/snap/bin/brave" || !path.startsWith("/nowhere/");
 
@@ -424,11 +433,16 @@ test("a frozen older copy is ended before the new one opens", async () => {
     program,
     profile,
     address: "http://127.0.0.1:9/page/",
-    openScreen: async () => SCREEN,
+    openScreen: async () => {
+      // The stand-in writes Local State without the lock, so this must be checked before it starts.
+      expect(isProfileInUse(profile)).toBe(false);
+      return SCREEN;
+    },
     earlyExitMs: 100,
     retryForMs: 300,
     profileMs: 1_000,
     onOpen: ({ child }) => {
+      expect(isProfileInUse(profile)).toBe(false);
       children.push({ close: () => child.kill("SIGKILL") });
     },
     isEnding: () => false,

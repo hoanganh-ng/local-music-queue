@@ -19,6 +19,7 @@ export const DEFAULT_LIMITS = {
   earlyExitMs: 5_000,
   retryForMs: 15_000,
   closeMs: 5_000,
+  holderMs: 5_000,
 };
 
 export type PlayerLimits = typeof DEFAULT_LIMITS;
@@ -30,6 +31,8 @@ export type SessionOptions = {
   limits: PlayerLimits;
   browser: string | undefined;
   address: string;
+  systemctl?: string | undefined;
+  proc?: string | undefined;
   server: Awaited<ReturnType<typeof startSoundServer>>;
   onPageReady: () => void;
   onPage?: (isReady: boolean) => void;
@@ -98,6 +101,8 @@ export class Session {
       address: this.#options.address,
       openScreen: () => startScreen(),
       ...this.#options.limits,
+      systemctl: this.#options.systemctl,
+      proc: this.#options.proc,
       onOpen: (opened) => {
         this.#browser = opened;
       },
@@ -147,7 +152,15 @@ export class Session {
     this.#player?.stop();
     const { server, limits } = this.#options;
     if (this.#browser !== null && this.#profile !== null) {
-      await endBrowser(this.#browser, () => server.closePage(), limits.closeMs, this.#profile);
+      await endBrowser(
+        this.#browser,
+        () => server.closePage(),
+        limits.closeMs,
+        this.#profile,
+        limits.holderMs,
+        this.#options.systemctl,
+        this.#options.proc,
+      );
     }
     this.#browser = null;
     server.close();

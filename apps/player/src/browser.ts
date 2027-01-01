@@ -121,6 +121,9 @@ export async function endBrowser(
   closePage: () => void,
   limitMs: number,
   profile: string,
+  holderMs = 5_000,
+  systemctl = "systemctl",
+  proc = "/proc",
 ): Promise<void> {
   closePage();
   const hasClosed = await waitForExit(child, limitMs);
@@ -131,7 +134,7 @@ export async function endBrowser(
   }
   // A snap ignores signals to its processes; ending the holder is what frees the profile.
   // If even that fails, this program must still end: the next start tries again, and says so.
-  await endHolder(profile).catch(() => undefined);
+  await endHolder(profile, systemctl, proc, holderMs).catch(() => undefined);
 }
 
 export async function waitForProfile(
@@ -160,16 +163,23 @@ export async function openWhenProfileFree(options: {
   earlyExitMs: number;
   retryForMs: number;
   profileMs: number;
+  holderMs?: number;
+  systemctl?: string | undefined;
+  proc?: string | undefined;
   onOpen: (browser: OpenedBrowser) => void;
   isEnding: () => boolean;
 }): Promise<OpenedBrowser> {
   const deadline = Date.now() + options.retryForMs;
   for (;;) {
-    while (isProfileInUse(options.profile) && Date.now() < deadline && !options.isEnding()) {
+    while (
+      isProfileInUse(options.profile, options.proc) &&
+      Date.now() < deadline &&
+      !options.isEnding()
+    ) {
       await delay(REOPEN_MS);
     }
     if (options.isEnding()) throw new Error("The player is stopping.");
-    await endHolder(options.profile);
+    await endHolder(options.profile, options.systemctl, options.proc, options.holderMs);
     const screen = await options.openScreen();
     if (options.isEnding()) {
       screen.close();

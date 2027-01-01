@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, unlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -570,6 +570,7 @@ test("each reason ends with its own code", { timeout: 20_000 }, async () => {
     openPage: true,
   });
   const replaced: number[] = [];
+  const socketsBeforeOlder = server.sockets.length;
   const older = await startPlayer({
     home: replacedHome,
     address: server.address,
@@ -581,7 +582,9 @@ test("each reason ends with its own code", { timeout: 20_000 }, async () => {
     limits,
   });
   stops.push(() => older.stop());
-  await until(() => (server?.sockets.length ?? 0) >= 1 && older.browserPid() !== null);
+  await until(
+    () => (server?.sockets.length ?? 0) > socketsBeforeOlder && older.browserPid() !== null,
+  );
   const olderSockets = server.sockets.length;
   const newer = await startPlayer({
     home: replacedHome,
@@ -666,6 +669,78 @@ test("an Xvfb that fails to start ends with code 1", async () => {
   stops.push(() => player.stop());
   await until(() => codes.length === 1);
   expect(codes).toEqual([1]);
+});
+
+test("an outdated player ends with code 20 when the holder cannot be closed", {
+  timeout: 10_000,
+}, async () => {
+  server = await startStandIn();
+  const home = await homeWithYtDlp();
+  const argsFile = join(home, "args.json");
+  const browser = await writeStandInBrowser(home, { argsFile, openPage: true });
+  const profile = join(home, ".local/share/local-music-queue/browser");
+  const holder = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"]);
+  stops.push(async () => {
+    holder.kill("SIGKILL");
+  });
+  const holderPid = holder.pid;
+  if (holderPid === undefined) throw new Error("No holder");
+  const proc = join(home, "proc");
+  const processDir = join(proc, String(holderPid));
+  await mkdir(processDir, { recursive: true });
+  await writeFile(
+    join(processDir, "cmdline"),
+    `/snap/brave/1/opt/brave.com/brave/brave --user-data-dir=${profile} --no-first-run`,
+  );
+  await writeFile(
+    join(processDir, "cgroup"),
+    "0::/user.slice/user-1000.slice/user@1000.service/app.slice/snap.brave.brave-1a2b3c4d-5e6f.scope\n",
+  );
+  const log = join(home, "systemctl.json");
+  const stallPidFile = join(home, "systemctl.pid");
+  const systemctl = join(home, "systemctl");
+  await writeFile(
+    systemctl,
+    `#!/usr/bin/env node
+import { writeFileSync } from "node:fs";
+writeFileSync(${JSON.stringify(log)}, JSON.stringify(process.argv.slice(2)));
+writeFileSync(${JSON.stringify(stallPidFile)}, String(process.pid));
+setInterval(() => {}, 1000);
+`,
+  );
+  await chmod(systemctl, 0o755);
+  const codes: number[] = [];
+  const player = await startPlayer({
+    home,
+    address: server.address,
+    browser,
+    print: () => undefined,
+    exit: (code) => {
+      codes.push(code);
+    },
+    limits: { ...limits, holderMs: 300 },
+    systemctl,
+    proc,
+  });
+  stops.push(() => player.stop());
+  await until(() => (server?.sockets.length ?? 0) === 1);
+  server.sockets[0]?.send(JSON.stringify({ type: "waiting" }));
+  await mkdir(profile, { recursive: true });
+  await symlink(`machine-${holderPid}`, join(profile, "SingletonLock"));
+  server.sockets[0]?.close(4005, "outdated");
+  await until(() => existsSync(stallPidFile));
+  const stallPid = Number(readFileSync(stallPidFile, "utf8"));
+  stops.push(async () => {
+    try {
+      process.kill(stallPid, "SIGKILL");
+    } catch {
+      // The deadline already ended it.
+    }
+  });
+  await until(() => codes.length === 1, 4_000);
+  expect(codes).toEqual([20]);
+  await until(() => !isRunning(stallPid));
+  expect(isRunning(holderPid)).toBe(true);
 });
 
 test("a page that never connects ends the player with code 1", async () => {
