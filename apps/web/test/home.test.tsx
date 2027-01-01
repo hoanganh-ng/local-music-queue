@@ -515,6 +515,62 @@ test("pairing a player offers Start room", async () => {
   expect(page.bodies).toEqual([{ code: "ABCD2345" }]);
 });
 
+const installLine = () => `curl -fsSL ${window.location.origin}/install.sh | bash`;
+const lineBox = (page: Tab) => page.root.querySelector<HTMLElement>(".mine .command");
+const heard = (page: Tab) => page.root.querySelector('.install [role="status"]')?.textContent;
+
+async function steps(browser: Parameters<typeof tab>[2] = {}) {
+  const page = tab("/", { "GET /api/speaker": unpaired }, browser);
+  await until(() => page.button("Copy") !== undefined);
+  return page;
+}
+
+test("the install line names this site", async () => {
+  const page = await steps();
+  expect(lineBox(page)?.textContent).toBe(installLine());
+  // It scrolls where it is long, so the keyboard has to reach it.
+  expect(lineBox(page)?.tabIndex).toBe(0);
+  const [first, second] = [...page.root.querySelectorAll(".mine li p")];
+  expect(first?.textContent).toBe("Install the player on the Linux computer beside your speaker.");
+  expect(second?.textContent).toBe("It shows a pairing code. Later, mueue status shows it again.");
+  expect(second?.querySelector("code")?.textContent).toBe("mueue status");
+});
+
+test("connecting another speaker shows the install line too", async () => {
+  const page = tab("/", { "GET /api/speaker": [200, { ...ready[1], pairing: "pairing-1" }] });
+  await page.click("Use another speaker");
+  await page.click("Continue", "dialog");
+  await until(() => page.button("Copy") !== undefined);
+  expect(lineBox(page)?.textContent).toBe(installLine());
+});
+
+test("copying says so, and the words come back after 2 seconds", async () => {
+  const page = await steps();
+  expect(heard(page)).toBe("");
+  await page.click("Copy");
+  await until(() => page.button("Copied") !== undefined);
+  expect(page.copied).toEqual([installLine()]);
+  expect(heard(page)).toBe("Copied");
+  page.clock.advance(1500);
+  await page.click("Copied");
+  await settled();
+  // The second press starts the 2 seconds again.
+  page.clock.advance(1999);
+  await settled();
+  expect(page.button("Copied")).toBeDefined();
+  page.clock.advance(1);
+  await until(() => page.button("Copy") !== undefined);
+  expect(heard(page)).toBe("");
+});
+
+test("where copying is refused the line is selected", async () => {
+  const page = await steps({ isCopyRefused: true });
+  await page.click("Copy");
+  await until(() => window.getSelection()?.toString() === installLine());
+  expect(page.button("Copy")).toBeDefined();
+  expect(heard(page)).toBe("");
+});
+
 test("a wrong pairing code is explained at its field", async () => {
   const page = tab("/", {
     "GET /api/speaker": unpaired,

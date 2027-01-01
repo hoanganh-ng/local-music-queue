@@ -1,0 +1,33 @@
+/* Home's line that installs the player, in the first of the steps. */
+
+/* In the words' column, under them, and not under the number. */
+.mine li .install {
+  display: grid;
+  grid-column: 2;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--gap-8);
+  /* Ends where the pairing field does: its 470, less the number and the space after it. */
+  max-width: calc(470px - 36px - var(--gap-12));
+}
+
+/* The line is long, so it scrolls here and never widens the page. */
+.command {
+  justify-self: stretch;
+  overflow-x: auto;
+  padding: var(--gap-12) var(--gap-16);
+  border: 2px solid var(--edge);
+  border-radius: 16px;
+  background: var(--field);
+  white-space: nowrap;
+}
+
+.mine code {
+  font-family: ui-monospace, "Ubuntu Mono", "DejaVu Sans Mono", monospace;
+  font-size: 15px;
+}
+
+/* Never broken between its two words. */
+.mine li p code {
+  white-space: nowrap;
+}
