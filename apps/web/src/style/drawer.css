@@ -1,0 +1,101 @@
+/* A phone's activity: a tab on the right edge, and the drawer behind it. */
+
+/* The button is exactly what is painted: what shows beside it belongs to the queue. It stands
+   above the queue's rows and buttons, also while they slide, are pressed or are off. */
+.pull {
+  position: fixed;
+  top: 27%;
+  right: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 76px;
+  padding: 0;
+  border: 0;
+  border-radius: 18px 0 0 18px;
+  background: var(--act);
+  color: var(--on);
+  box-shadow: 0 2px 14px var(--lift);
+  /* The pull is ours, not the browser's. */
+  touch-action: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pull[hidden] {
+  display: none;
+}
+
+.pull .icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* It ends where the tab does, short of a queue button's icon, which is further out than in the
+   mockup. Its ring is a border, which takes presses as a shadow would not. */
+.pull .new {
+  position: absolute;
+  top: -6px;
+  left: 0;
+  width: 17px;
+  height: 17px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+/* The song's name, when it takes the focus that the tab would, with room for its ring. */
+.now h1 {
+  scroll-margin-block: var(--gap-8);
+}
+
+dialog.drawer {
+  width: min(360px, calc(100vw - 44px));
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) 0;
+  border-radius: 30px 0 0 30px;
+  background: var(--card);
+  /* A pull with the mouse selects nothing. */
+  user-select: none;
+}
+
+dialog.drawer[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A finger scrolls the chat up and down, and sideways pulls the drawer. The chat scrolls by
+   itself, so it needs to be told as well. */
+.drawer,
+.drawer * {
+  touch-action: pan-y pinch-zoom;
+}
+
+.drawer header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--gap-12);
+  padding: var(--gap-12) var(--gap-12) var(--gap-8) var(--gap-16);
+}
+
+.drawer header > .icon {
+  width: 24px;
+  height: 24px;
+}
+
+.drawer header h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 24px;
+}
+
+.drawer .chat-frame,
+.drawer .chat {
+  border-radius: 0 0 0 30px;
+}

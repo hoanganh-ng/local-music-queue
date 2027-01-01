@@ -2,6 +2,7 @@ import { useRef, useState } from "preact/hooks";
 import type { Environment } from "./environment.ts";
 import { Icon } from "./icon.tsx";
 import type { RoomConnection } from "./room-connection.ts";
+import { useSoundBox } from "./use-sound-box.ts";
 
 // A held arrow key makes a change at every step, and the room needs only the last one.
 const restMs = 300;
@@ -15,32 +16,47 @@ type Props = {
 
 export function Volume({ connection, volume, isAway, later }: Props) {
   const { shown, isMoving, move, choose, letGo } = useOwnValue(connection, volume, later);
+  const { box, opener, slider, isOpen, boxProps, buttonProps, hold } = useSoundBox();
   // A move that began before the connection was lost is still the person's wish.
   const isRefused = () => isAway && !isMoving();
   return (
-    <label class="volume">
-      <Icon name="sound" />
-      <input
-        type="range"
-        min="0"
-        max="100"
-        aria-label="Volume"
-        // Never `disabled`, which would drop the focus.
-        aria-disabled={isAway || undefined}
-        value={shown}
-        style={{ "--at": `${shown}%` }}
-        onInput={(e) => {
-          // A range cannot be made read-only, so a move is put back.
-          if (isRefused()) e.currentTarget.value = String(shown);
-          else move(e.currentTarget.valueAsNumber);
-        }}
-        onChange={(e) => {
-          if (!isRefused()) choose(e.currentTarget.valueAsNumber);
-        }}
-        onPointerUp={(e) => letGo(e.currentTarget.valueAsNumber)}
-        onPointerCancel={(e) => letGo(e.currentTarget.valueAsNumber)}
-      />
-    </label>
+    <div class="sound">
+      <div class={isOpen ? "sound-box is-open" : "sound-box"} ref={box} {...boxProps}>
+        <button
+          type="button"
+          class="btn speaker"
+          aria-label="Volume"
+          title="Volume"
+          aria-expanded={isOpen}
+          ref={opener}
+          {...buttonProps}
+        >
+          <Icon name="sound" />
+        </button>
+        <input
+          ref={slider}
+          onPointerDown={hold}
+          type="range"
+          min="0"
+          max="100"
+          aria-label="Volume"
+          // Never `disabled`, which would drop the focus.
+          aria-disabled={isAway || undefined}
+          value={shown}
+          style={{ "--at": `${shown}%` }}
+          onInput={(e) => {
+            // A range cannot be made read-only, so a move is put back.
+            if (isRefused()) e.currentTarget.value = String(shown);
+            else move(e.currentTarget.valueAsNumber);
+          }}
+          onChange={(e) => {
+            if (!isRefused()) choose(e.currentTarget.valueAsNumber);
+          }}
+          onPointerUp={(e) => letGo(e.currentTarget.valueAsNumber)}
+          onPointerCancel={(e) => letGo(e.currentTarget.valueAsNumber)}
+        />
+      </div>
+    </div>
   );
 }
 

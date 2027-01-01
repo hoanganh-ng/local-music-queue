@@ -1,0 +1,175 @@
+/* The chat: people on the sides, the room in the middle, the newest at the bottom. */
+.chat-frame {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 26px;
+  background: var(--card);
+}
+
+.chat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  /* The page keeps the reader's place itself: not every browser would. */
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  padding: var(--gap-4) var(--gap-16) var(--gap-16);
+  border-radius: 26px;
+  background: var(--card);
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+
+/* Drawn inside, or the panel would cut it. */
+.chat:focus-visible {
+  outline-offset: -3px;
+}
+
+/* A few lines stand at the bottom. */
+.chat-content {
+  flex: none;
+  margin-top: auto;
+}
+
+.chat ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-8);
+  padding: 0;
+  list-style: none;
+}
+
+.chat li {
+  /* What is hidden for the eye is measured from here, and cannot stretch the chat. */
+  position: relative;
+  overflow-wrap: anywhere;
+}
+
+.chat time {
+  display: block;
+  grid-column: 1 / -1;
+  justify-self: center;
+  margin-top: var(--gap-8);
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.chat .told {
+  color: var(--soft);
+  font-size: 15px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.told p {
+  max-width: 84%;
+  margin-inline: auto;
+  padding: var(--gap-4) 0;
+}
+
+/* As wide as the chat, so that a time above it stands in the chat's middle. */
+.says {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  column-gap: var(--gap-8);
+}
+
+.says .who {
+  grid-column: 2;
+  padding-left: var(--gap-16);
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.face {
+  display: grid;
+  grid-column: 1;
+  place-items: center;
+  align-self: end;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: oklch(var(--face-lightness) var(--face-strength) var(--face-hue));
+  color: var(--white-field);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.bubble {
+  display: flex;
+  grid-column: 2;
+  justify-self: start;
+  align-items: center;
+  gap: var(--gap-12);
+  min-width: 0;
+  max-width: 84%;
+  min-height: 44px;
+  padding: var(--gap-8) var(--gap-16);
+  border-radius: 22px 22px 22px 6px;
+  background: var(--bg);
+  line-height: 20px;
+}
+
+.bubble:has(.song-picture) {
+  padding-left: var(--gap-8);
+}
+
+.bubble > span:last-child {
+  min-width: 0;
+}
+
+.bubble .song-picture {
+  width: 72px;
+  height: 40px;
+  border-radius: 10px;
+}
+
+.says.is-mine {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.says.is-mine .bubble {
+  grid-column: 1;
+  justify-self: end;
+  border-radius: 22px 22px 6px;
+  background: var(--act);
+  color: var(--on);
+}
+
+.older {
+  display: flex;
+  padding-top: var(--gap-4);
+  margin-bottom: var(--gap-8);
+}
+
+/* Older lines arrive under the reader's lines, not over them, which leaves the button far above.
+   With the keyboard's focus it leaves the scrolling area for a strip of its own above it, so that
+   no line can lie under it. The strip is as high as the room the button takes among the lines:
+   4 + 52 + 8. So no line moves when the one becomes the other.
+   Nothing between the button and the frame may be positioned. */
+.chat-frame:has(.older :focus-visible) > .chat {
+  /* Off the scale: 52 is the button's height. */
+  margin-top: calc(var(--gap-4) + 52px + var(--gap-8));
+}
+
+.chat-frame .older:has(:focus-visible) {
+  position: absolute;
+  top: 0;
+  right: var(--gap-16);
+  left: var(--gap-16);
+}
+
+/* Its icon in the middle, and it opens to the right, so that nothing moves under the mouse. */
+.older .btn {
+  /* Off the scale: half of the button's 52, which puts its icon in the middle. */
+  margin-left: calc(50% - 26px);
+  background: var(--bg);
+}

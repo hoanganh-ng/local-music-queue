@@ -233,7 +233,7 @@ test("new log lines go to members' pages only, with names instead of IDs", async
     work.log(work.room.arrive(ann, work.now));
     return { ok: true };
   });
-  const line = { cursor: 2, at: w.now, event: { type: "joined", person: "Ann" } };
+  const line = { cursor: 2, at: w.now, event: { type: "joined", person: "Ann", isMine: false } };
   expect(w.sent).toEqual([{ to: ownerTab, message: { type: "log", lines: [line] } }]);
 });
 test("waking a room that is gone does not bring it back", async () => {

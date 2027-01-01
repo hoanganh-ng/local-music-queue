@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import type { LogLine } from "@lmq/protocol/log-line.ts";
 import { afterEach, expect, test, vi } from "vitest";
 import { wordsFor } from "../src/wording.ts";
 import { play, roomView, type StandInSocket, song, until, video } from "./stand-ins.ts";
@@ -8,6 +9,7 @@ const joined: Record<string, Answer> = { "POST /api/join": [200, { room: "room-1
 const link = "https://youtu.be/A1b2C3d4E_5";
 
 afterEach(() => {
+  resize(1024);
   document.documentElement.removeAttribute("style");
   vi.restoreAllMocks();
 });
@@ -374,7 +376,7 @@ test("a queue that had the focus hands it to the field", async () => {
   await found(page, socket);
   await page.click("Add");
   await page.click("Close");
-  page.button("End room")?.focus();
+  queueTab(page).focus();
   answerAdd(socket, "live-stream");
   await until(() => list(page)?.inert === true);
   expect(document.activeElement).toBe(field(page));
@@ -427,7 +429,7 @@ test("a late refusal opens the panel and the field takes the focus while adding 
   await page.click("Close");
   show(socket, { ...owner, isSpeakerOnline: false });
   await until(() => field(page)?.placeholder === "Not available right now");
-  page.button("End room")?.focus();
+  queueTab(page).focus();
   answerAdd(socket, "player-offline");
   await until(() => list(page)?.inert === true);
   expect(document.activeElement).toBe(field(page));
@@ -441,7 +443,7 @@ test("the current song says what it is and who added it", async () => {
   expect(one(page, ".haze")?.getAttribute("src")).toContain("mqdefault");
   expect(one(page, ".haze")?.getAttribute("aria-hidden")).toBe("true");
   expect(texts(page, "h1")).toHaveLength(1);
-  expect(texts(page, ".list h2")).toEqual(["Up next"]);
+  expect(queueTab(page).getAttribute("aria-selected")).toBe("true");
 });
 
 test("progress moves with the song and stands still while starting", async () => {
@@ -842,7 +844,7 @@ test("removing the last song puts the focus on the heading", async () => {
   show(socket, arranging);
   reply(socket, command);
   await until(() => said(page) === "Removed Alpha.");
-  expect(document.activeElement?.textContent).toBe("Up next");
+  expect(document.activeElement).toBe(queueTab(page));
 });
 
 test("the owner moves a song with the arrows, and the focus stays on the arrow", async () => {
@@ -941,7 +943,7 @@ test("the focus stays in the list when someone else removes the row", async () =
   // A lone song has no arrows.
   show(socket, { ...arranging, waiting: [alpha] });
   await until(() => queue(page).length === 1);
-  expect(document.activeElement?.textContent).toBe("Up next");
+  expect(document.activeElement).toBe(queueTab(page));
 });
 
 test("a focus outside the queue is left where it is", async () => {
@@ -1307,14 +1309,15 @@ test("playback cannot be controlled while the connection is lost", async () => {
     volume: 80,
     isSpeakerOnline: false,
   });
-  const names = ["Pause", "Skip", "Volume"];
-  const offNow = () => controlNames(page).map((name) => off(page, name ?? ""));
+  // The sound's button, then its slider, stand before pause.
+  const names = ["Volume", "Volume", "Pause", "Skip"];
+  const offNow = () => ["Pause", "Skip"].map((name) => off(page, name));
   const volumeOff = () => slider(page)?.getAttribute("aria-disabled");
-  expect([...offNow().slice(0, 2), volumeOff()]).toEqual([null, null, null]);
+  expect([...offNow(), volumeOff()]).toEqual([null, null, null]);
   socket.drop();
   await until(() => volumeOff() === "true");
   expect(controlNames(page)).toEqual(names);
-  expect(offNow().slice(0, 2)).toEqual(["true", "true"]);
+  expect(offNow()).toEqual(["true", "true"]);
   named(page, "Pause")?.click();
   named(page, "Skip")?.click();
   slide(page, 10);
@@ -1769,7 +1772,7 @@ test.each([
     const remove = named(page, "Remove Alpha") as HTMLElement;
     remove.focus();
     vi.spyOn(remove, "matches").mockImplementation((s) => s === ":focus-visible" && isRinged);
-    const title = one(page, ".list h2") as HTMLElement;
+    const title = queueTab(page);
     const focus = vi.spyOn(title, "focus");
     show(socket, arranging);
     await until(() => queue(page).length === 0);
@@ -1898,4 +1901,1626 @@ test("the switch cannot be used while the connection is lost", async () => {
   again.accept("person-1", roomView(followed));
   await until(() => switcher(page)?.getAttribute("aria-disabled") === null);
   expect(again.actions).toEqual([]);
+});
+
+/** The tests' window starts as wide as a laptop's. */
+function resize(width: number) {
+  const { happyDOM } = window as unknown as {
+    happyDOM: { setViewport: (size: { width: number; height: number }) => void };
+  };
+  happyDOM.setViewport({ width, height: 768 });
+}
+
+const hosting = {
+  role: "owner",
+  actions: ["search", "add-song", "skip-directly", "control-playback", "end-room"],
+};
+const dock = (page: Tab) => one(page, "nav.dock");
+const header = (page: Tab) => one(page, "header.phone");
+const menu = (page: Tab) => one(page, ".menu");
+const namesIn = (inside: HTMLElement | null) =>
+  [...(inside?.querySelectorAll("a, button") ?? [])].map(
+    (each) =>
+      each.getAttribute("aria-label") ??
+      each.querySelector("[aria-label]")?.getAttribute("aria-label") ??
+      each.textContent,
+  );
+const dots = (page: Tab) => named(page, "More") as HTMLButtonElement;
+const dialogHeading = (page: Tab) => one(page, "dialog[open] h2")?.textContent;
+
+async function openMenu(page: Tab) {
+  dots(page).focus();
+  dots(page).click();
+  await until(() => menu(page) !== null && menu(page)?.contains(document.activeElement) === true);
+}
+
+test("a laptop has the dock with Home, Invite and, for the owner, End room", async () => {
+  const { page, socket } = await room(hosting);
+  expect(header(page)).toBeNull();
+  expect(namesIn(dock(page))).toEqual(["Mueue", "Invite", "End room"]);
+  expect(dock(page)?.querySelector("a")?.getAttribute("href")).toBe("/");
+  await page.click("End room");
+  await until(() => dialogHeading(page) === "End this room?");
+  await page.click("Keep the room", "dialog");
+  await page.click("Invite");
+  await until(() => dialogHeading(page) === "Invite people");
+  await page.click("Close");
+  show(socket, {});
+  await until(() => named(page, "End room") === undefined);
+  expect(namesIn(dock(page))).toEqual(["Mueue", "Invite"]);
+});
+
+test("a phone has the same in the menu, and a guest no End room", async () => {
+  resize(390);
+  const { page, socket } = await room(hosting);
+  expect(dock(page)).toBeNull();
+  expect(header(page)?.querySelector("a")?.getAttribute("href")).toBe("/");
+  expect(menu(page)).toBeNull();
+  expect(named(page, "Invite people")).toBeUndefined();
+  expect(dots(page).getAttribute("aria-expanded")).toBe("false");
+  await openMenu(page);
+  expect(dots(page).getAttribute("aria-expanded")).toBe("true");
+  expect(namesIn(menu(page))).toEqual(["Invite people", "End room"]);
+  expect(document.activeElement).toBe(named(page, "Invite people"));
+  await page.click("End room");
+  await until(() => dialogHeading(page) === "End this room?" && menu(page) === null);
+  await page.click("Keep the room", "dialog");
+  await until(() => dialogHeading(page) === undefined);
+  expect(document.activeElement).toBe(dots(page));
+  show(socket, {});
+  await until(() => page.root.querySelector(".controls") === null);
+  await openMenu(page);
+  expect(namesIn(menu(page))).toEqual(["Invite people"]);
+});
+
+test("the menu closes with Escape, a press outside and a choice, and the focus is kept", async () => {
+  resize(390);
+  const { page } = await room(hosting);
+  await openMenu(page);
+  pressEscape();
+  await until(() => menu(page) === null);
+  expect(document.activeElement).toBe(dots(page));
+
+  await openMenu(page);
+  one(page, "h1, .first")?.click();
+  await until(() => menu(page) === null);
+  expect(document.activeElement).toBe(dots(page));
+
+  await openMenu(page);
+  const elsewhere = field(page);
+  elsewhere?.focus();
+  elsewhere?.click();
+  await until(() => menu(page) === null);
+  expect(document.activeElement).toBe(elsewhere);
+
+  await openMenu(page);
+  await page.click("Invite people");
+  await until(() => dialogHeading(page) === "Invite people" && menu(page) === null);
+  await page.click("Close");
+  await until(() => dialogHeading(page) === undefined);
+  expect(document.activeElement).toBe(dots(page));
+});
+
+test("on a phone the header is set aside while results are open", async () => {
+  resize(390);
+  const { page, socket } = await room();
+  await found(page, socket);
+  expect(header(page)?.closest<HTMLElement>(".frame")?.inert).toBe(true);
+  await page.click("Close");
+  await until(() => header(page)?.closest<HTMLElement>(".frame")?.inert === false);
+});
+
+test("the room is named once on the page, at both sizes, with and without a song", async () => {
+  for (const width of [390, 1366]) {
+    resize(width);
+    const { page, socket } = await room();
+    const times = () => page.text().split("ABCDEF").length - 1;
+    expect(times()).toBe(1);
+    show(socket, { current: play() });
+    await until(() => heading(page) === "Now Song");
+    expect(times()).toBe(1);
+    expect(one(page, ".room-name")?.textContent).toBe(width > 860 ? "Room ABCDEF" : undefined);
+    page.root.remove();
+  }
+});
+
+const volumeBox = (page: Tab) => one(page, ".sound-box");
+const opener = (page: Tab) => named(page, "Volume") as HTMLButtonElement;
+const isLoud = (page: Tab) => volumeBox(page)?.classList.contains("is-open") === true;
+
+test("the sound opens with a press where there is little room, sends the volume once, and closes", async () => {
+  resize(1000);
+  const { page, socket } = await room({ ...hosting, current: play(), volume: 80 });
+  expect(opener(page).getAttribute("aria-expanded")).toBe("false");
+  opener(page).click();
+  await until(() => isLoud(page) && document.activeElement === slider(page));
+  expect(opener(page).getAttribute("aria-expanded")).toBe("true");
+  slide(page, 60);
+  slide(page, 50);
+  page.clock.advance(1_000);
+  expect(socket.actions).toMatchObject([{ type: "set-volume", percent: 50 }]);
+  pressEscape();
+  await until(() => !isLoud(page));
+  expect(document.activeElement).toBe(opener(page));
+
+  opener(page).click();
+  await until(() => isLoud(page));
+  one(page, "h1")?.click();
+  await until(() => !isLoud(page));
+  expect(document.activeElement).toBe(opener(page));
+
+  opener(page).click();
+  await until(() => isLoud(page));
+  field(page)?.focus();
+  await until(() => !isLoud(page));
+  expect(document.activeElement).toBe(field(page));
+  expect(socket.actions).toHaveLength(1);
+});
+
+const isSaidOpen = (page: Tab) => opener(page).getAttribute("aria-expanded") === "true";
+const point = (on: Element | null, type: string, pointerType = "mouse") =>
+  on?.dispatchEvent(new PointerEvent(type, { pointerType }));
+
+test("a dragged slider stays open until it is let go, wherever that is", async () => {
+  resize(1366);
+  const { page } = await room({ ...hosting, current: play() });
+  point(volumeBox(page), "pointerenter");
+  await until(() => isLoud(page));
+  slider(page)?.dispatchEvent(
+    new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }),
+  );
+  point(volumeBox(page), "pointerleave");
+  // Time enough to be drawn closed, if leaving had closed it.
+  await new Promise((done) => setTimeout(done, 50));
+  expect(isLoud(page) && isSaidOpen(page)).toBe(true);
+  window.dispatchEvent(new PointerEvent("pointerup", { pointerType: "mouse" }));
+  await until(() => !isLoud(page) && !isSaidOpen(page));
+});
+
+test("on a laptop the slider can be reached and changed with the keyboard alone", async () => {
+  resize(1366);
+  const { page, socket } = await room({ ...hosting, current: play(), volume: 80 });
+  expect(controlNames(page)).toEqual(["Volume", "Volume", "Pause", "Skip"]);
+  expect(isSaidOpen(page)).toBe(false);
+  opener(page).focus();
+  await until(() => isLoud(page) && isSaidOpen(page));
+  expect(slider(page)?.tabIndex).toBeGreaterThanOrEqual(0);
+  slider(page)?.focus();
+  slide(page, 75);
+  page.clock.advance(300);
+  expect(socket.actions).toMatchObject([{ type: "set-volume", percent: 75 }]);
+  // Focus inside keeps it open, also through Escape, and through a window made narrow.
+  pressEscape();
+  resize(1000);
+  await until(() => document.activeElement === opener(page));
+  expect(isLoud(page) && isSaidOpen(page)).toBe(true);
+  // Escape closes a narrow window's, and the window made wide again shows what the focus opens.
+  pressEscape();
+  await until(() => !isLoud(page));
+  resize(1366);
+  await until(() => isLoud(page) && isSaidOpen(page));
+  field(page)?.focus();
+  await until(() => !isLoud(page) && !isSaidOpen(page));
+});
+
+test("on a laptop what is said of the sound is what is seen of it, under a mouse and a finger", async () => {
+  resize(1366);
+  const { page } = await room({ ...hosting, current: play() });
+  point(volumeBox(page), "pointerenter");
+  await until(() => isLoud(page) && isSaidOpen(page));
+  // A mouse that only points takes no focus.
+  expect(document.activeElement).toBe(document.body);
+  point(volumeBox(page), "pointerleave");
+  await until(() => !isLoud(page) && !isSaidOpen(page));
+  // A tap opens it, and a press elsewhere closes it.
+  point(volumeBox(page), "pointerenter", "touch");
+  point(opener(page), "pointerdown", "touch");
+  opener(page).dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+  await until(() => isLoud(page) && isSaidOpen(page));
+  // A finger on the page takes the focus away first. These tests' focus always has a ring.
+  (document.activeElement as HTMLElement).blur();
+  one(page, "h1")?.click();
+  await until(() => !isLoud(page) && !isSaidOpen(page));
+});
+
+const isInert = (element: Element | null | undefined) => {
+  for (let each = element as HTMLElement | null; each; each = each.parentElement) {
+    if (each.inert) return true;
+  }
+  return false;
+};
+
+test("on a phone what the results cover is inert, and the focus goes to the field first", async () => {
+  const { page, socket } = await room({ ...hosting, current: play() });
+  await found(page, socket);
+  const pause = () => named(page, "Pause") as HTMLElement;
+  expect(isInert(pause())).toBe(false);
+  pause().focus();
+  resize(390);
+  await until(() => isInert(pause()));
+  expect(document.activeElement).toBe(field(page));
+  for (const each of [header(page), pause(), opener(page), list(page)]) {
+    expect(isInert(each)).toBe(true);
+  }
+  expect(isInert(field(page))).toBe(false);
+  // Tab does not stop at the part that scrolls either, all of it being covered.
+  expect(one(page, ".halves")?.getAttribute("tabindex")).toBe("-1");
+  resize(1024);
+  await until(() => !isInert(pause()));
+  expect(isInert(list(page))).toBe(true);
+});
+
+const voteRoom = { current: play(), vote: vote(), actions: ["search", "add-song", "vote"] };
+
+test("on a phone the running vote stands between what scrolls and the field", async () => {
+  // Starts wide: the tests' window does not report a first change from narrow.
+  const { page, socket } = await room(voteRoom);
+  const running = () => one(page, ".vote");
+  expect(running()?.closest(".now")).not.toBeNull();
+  resize(390);
+  await until(() => header(page) !== null && running()?.closest(".now, .halves") === null);
+  expect(running()?.parentElement?.previousElementSibling?.className).toBe("halves");
+  expect(page.root.querySelectorAll(".vote")).toHaveLength(1);
+  resize(1024);
+  await until(() => running()?.closest(".now") != null);
+  expect(page.root.querySelectorAll(".vote")).toHaveLength(1);
+  show(socket, { current: play() });
+  await until(() => running() === null);
+});
+
+test("the focus in a vote moves to the same choice when the width changes", async () => {
+  const { page } = await room(voteRoom);
+  for (const [width, choice] of [
+    [390, "Keep"],
+    [1024, "Skip"],
+  ] as const) {
+    const before = block(page, choice);
+    before?.focus();
+    resize(width);
+    await until(() => block(page, choice) !== before);
+    await until(() => document.activeElement === block(page, choice));
+  }
+});
+
+test("a focus in the vote goes to the field when the width puts results over it", async () => {
+  const { page, socket } = await room(voteRoom);
+  await found(page, socket);
+  expect(isInert(block(page, "Skip"))).toBe(false);
+  block(page, "Skip")?.focus();
+  resize(800);
+  await until(() => document.activeElement === field(page));
+});
+
+test("on a phone a vote that opens and ends hands the focus on, and the owner's stays", async () => {
+  resize(390);
+  const { page, socket } = await room({ current: play(), actions: ["vote"] });
+  offer(page)?.focus();
+  offer(page)?.click();
+  show(socket, { ...voteRoom, vote: vote({ mine: "skip" }) });
+  await until(() => block(page, "Skip") !== null);
+  await until(() => document.activeElement === block(page, "Skip"));
+  show(socket, { current: play({ title: "Next Song" }) });
+  await until(() => heading(page) === "Next Song");
+  expect(document.activeElement).toBe(one(page, "h1"));
+
+  show(socket, { ...hosting, current: play() });
+  await until(() => named(page, "Pause") !== undefined);
+  const pause = named(page, "Pause");
+  pause?.focus();
+  show(socket, { ...hosting, current: play(), vote: vote() });
+  await until(() => one(page, ".voting .vote") !== null);
+  expect([named(page, "Pause"), document.activeElement]).toEqual([pause, pause]);
+  show(socket, { ...hosting, current: play() });
+  await until(() => one(page, ".vote") === null);
+  expect([named(page, "Pause"), document.activeElement]).toEqual([pause, pause]);
+});
+
+test("turning a tablet changes the parts and keeps the text in the field", async () => {
+  const { page } = await room(hosting);
+  const input = field(page);
+  if (input == null) throw new Error("No field");
+  input.value = "half a title";
+  input.focus();
+  const song = one(page, ".now");
+  resize(800);
+  await until(() => header(page) !== null && dock(page) === null);
+  expect([field(page), one(page, ".now")]).toEqual([input, song]);
+  expect(input.value).toBe("half a title");
+  expect(document.activeElement).toBe(input);
+
+  await openMenu(page);
+  await page.click("Invite people");
+  await until(() => dialogHeading(page) === "Invite people");
+  const dialog = one(page, "dialog[open]");
+  resize(1000);
+  await until(() => dock(page) !== null && header(page) === null);
+  expect(one(page, "dialog[open]")).toBe(dialog);
+  expect(field(page)).toBe(input);
+  expect(input.value).toBe("half a title");
+  await page.click("Close");
+  await until(() => dialogHeading(page) === undefined);
+  // The button that opened it went with the header.
+  expect(document.activeElement).toBe(named(page, "Invite"));
+});
+
+const tabNamed = (page: Tab, name: string) =>
+  [...page.root.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
+    (each) => each.textContent === name,
+  ) as HTMLButtonElement;
+const queueTab = (page: Tab) => tabNamed(page, "Queue");
+const activityTab = (page: Tab) => tabNamed(page, "Activity");
+const panelOf = (page: Tab, name: "queue" | "activity") => one(page, `#panel-${name}`);
+/** What the tabs say, and which panel can be used. */
+const shownTabs = (page: Tab) => ({
+  selected: [...page.root.querySelectorAll('[role="tab"][aria-selected="true"]')].map(
+    (each) => each.textContent,
+  ),
+  inOrder: [...page.root.querySelectorAll<HTMLElement>('[role="tab"]')]
+    .filter((each) => each.tabIndex === 0)
+    .map((each) => each.textContent),
+  open: (["queue", "activity"] as const).filter((name) => panelOf(page, name)?.inert === false),
+});
+const onQueue = { selected: ["Queue"], inOrder: ["Queue"], open: ["queue"] };
+const onActivity = { selected: ["Activity"], inOrder: ["Activity"], open: ["activity"] };
+const keyOn = (key: string) =>
+  document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+
+test("the tabs change what is shown, by press and by arrow keys", async () => {
+  const { page, socket } = await room({ waiting: [song("Theirs", "Minh")] });
+  const tablist = one(page, '[role="tablist"]');
+  expect(tablist?.getAttribute("aria-label")).toBe("Queue and activity");
+  expect(shownTabs(page)).toEqual(onQueue);
+  expect(one(page, ".tabs .count")?.textContent).toBe("You have 0 of 5 waiting");
+  expect(page.root.querySelector(".list h2")).toBeNull();
+  const row = one(page, ".queue li");
+
+  activityTab(page).click();
+  await until(() => shownTabs(page).open[0] === "activity");
+  expect(shownTabs(page)).toEqual(onActivity);
+  expect(one(page, ".tabs .count")).toBeNull();
+  expect(panelOf(page, "activity")?.textContent).toBe("");
+  // What changes meanwhile is there on return, in the same list.
+  show(socket, { waiting: [song("Theirs", "Minh"), song("More", "Tom")] });
+  await until(() => queue(page).length === 2);
+  queueTab(page).click();
+  await until(() => shownTabs(page).open[0] === "queue");
+  expect(one(page, ".queue li")).toBe(row);
+
+  queueTab(page).focus();
+  for (const [key, expected] of [
+    ["ArrowRight", onActivity],
+    ["ArrowRight", onQueue],
+    ["ArrowLeft", onActivity],
+    ["Home", onQueue],
+    ["End", onActivity],
+    ["ArrowLeft", onQueue],
+  ] as const) {
+    keyOn(key);
+    await until(() => shownTabs(page).open[0] === expected.open[0]);
+    expect(shownTabs(page)).toEqual(expected);
+    expect(document.activeElement?.textContent).toBe(expected.selected[0]);
+  }
+});
+
+test("the tabs cannot be used while results are open", async () => {
+  const { page, socket } = await room();
+  activityTab(page).click();
+  await until(() => shownTabs(page).open[0] === "activity");
+  activityTab(page).focus();
+  expect(activityTab(page).closest<HTMLElement>("[inert]")).toBeNull();
+  await found(page, socket);
+  // The tabs are set aside with the queue, and a focus on them goes to the field.
+  for (const each of [queueTab(page), activityTab(page)]) {
+    expect(each.closest<HTMLElement>(".list")?.inert).toBe(true);
+  }
+  expect(document.activeElement).toBe(field(page));
+  await page.click("Close");
+  await until(() => list(page)?.inert === false);
+  expect(shownTabs(page)).toEqual(onActivity);
+});
+
+const record = (page: Tab) => one(page, ".record");
+const isTurning = (page: Tab) => record(page)?.classList.contains("is-playing");
+
+test("the record turns only while a song plays", async () => {
+  const { page, socket } = await room();
+  expect(record(page)?.getAttribute("aria-hidden")).toBe("true");
+  expect(isTurning(page)).toBe(false);
+  expect(record(page)?.querySelector("img")).toBeNull();
+  const playing = { current: play({ videoId: "A1b2C3d4E_5" }) };
+  show(socket, playing);
+  await until(() => isTurning(page) === true);
+  expect(record(page)?.querySelector("img")?.getAttribute("src")).toBe(
+    "https://i.ytimg.com/vi/A1b2C3d4E_5/mqdefault.jpg",
+  );
+  for (const still of [
+    { current: play({ isStarting: true }) },
+    { ...playing, pausedBecause: "owner" },
+    { pausedBecause: "failures" },
+    { ...playing, isSpeakerOnline: false },
+    {},
+  ]) {
+    show(socket, playing);
+    await until(() => isTurning(page) === true);
+    show(socket, still);
+    await until(() => isTurning(page) === false);
+  }
+  show(socket, playing);
+  await until(() => isTurning(page) === true);
+  socket.drop();
+  await until(() => isTurning(page) === false);
+});
+
+test("a phone shows the queue without tabs", async () => {
+  resize(390);
+  const { page } = await room({ waiting: [song("Theirs", "Minh")] });
+  expect(page.root.querySelector('[role="tablist"], [role="tab"], [role="tabpanel"]')).toBeNull();
+  expect(record(page)).toBeNull();
+  expect(texts(page, ".list h2")).toEqual(["Up next"]);
+  expect(page.text()).toContain("You have 0 of 5 waiting");
+});
+
+test("a change of width keeps the chosen tab, the queue and the focus", async () => {
+  const { page } = await room({ ...arranging, waiting: three });
+  activityTab(page).click();
+  await until(() => shownTabs(page).open[0] === "activity");
+  const row = one(page, ".queue li");
+  activityTab(page).focus();
+  resize(800);
+  await until(() => one(page, '[role="tablist"]') === null);
+  await until(() => document.activeElement === one(page, ".list h2"));
+  expect(one(page, ".queue li")).toBe(row);
+  named(page, "Remove Alpha")?.focus();
+  resize(1024);
+  // The queue it was in is behind the other tab.
+  await until(() => document.activeElement === activityTab(page));
+  expect(shownTabs(page)).toEqual(onActivity);
+  expect(one(page, ".queue li")).toBe(row);
+
+  queueTab(page).click();
+  await until(() => shownTabs(page).open[0] === "queue");
+  named(page, "Remove Alpha")?.focus();
+  resize(800);
+  await until(() => one(page, '[role="tablist"]') === null);
+  expect(focused()).toBe("Remove Alpha");
+  one(page, ".list h2")?.focus();
+  resize(1024);
+  await until(() => document.activeElement === queueTab(page));
+});
+
+/** An owner who can arrange the queue and also pause, which is an action of another kind. */
+const working = {
+  ...arranging,
+  actions: [...arranging.actions, "control-playback"],
+  current: play(),
+  waiting: three,
+};
+const withoutAlpha = { ...working, waiting: [beta, gamma] };
+const replies = [
+  ["a removal", null, "Removed Alpha."],
+  ["a refusal", "not-waiting", wordsFor("not-waiting")],
+] as const;
+
+async function openTab(page: Tab, name: "queue" | "activity") {
+  (name === "queue" ? queueTab : activityTab)(page).click();
+  await until(() => shownTabs(page).open[0] === name);
+}
+/** What the queue's status comes to hold, each time it changes, and whether it could be heard. */
+function listen(page: Tab) {
+  const status = queueStatus(page) as HTMLElement;
+  const heard: [text: string, isHeard: boolean][] = [];
+  const observer = new MutationObserver(() => {
+    const isHeard = status.closest("[inert]") === null;
+    heard.push([status.textContent ?? "", isHeard]);
+  });
+  observer.observe(status, { childList: true, subtree: true, characterData: true });
+  return heard;
+}
+
+test.each(replies)(
+  "%s that reaches a hidden queue is given once, whatever is done meanwhile",
+  async (_, refused, words) => {
+    const { page, socket } = await room(working);
+    const heard = listen(page);
+    const command = await press(page, socket, "Remove Alpha");
+    await openTab(page, "activity");
+    if (refused === null) show(socket, withoutAlpha);
+    reply(socket, command, refused);
+    await settle();
+    named(page, "Pause")?.click();
+    await settle();
+    expect(said(page)).toBe("");
+    await openTab(page, "queue");
+    await until(() => said(page) === words);
+    await openTab(page, "activity");
+    await openTab(page, "queue");
+    await settle();
+    expect(heard).toEqual([[words, true]]);
+    // Once given, the next action takes it away, as always.
+    reply(socket, socket.actions.at(-1)?.command ?? "");
+    await settle();
+    named(page, "Pause")?.click();
+    await until(() => said(page) === "");
+  },
+);
+
+test.each(replies)(
+  "%s that arrives under results is given after them",
+  async (_, refused, words) => {
+    const { page, socket } = await room(working);
+    const heard = listen(page);
+    const command = await press(page, socket, "Remove Alpha");
+    await found(page, socket);
+    if (refused === null) show(socket, withoutAlpha);
+    reply(socket, command, refused);
+    await settle();
+    expect(said(page)).toBe("");
+    await page.click("Close");
+    await until(() => said(page) === words);
+    await settle();
+    expect(heard).toEqual([[words, true]]);
+  },
+);
+
+test("news under results stays held when the width changes", async () => {
+  const { page, socket } = await room(working);
+  const command = await press(page, socket, "Remove Alpha");
+  await openTab(page, "activity");
+  await found(page, socket);
+  reply(socket, command, "not-waiting");
+  resize(390);
+  await until(() => header(page) !== null);
+  await settle();
+  expect(said(page)).toBe("");
+  await page.click("Close");
+  await until(() => said(page) === wordsFor("not-waiting"));
+});
+
+test("a move answered before its view is told although something else was done", async () => {
+  const { page, socket } = await room(working);
+  const command = await press(page, socket, "Move Gamma up");
+  reply(socket, command);
+  await settle();
+  named(page, "Pause")?.click();
+  await settle();
+  show(socket, { ...working, waiting: [alpha, gamma, beta] });
+  await until(() => said(page) === "Gamma, now 2nd in line.");
+});
+
+test("a confirmation does not take the place of a refusal that waits", async () => {
+  const { page, socket } = await room(working);
+  const first = await press(page, socket, "Remove Alpha");
+  const second = await press(page, socket, "Remove Beta");
+  await openTab(page, "activity");
+  reply(socket, first, "forbidden");
+  await settle();
+  show(socket, { ...working, waiting: [alpha, gamma] });
+  reply(socket, second);
+  await settle();
+  await openTab(page, "queue");
+  await until(() => said(page) !== "");
+  await settle();
+  expect(said(page)).toBe(wordsFor("forbidden"));
+});
+
+test("a newer refusal takes the place of news that waits", async () => {
+  const { page, socket } = await room(working);
+  const first = await press(page, socket, "Remove Alpha");
+  const second = await press(page, socket, "Remove Beta");
+  await openTab(page, "activity");
+  show(socket, withoutAlpha);
+  reply(socket, first);
+  await settle();
+  reply(socket, second, "forbidden");
+  await settle();
+  await openTab(page, "queue");
+  await until(() => said(page) !== "");
+  await settle();
+  expect(said(page)).toBe(wordsFor("forbidden"));
+});
+
+/** The browser shuts off the page behind a modal dialog without marking it, so any change counts. */
+test("news stays held while Invite is open as the window narrows", async () => {
+  const { page, socket } = await room(working);
+  const command = await press(page, socket, "Remove Alpha");
+  await openTab(page, "activity");
+  show(socket, withoutAlpha);
+  reply(socket, command);
+  await settle();
+  const heard = listen(page);
+  await page.click("Invite");
+  await until(() => dialogHeading(page) === "Invite people");
+  resize(800);
+  await until(() => header(page) !== null);
+  await settle();
+  expect(heard).toEqual([]);
+  await page.click("Close");
+  await until(() => said(page) === "Removed Alpha.");
+  await settle();
+  expect(heard).toEqual([["Removed Alpha.", true]]);
+});
+
+test("a refusal that arrives while End room is open is given after it", async () => {
+  const { page, socket } = await room(working);
+  const command = await press(page, socket, "Remove Alpha");
+  const heard = listen(page);
+  await page.click("End room");
+  await until(() => dialogHeading(page) === "End this room?");
+  reply(socket, command, "not-waiting");
+  await settle();
+  expect(heard).toEqual([]);
+  await page.click("Keep the room");
+  await until(() => said(page) === wordsFor("not-waiting"));
+  await settle();
+  expect(heard).toEqual([[wordsFor("not-waiting"), true]]);
+});
+
+test("news that waits is dropped when the connection is in another name", async () => {
+  const { page, socket } = await room(working);
+  const command = await press(page, socket, "Remove Alpha");
+  await openTab(page, "activity");
+  reply(socket, command, "not-waiting");
+  await settle();
+  socket.drop();
+  page.clock.advance(1_000);
+  const again = await page.socket(2);
+  again.accept("person-2", roomView(working));
+  await settle();
+  await openTab(page, "queue");
+  await settle();
+  expect(said(page)).toBe("");
+});
+
+test("the record rests while results lie over it", async () => {
+  const { page, socket } = await room({ current: play() });
+  expect(isTurning(page)).toBe(true);
+  await found(page, socket);
+  await until(() => isTurning(page) === false);
+  await page.click("Close");
+  await until(() => isTurning(page) === true);
+});
+
+test.each([
+  ["the keyboard's focus is brought into view", true],
+  ["a pointer's user is not scrolled", false],
+])("after a change of width %s", async (_, isRinged) => {
+  const { page } = await room(working);
+  const seen: (string | null)[] = [];
+  vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    seen.push(this.getAttribute("aria-label") ?? this.textContent);
+  });
+  const matches = Element.prototype.matches;
+  vi.spyOn(HTMLElement.prototype, "matches").mockImplementation(function (
+    this: HTMLElement,
+    selector: string,
+  ) {
+    return selector === ":focus-visible" ? isRinged : matches.call(this, selector);
+  });
+  named(page, "Move Beta down")?.focus();
+  resize(800);
+  await until(() => header(page) !== null);
+  await settle();
+  expect(seen).toEqual(isRinged ? ["Move Beta down"] : []);
+  resize(1024);
+  await until(() => header(page) === null);
+  await settle();
+  expect(seen).toEqual(isRinged ? ["Move Beta down", "Move Beta down"] : []);
+});
+
+test("the record stays upright where motion is reduced", async () => {
+  // The chosen tab's place is drawn 100px along the row of tabs.
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    return box(0, this.matches(".slot") ? 100 : 0, 52);
+  });
+  const { page, socket } = await room();
+  expect(record(page)?.style.transform).toMatch(/^translateX\(100px\) rotate\([1-9]/);
+  const animate = vi.spyOn(HTMLElement.prototype, "animate");
+  vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true } as MediaQueryList);
+  activityTab(page).click();
+  await until(() => shownTabs(page).open[0] === "activity");
+  expect(record(page)?.style.transform).toBe("translateX(100px) rotate(0deg)");
+  expect(animate).not.toHaveBeenCalled();
+  socket.drop();
+});
+
+type ShownEvent = LogLine["event"];
+
+const start = new Date(2027, 0, 1, 14, 0).getTime();
+const at = (cursor: number, event: ShownEvent, minutes = 0): LogLine => ({
+  cursor,
+  at: start + minutes * 60_000,
+  event,
+});
+const numbSong = { title: "Numb", videoId: "kXYiU_JCYtU" };
+const theirsBy = { by: "Tom", isMine: false };
+const mineBy = { by: "Anh", isMine: true };
+const added = (cursor: number, who = theirsBy, minutes = 0) =>
+  at(cursor, { type: "song-added", entry: numbSong, ...who }, minutes);
+
+/** Tells a list as the room does, which is newest first. */
+function tellList(
+  socket: StandInSocket,
+  lines: readonly LogLine[],
+  hasOlder = false,
+  before: number | null = null,
+) {
+  socket.tell({ type: "activity", before, lines: lines.toReversed(), hasOlder });
+}
+const tellLive = (socket: StandInSocket, ...lines: LogLine[]) =>
+  socket.tell({ type: "log", lines });
+
+const chatLines = (page: Tab) => [...page.root.querySelectorAll(".chat li")];
+const heardLine = (line: Element) =>
+  (line.querySelector(".spoken") ?? line.querySelector("p"))?.textContent;
+const seenLine = (line: Element) =>
+  line.querySelector(".bubble, p [aria-hidden]")?.textContent ??
+  line.querySelector("p")?.textContent;
+const timeOfDay = (minutes: number) =>
+  new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(
+    start + minutes * 60_000,
+  );
+
+async function chatWith(lines: readonly LogLine[], hasOlder = false) {
+  const { page, socket } = await room();
+  tellList(socket, lines, hasOlder);
+  await until(() => chatLines(page).length === lines.length);
+  return { page, socket };
+}
+
+const entry = numbSong;
+const kinds: readonly (readonly [ShownEvent, string, string?])[] = [
+  [{ type: "song-added", entry, ...theirsBy }, "Added Numb", "Tom added Numb"],
+  [{ type: "song-removed", entry, ...theirsBy }, "Removed Numb", "Tom removed Numb"],
+  [{ type: "song-moved", entry, ...theirsBy }, "Moved Numb", "Tom moved Numb"],
+  [{ type: "song-skipped", entry, ...theirsBy }, "Skipped Numb", "Tom skipped Numb"],
+  [{ type: "paused", ...theirsBy }, "Paused the music", "Tom paused the music"],
+  [{ type: "resumed", ...mineBy }, "Resumed the music", "You resumed the music"],
+  [
+    { type: "auto-queue-switched", enabled: true, ...theirsBy },
+    "Switched auto queue on",
+    "Tom switched auto queue on",
+  ],
+  [
+    { type: "auto-queue-switched", enabled: false, ...mineBy },
+    "Switched auto queue off",
+    "You switched auto queue off",
+  ],
+  [{ type: "song-added", entry, ...mineBy }, "Added Numb", "You added Numb"],
+  [{ type: "joined", person: "Tom", isMine: false }, "Tom joined"],
+  [{ type: "joined", person: "Anh", isMine: true }, "Anh joined", "You joined"],
+  [{ type: "auto-picked", entry }, "Auto queue picked Numb"],
+  [{ type: "song-started", entry }, "Numb started"],
+  [{ type: "song-skipped", entry, by: null, isMine: false }, "Guests skipped Numb"],
+  [
+    { type: "song-failed", entry, why: "This song is not available" },
+    "Numb would not play: this song is not available",
+  ],
+  [{ type: "vote-opened" }, "A vote to skip started"],
+  [
+    { type: "vote-closed", result: "skip", totals: { skip: 4, keep: 1 } },
+    "Vote to skip: 4 skip, 1 keep",
+  ],
+  [{ type: "auto-queue-rested" }, "Auto queue is resting"],
+  [{ type: "auto-queue-woke" }, "Auto queue is back"],
+  [{ type: "paused-after-failures" }, "The music stopped after songs would not play"],
+  [{ type: "player-lost" }, "The speaker disconnected"],
+  [{ type: "player-returned" }, "The speaker is back"],
+];
+
+test("every kind of activity has its words", async () => {
+  const { page } = await chatWith(kinds.map(([event], i) => at(i + 1, event)));
+  const lines = chatLines(page);
+  expect(lines.map(seenLine)).toEqual(kinds.map(([, seen]) => seen));
+  expect(lines.map(heardLine)).toEqual(kinds.map(([, seen, heard]) => heard ?? seen));
+  // Only what people did is a bubble, with the title bold and the song's picture.
+  expect(lines.map((each) => each.querySelector(".bubble") !== null)).toEqual(
+    kinds.map((_, i) => i < 9),
+  );
+  expect(texts(page, ".bubble b")).toEqual(["Numb", "Numb", "Numb", "Numb", "Numb"]);
+  expect(lines[0]?.querySelector("img")?.getAttribute("loading")).toBe("lazy");
+  expect(lines[0]?.querySelector("img")?.getAttribute("src")).toContain(entry.videoId);
+  expect(lines[4]?.querySelector("img")).toBeNull();
+  // What is seen of a bubble is not read as well as its sentence.
+  expect(lines[0]?.querySelector(".bubble")?.getAttribute("aria-hidden")).toBe("true");
+  const chat = one(page, ".chat");
+  expect(chat?.querySelector("ol")).not.toBeNull();
+  expect(chat?.closest('[role="status"], [role="log"], [aria-live]')).toBeNull();
+  expect(chat?.querySelector('[role="status"], [role="log"], [aria-live]')).toBeNull();
+  expect(chat?.querySelector("svg")).toBeNull();
+  expect(chat?.tabIndex).toBe(0);
+  expect(panelOf(page, "activity")?.hasAttribute("tabindex")).toBe(false);
+});
+
+test("messages in a row show the name and the circle once, and the reader's own neither", async () => {
+  const tom = { by: "👩‍🚀 Tom", isMine: false };
+  const { page } = await chatWith([
+    added(1, tom),
+    added(2, tom),
+    added(3, tom),
+    added(4, mineBy),
+    added(5, mineBy),
+    added(6, tom),
+    at(7, { type: "song-started", entry }),
+    added(8, tom),
+  ]);
+  const parts = chatLines(page).map((each) => [
+    each.querySelector(".who")?.textContent ?? "",
+    each.querySelector(".face")?.textContent ?? "",
+    each.classList.contains("is-mine"),
+  ]);
+  const name = ["👩‍🚀 Tom", "", false];
+  expect(parts).toEqual([
+    name,
+    ["", "", false],
+    ["", "👩‍🚀", false],
+    ["", "", true],
+    ["", "", true],
+    ["👩‍🚀 Tom", "👩‍🚀", false],
+    ["", "", false],
+    ["👩‍🚀 Tom", "👩‍🚀", false],
+  ]);
+  const hues = [...page.root.querySelectorAll<HTMLElement>(".face")].map((each) =>
+    each.style.getPropertyValue("--face-hue"),
+  );
+  expect(new Set(hues).size).toBe(1);
+  expect(hues[0]).not.toBe("");
+});
+
+test("the time shows above the first line and after 10 quiet minutes", async () => {
+  const lost: ShownEvent = { type: "player-lost" };
+  const { page, socket } = await chatWith([added(1, theirsBy, 0), added(2, theirsBy, 9 + 59 / 60)]);
+  expect(texts(page, ".chat time")).toEqual([timeOfDay(0)]);
+  // Ten minutes after the line before it, and a message after a time starts a new row.
+  tellLive(socket, added(3, theirsBy, 19 + 59 / 60), at(4, lost, 20));
+  await until(() => chatLines(page).length === 4);
+  expect(texts(page, ".chat time")).toEqual([timeOfDay(0), timeOfDay(19 + 59 / 60)]);
+  expect(texts(page, ".chat .who")).toEqual(["Tom", "Tom"]);
+});
+
+const tabLabel = (page: Tab) => activityTab(page).getAttribute("aria-label");
+const hasDot = (page: Tab) => activityTab(page).querySelector(".new") !== null;
+
+test("the tab's dot shows for what others do, not for the reader or a song that starts", async () => {
+  const theirJoin = at(1, { type: "joined", person: "Minh", isMine: false });
+  const { page, socket } = await chatWith([theirJoin, added(2)]);
+  expect(shownTabs(page)).toEqual(onQueue);
+  expect([hasDot(page), tabLabel(page)]).toEqual([false, null]);
+
+  tellLive(
+    socket,
+    added(3, mineBy),
+    at(4, { type: "song-started", entry }),
+    at(5, { type: "song-skipped", entry, by: null, isMine: false }),
+    at(6, { type: "vote-opened" }),
+  );
+  await until(() => chatLines(page).length === 6);
+  expect(hasDot(page)).toBe(false);
+
+  tellLive(socket, added(7));
+  await until(() => hasDot(page));
+  expect(tabLabel(page)).toBe("Activity, something new");
+  activityTab(page).click();
+  await until(() => !hasDot(page));
+  expect(tabLabel(page)).toBeNull();
+  // Seen at once while the chat is open, and still seen after leaving it.
+  tellLive(socket, added(8));
+  await until(() => chatLines(page).length === 8);
+  expect(hasDot(page)).toBe(false);
+  queueTab(page).click();
+  await until(() => shownTabs(page).open[0] === "queue");
+  expect(hasDot(page)).toBe(false);
+
+  // Missed while the connection was lost: news.
+  socket.drop();
+  page.clock.advance(1000);
+  const again = await page.socket(2);
+  again.accept("person-1", roomView());
+  tellList(again, [theirJoin, added(2), added(9)]);
+  await until(() => hasDot(page));
+
+  // Another person on this browser: the old lines go, and their first list is not news.
+  again.tell({ type: "welcome", who: "person-2", expiresAt: 1, now: 1 });
+  again.tell({ type: "room", view: roomView() as View as never });
+  tellList(again, [added(20)]);
+  await until(() => chatLines(page).length === 1);
+  expect(hasDot(page)).toBe(false);
+});
+
+test("the dot shows while results cover the chat, and goes when it can be seen", async () => {
+  const { page, socket } = await chatWith([added(1)]);
+  await openTab(page, "activity");
+  await found(page, socket);
+  tellLive(socket, added(2));
+  await until(() => hasDot(page));
+  await page.click("Close");
+  await until(() => !hasDot(page));
+});
+
+const showOlder = (page: Tab) =>
+  page.root.querySelector<HTMLButtonElement>('.chat button[aria-label="Show older"]');
+const reads = (socket: StandInSocket) =>
+  socket.actions.filter((each) => each.type === "read-activity");
+const isOlderOff = (page: Tab) => showOlder(page)?.getAttribute("aria-disabled") === "true";
+
+test("older lines come on request, once for a quick double press", async () => {
+  const { page, socket } = await chatWith([added(51), added(52)], true);
+  expect(showOlder(page)?.classList.contains("opening")).toBe(true);
+  await openTab(page, "activity");
+  showOlder(page)?.focus();
+  for (const detail of [1, 2]) {
+    const click = { bubbles: true, detail, clientX: 10, clientY: 10 };
+    showOlder(page)?.dispatchEvent(new MouseEvent("click", click));
+  }
+  showOlder(page)?.click();
+  await until(() => isOlderOff(page));
+  expect(reads(socket)).toMatchObject([{ before: 51 }]);
+  expect(showOlder(page)?.disabled).toBe(false);
+
+  tellList(socket, [added(49), added(50)], true, 51);
+  await until(() => chatLines(page).length === 4);
+  expect(isOlderOff(page)).toBe(false);
+  expect(document.activeElement).toBe(showOlder(page));
+
+  showOlder(page)?.click();
+  await until(() => isOlderOff(page));
+  socket.drop();
+  await until(() => showOlder(page) === null);
+  page.clock.advance(1000);
+  const again = await page.socket(2);
+  again.accept("person-1", roomView());
+  tellList(again, [added(49), added(50), added(51), added(52)], true);
+  await until(() => showOlder(page) !== null && !isOlderOff(page));
+  // Not repeated by itself.
+  expect(reads(again)).toEqual([]);
+  showOlder(page)?.click();
+  expect(reads(again)).toMatchObject([{ before: 49 }]);
+});
+
+// A deployment moves between versions, and an older cloud closes on a message it does not know.
+test("older lines are offered only by a connection that has listed the activity", async () => {
+  const hosted = { ...hosting, current: play() };
+  const { page, socket } = await room(hosted);
+  tellList(socket, [added(81), added(82)], true);
+  await until(() => chatLines(page).length === 2);
+  expect(showOlder(page)).not.toBeNull();
+  await page.click("Pause");
+  const pause = socket.actions.find((each) => each.type === "pause-room");
+
+  socket.drop();
+  await until(() => showOlder(page) === null);
+  // An older cloud: the room is shown and no list follows.
+  page.clock.advance(1000);
+  const older = await page.socket(2);
+  older.accept("person-1", roomView(hosted));
+  await until(() => older.actions.length > 0);
+  expect(chatLines(page)).toHaveLength(2);
+  expect(showOlder(page)).toBeNull();
+  expect(older.actions).toEqual([pause]);
+  older.tell({ type: "log", lines: [added(83)] });
+  await until(() => chatLines(page).length === 3);
+  expect(showOlder(page)).toBeNull();
+
+  older.drop();
+  page.clock.advance(5000);
+  const newer = await page.socket(3);
+  newer.accept("person-1", roomView(hosted));
+  expect(showOlder(page)).toBeNull();
+  tellList(newer, [added(81), added(82), added(83)], true);
+  await until(() => showOlder(page) !== null);
+  showOlder(page)?.click();
+  expect(reads(newer)).toMatchObject([{ before: 81 }]);
+});
+
+test("when nothing older is left the focus stays in the chat", async () => {
+  const { page, socket } = await chatWith([added(2)], true);
+  await openTab(page, "activity");
+  showOlder(page)?.focus();
+  showOlder(page)?.click();
+  tellList(socket, [added(1)], false, 2);
+  await until(() => showOlder(page) === null);
+  expect(document.activeElement).toBe(one(page, ".chat"));
+});
+
+const box = (top: number, left: number, height: number) =>
+  ({
+    top,
+    left,
+    height,
+    width: 100,
+    bottom: top + height,
+    right: left + 100,
+    x: left,
+    y: top,
+  }) as DOMRect;
+
+const linePx = 50;
+const stripPx = 64;
+const headPx = 20;
+const chatPx = 200;
+
+/**
+ * The tests' DOM lays nothing out. This gives the chat a height, and each of its lines 50px one
+ * under the other, which is enough to follow the reader's place.
+ */
+function layOut(page: Tab) {
+  const chat = one(page, ".chat") as HTMLElement;
+  const cursorsNow = () => [...chat.querySelectorAll<HTMLElement>("[data-cursor]")];
+  let scrolled = 0;
+  let width = 600;
+  const highest = () => Math.max(0, cursorsNow().length * linePx - chatPx);
+  Object.defineProperties(chat, {
+    clientHeight: { get: () => chatPx },
+    clientWidth: { get: () => width },
+    scrollHeight: { get: () => Math.max(chatPx, cursorsNow().length * linePx) },
+    scrollTop: {
+      get: () => Math.min(scrolled, highest()),
+      set: (top: number) => {
+        scrolled = Math.min(Math.max(0, top), highest());
+      },
+    },
+  });
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    // With the keyboard on Show older, the button's strip stands above the scrolling area.
+    const isPinned = chat.querySelector(".older :focus-visible") !== null;
+    if (this === chat) return box(isPinned ? stripPx : 0, 0, isPinned ? chatPx - stripPx : chatPx);
+    // A time, a name and the whole item start above the item's message.
+    const isHead = this.matches("li, time, .who");
+    const marked = isHead ? this.closest("li")?.querySelector("[data-cursor]") : this;
+    const at = cursorsNow().indexOf(marked as HTMLElement);
+    const top = at < 0 ? 0 : at * linePx - chat.scrollTop;
+    return isHead ? box(top - headPx, 0, headPx) : box(top, 0, linePx);
+  });
+  const topOf = (cursor: number) =>
+    chat.querySelector(`[data-cursor="${cursor}"]`)?.getBoundingClientRect().top;
+  const scrollByReader = (top: number) => {
+    chat.scrollTop = top;
+    chat.dispatchEvent(new Event("scroll"));
+  };
+  const narrow = () => {
+    width -= 100;
+  };
+  return { chat, topOf, scrollByReader, narrow };
+}
+
+const run = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, i) => added(from + i));
+
+/** The room is lost and found again, with this as the newest of its log. */
+async function reconnect(page: Tab, socket: StandInSocket, lines: readonly LogLine[]) {
+  socket.drop();
+  page.clock.advance(1000);
+  const again = await page.socket(2);
+  again.accept("person-1", roomView());
+  tellList(again, lines, true);
+  return again;
+}
+
+test("a place lost in a gap is taken again from what is then seen", async () => {
+  const { page, socket } = await chatWith(run(81, 129), true);
+  await openTab(page, "activity");
+  const chat = layOut(page);
+  tellLive(socket, added(130));
+  await until(() => chatLines(page).length === 50);
+  chat.scrollByReader(0);
+
+  const again = await reconnect(page, socket, run(132, 181));
+  await until(() => chat.topOf(81) === undefined && chat.topOf(132) !== undefined);
+  const before = chat.topOf(132);
+  showOlder(page)?.click();
+  tellList(again, run(82, 131), true, 132);
+  await until(() => chatLines(page).length === 100);
+  expect(chat.topOf(132)).toBe(before);
+});
+
+test("news of another person stays when a reconnect drops its line", async () => {
+  const { page, socket } = await chatWith(run(121, 130).map((line) => added(line.cursor, mineBy)));
+  tellLive(socket, at(131, { type: "joined", person: "Minh", isMine: false }));
+  await until(() => hasDot(page));
+  const started: ShownEvent = { type: "song-started", entry };
+  await reconnect(
+    page,
+    socket,
+    Array.from({ length: 50 }, (_, i) => at(141 + i, started)),
+  );
+  await until(() => chatLines(page).length === 50);
+  expect(hasDot(page)).toBe(true);
+  expect(tabLabel(page)).toBe("Activity, something new");
+  activityTab(page).click();
+  await until(() => !hasDot(page));
+  queueTab(page).click();
+  await until(() => shownTabs(page).open[0] === "queue");
+  expect(hasDot(page)).toBe(false);
+});
+
+test("another reader's welcome clears the earlier one from the screen at once", async () => {
+  const mine = { ...song("Alpha", "Anh"), isMine: true };
+  const { page, socket } = await room({ waiting: [mine] });
+  tellList(socket, [added(1, mineBy)]);
+  await until(() => chatLines(page).length === 1);
+  socket.drop();
+  page.clock.advance(1000);
+  const again = await page.socket(2);
+  again.events.opened();
+  again.tell({ type: "welcome", who: "person-2", expiresAt: 1, now: 1 });
+  // Neither the room nor its list has come yet.
+  await until(() => chatLines(page).length === 0);
+  expect(page.text()).not.toContain("added by you");
+  expect(page.text()).not.toContain("You added Numb");
+  again.tell({ type: "room", view: roomView() as View as never });
+  tellList(again, [added(2)]);
+  await until(() => chatLines(page).length === 1);
+});
+
+test("the record goes to the chosen tab's place, whatever the tabs are measured from", async () => {
+  const { page } = await room();
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    if (this.matches(".tabs")) return box(0, 100, 64);
+    const isActivity = this.closest('[role="tab"]')?.id === "tab-activity";
+    return box(0, isActivity ? 255 : 100, 52);
+  });
+  activityTab(page).click();
+  await until(() => shownTabs(page).open[0] === "activity");
+  await until(() => record(page)?.style.transform.startsWith("translateX(155px)") === true);
+});
+
+test("the keyboard's focus on Show older moves a line out from under its strip, once", async () => {
+  const { page, socket } = await chatWith(run(81, 129), true);
+  await openTab(page, "activity");
+  const chat = layOut(page);
+  tellLive(socket, added(130));
+  await until(() => chatLines(page).length === 50);
+  // Line 100 is the first that is fully in view, 10px down.
+  chat.scrollByReader(19 * linePx - 10);
+  expect(chat.topOf(100)).toBe(10);
+
+  showOlder(page)?.focus();
+  expect(chat.topOf(100)).toBe(stripPx);
+  showOlder(page)?.click();
+  tellList(socket, run(31, 80), true, 81);
+  await until(() => chatLines(page).length === 100);
+  expect(chat.topOf(100)).toBe(stripPx);
+  // The button is outside the scrolling area now, so its scroll keys are passed on to it.
+  const press = (key: string) =>
+    showOlder(page)?.dispatchEvent(
+      new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+    );
+  const from = chat.chat.scrollTop;
+  expect(press("ArrowUp")).toBe(false);
+  expect(chat.chat.scrollTop).toBe(from - 40);
+  press("PageDown");
+  expect(chat.chat.scrollTop).toBe(from - 40 + chatPx - 40);
+  press("Home");
+  expect(chat.chat.scrollTop).toBe(0);
+  press("End");
+  expect(chat.chat.scrollTop).toBeGreaterThan(from);
+  // Keys held with Ctrl, Alt or the command key are the browser's.
+  const home = { key: "Home", ctrlKey: true, bubbles: true, cancelable: true };
+  expect(showOlder(page)?.dispatchEvent(new KeyboardEvent("keydown", home))).toBe(true);
+  // Other keys are the button's own.
+  expect(press("Enter")).toBe(true);
+  chat.scrollByReader(from);
+  expect(chat.topOf(100)).toBe(stripPx);
+  // A key let go while the button is pinned moves nothing more.
+  chat.scrollByReader(chat.chat.scrollTop + 20);
+  showOlder(page)?.dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowDown", bubbles: true }));
+  expect(chat.topOf(100)).toBe(stripPx - 20);
+  // The chat may change its size before the browser has said that a key scrolled it.
+  press("ArrowUp");
+  chat.narrow();
+  tellLive(socket, added(131));
+  await until(() => chatLines(page).length === 101);
+  expect(chat.topOf(100)).toBe(stripPx + 20);
+  showOlder(page)?.blur();
+  expect(chat.topOf(100)).toBe(stripPx + 20);
+});
+
+test("a message, a name and a time each count by itself under the strip", async () => {
+  const lines = run(81, 129).map((line) =>
+    line.cursor === 100 ? added(100, { by: "Mai", isMine: false }) : line,
+  );
+  const { page, socket } = await chatWith(lines, true);
+  await openTab(page, "activity");
+  const chat = layOut(page);
+  tellLive(socket, added(130));
+  await until(() => chatLines(page).length === 50);
+  const name = () =>
+    chat.chat.querySelector('[data-cursor="100"]')?.closest("li")?.querySelector(".who");
+
+  // The name is partly scrolled away, and its message is wholly in view.
+  chat.scrollByReader(19 * linePx - 10);
+  expect(name()?.getBoundingClientRect().top).toBe(-10);
+  showOlder(page)?.focus();
+  expect(chat.topOf(100)).toBe(stripPx);
+
+  showOlder(page)?.blur();
+  // The name is wholly in view too, so it is the one brought out.
+  chat.scrollByReader(19 * linePx - 25);
+  showOlder(page)?.focus();
+  expect(name()?.getBoundingClientRect().top).toBe(stripPx);
+});
+
+test("a reader at the newest line stays there when Show older takes the focus", async () => {
+  const { page, socket } = await chatWith(run(81, 129), true);
+  await openTab(page, "activity");
+  const chat = layOut(page);
+  tellLive(socket, added(130));
+  await until(() => chatLines(page).length === 50);
+  chat.scrollByReader(Number.MAX_SAFE_INTEGER);
+  const bottom = chat.chat.scrollTop;
+  showOlder(page)?.focus();
+  expect(chat.chat.scrollTop).toBe(bottom);
+});
+
+const pullTab = (page: Tab) => one(page, "button.pull") as HTMLButtonElement;
+const drawer = (page: Tab) => one(page, "dialog.drawer") as HTMLDialogElement;
+const drawerLines = (page: Tab) => page.root.querySelectorAll(".drawer .chat li").length;
+const tabDot = (page: Tab) => pullTab(page).querySelector(".new") !== null;
+
+/** A phone's room with these lines told. */
+async function phoneWith(lines: readonly LogLine[]) {
+  // The first list is what the page opened with, so it is told once.
+  const { page, socket } = await room();
+  tellList(socket, lines);
+  // Narrowed afterwards: happy-dom does not tell a page opened narrow that it has widened.
+  resize(390);
+  await until(() => page.root.querySelector("button.pull") !== null);
+  return { page, socket };
+}
+
+async function openDrawer(page: Tab) {
+  pullTab(page).click();
+  await until(() => drawer(page).open && drawer(page).querySelector(".chat") !== null);
+}
+
+const shut = (page: Tab) => until(() => !drawer(page).open);
+
+test("a tap on the tab opens the activity, and Close gives the focus back", async () => {
+  const { page } = await phoneWith([added(1), added(2)]);
+  expect([drawer(page).open, pullTab(page).getAttribute("aria-label")]).toEqual([
+    false,
+    "Activity",
+  ]);
+  expect(page.root.querySelector(".chat")).toBeNull();
+
+  pullTab(page).focus();
+  await openDrawer(page);
+  await until(() => drawerLines(page) === 2);
+  expect(one(page, ".drawer h2")?.textContent).toBe("Activity");
+  await page.click("Close", "dialog");
+  await shut(page);
+  expect(document.activeElement).toBe(pullTab(page));
+  expect(page.root.querySelector(".chat")).toBeNull();
+
+  // The same by Escape, which the browser tells the dialog, and by a tap beside it.
+  await openDrawer(page);
+  drawer(page).dispatchEvent(new Event("cancel", { cancelable: true }));
+  await shut(page);
+  await openDrawer(page);
+  drawer(page).click();
+  await shut(page);
+  expect(document.activeElement).toBe(pullTab(page));
+});
+
+test("the dot shows for what others do, not for the reader or a song that starts", async () => {
+  const theirJoin = at(1, { type: "joined", person: "Minh", isMine: false });
+  const { page, socket } = await phoneWith([theirJoin, added(2)]);
+  expect(tabDot(page)).toBe(false);
+  tellLive(socket, added(3, mineBy), at(4, { type: "song-started", entry: numbSong }));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(tabDot(page)).toBe(false);
+
+  tellLive(socket, added(5));
+  await until(() => tabDot(page));
+  expect(pullTab(page).getAttribute("aria-label")).toBe("Activity, something new");
+  await openDrawer(page);
+  await until(() => !tabDot(page));
+
+  // One count for both widths: what was read in the drawer is not new in the tab.
+  await page.click("Close", "dialog");
+  await shut(page);
+  resize(1024);
+  await until(() => page.root.querySelector('[role="tab"]') !== null);
+  expect(hasDot(page)).toBe(false);
+});
+
+test("the tab is away during a vote and while results are open", async () => {
+  const { page, socket } = await phoneWith([added(1)]);
+  expect(pullTab(page).hidden).toBe(false);
+  pullTab(page).focus();
+  show(socket, voting());
+  await until(() => pullTab(page).hidden === true);
+  // A keyboard on the tab is not left with nothing.
+  await until(() => document.activeElement === one(page, "h1"));
+  show(socket, { current: play() });
+  await until(() => !pullTab(page).hidden);
+
+  await found(page, socket);
+  await until(() => pullTab(page).hidden === true);
+  await page.click("Close");
+  await until(() => !pullTab(page).hidden);
+
+  // A drawer that is open when a vote starts stays open.
+  await openDrawer(page);
+  show(socket, voting());
+  await until(() => page.root.querySelector(".voting .vote") !== null);
+  expect(drawer(page).open).toBe(true);
+  await page.click("Close", "dialog");
+  await shut(page);
+  // The tab is away, so the focus goes to the song's name.
+  expect(document.activeElement).toBe(one(page, "h1"));
+});
+
+test("widening with the drawer open leaves it shut, and shows the Activity tab", async () => {
+  const { page } = await phoneWith([added(1)]);
+  await openDrawer(page);
+  resize(1024);
+  await until(() => page.root.querySelector("dialog.drawer") === null);
+  await until(() => document.activeElement === activityTab(page));
+  expect(shownTabs(page)).toEqual(onActivity);
+  expect(hasDot(page)).toBe(false);
+
+  resize(390);
+  await until(() => page.root.querySelector("dialog.drawer") !== null);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(drawer(page).open).toBe(false);
+});
+
+type Finger = { x?: number; y?: number };
+
+/** A pointer event as a browser would send it. The tests' DOM has no fingers and no layout. */
+const pointer = (on: EventTarget, type: string, { x = 0, y = 0 }: Finger = {}) =>
+  on.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+      buttons: type === "pointerup" ? 0 : 1,
+      clientX: x,
+      clientY: y,
+    }),
+  );
+const click = (on: HTMLElement) =>
+  on.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+const aMoment = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+test("a press that moved is no tap, whatever broke the pull off", async () => {
+  const { page } = await phoneWith([added(1)]);
+  const press = async (to: Finger, isLost: boolean) => {
+    pointer(pullTab(page), "pointerdown", { x: 377, y: 260 });
+    pointer(window, "pointermove", to);
+    if (isLost) window.dispatchEvent(new Event("blur"));
+    await aMoment();
+    pointer(window, "pointerup", to);
+    click(pullTab(page));
+    await aMoment();
+  };
+  await press({ x: 360, y: 260 }, true);
+  expect(drawer(page).open).toBe(false);
+  // Straight down is a scroll, and no tap either.
+  await press({ x: 377, y: 290 }, false);
+  expect(drawer(page).open).toBe(false);
+  // A tap that trembles is still one.
+  await press({ x: 373, y: 263 }, false);
+  expect(drawer(page).open).toBe(true);
+});
+
+test("a press that starts beside the open drawer never pulls it", async () => {
+  const { page } = await phoneWith([added(1)]);
+  await openDrawer(page);
+  pointer(drawer(page), "pointerdown", { x: 0, y: 400 });
+  pointer(window, "pointermove", { x: 200, y: 400 });
+  expect(drawer(page).style.transform).toBe("");
+  pointer(window, "pointerup", { x: 200, y: 400 });
+  click(drawer(page));
+  await aMoment();
+  expect(drawer(page).open).toBe(true);
+});
+
+test("widening with the focus on the drawer's tab hands it to the chosen tab", async () => {
+  const { page } = await phoneWith([added(1)]);
+  pullTab(page).focus();
+  resize(1024);
+  await until(() => page.root.querySelector('[role="tab"]') !== null);
+  await until(() => document.activeElement === queueTab(page));
+  expect(shownTabs(page)).toEqual(onQueue);
+});
+
+/** Lays out every chat there will be, as `layOut` does the one there is. */
+function layOutEvery() {
+  const scrolled = new WeakMap<Element, number>();
+  const linesIn = (chat: Element) => [...chat.querySelectorAll("[data-cursor]")];
+  const highest = (chat: Element) => Math.max(0, linesIn(chat).length * linePx - chatPx);
+  const sizes: Record<string, PropertyDescriptor> = {
+    clientHeight: { get: () => chatPx },
+    clientWidth: { get: () => 600 },
+    scrollHeight: {
+      get(this: Element) {
+        return Math.max(chatPx, linesIn(this).length * linePx);
+      },
+    },
+    scrollTop: {
+      get(this: Element) {
+        return Math.min(scrolled.get(this) ?? 0, highest(this));
+      },
+      set(this: Element, top: number) {
+        scrolled.set(this, Math.min(Math.max(0, top), highest(this)));
+      },
+    },
+  };
+  for (const [name, size] of Object.entries(sizes)) {
+    Object.defineProperty(HTMLElement.prototype, name, { ...size, configurable: true });
+  }
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    const chat = this.closest(".chat");
+    if (chat === null || chat === this) return box(0, 0, chatPx);
+    const marked = this.matches("li") ? this.querySelector("[data-cursor]") : this;
+    const at = linesIn(chat).indexOf(marked as Element);
+    return box(at * linePx - (chat as HTMLElement).scrollTop, 0, linePx);
+  });
+  return () => {
+    for (const name of Object.keys(sizes)) Reflect.deleteProperty(HTMLElement.prototype, name);
+  };
+}
+
+test("a pull that never opened keeps the reader's place and the dot", async () => {
+  const takeAway = layOutEvery();
+  const { page, socket } = await chatWith(run(81, 129));
+  await openTab(page, "activity");
+  const chat = () => one(page, ".chat") as HTMLElement;
+  chat().scrollTop = 400;
+  chat().dispatchEvent(new Event("scroll"));
+  await openTab(page, "queue");
+  resize(390);
+  await until(() => page.root.querySelector("button.pull") !== null);
+  tellLive(socket, added(130));
+  await until(() => tabDot(page));
+
+  pointer(pullTab(page), "pointerdown", { x: 377, y: 260 });
+  pointer(window, "pointermove", { x: 310, y: 260 });
+  await until(() => drawerLines(page) > 0);
+  pointer(window, "pointercancel");
+  await shut(page);
+  await aMoment();
+  expect(tabDot(page)).toBe(true);
+
+  resize(1024);
+  await until(() => page.root.querySelector('[role="tab"]') !== null);
+  await openTab(page, "activity");
+  expect(chat().scrollTop).toBe(400);
+  takeAway();
+});
+
+test("the window widening during a pull leaves the tabs and the dot as they were", async () => {
+  const { page, socket } = await phoneWith([added(1)]);
+  tellLive(socket, added(2));
+  await until(() => tabDot(page));
+  pointer(pullTab(page), "pointerdown", { x: 377, y: 260 });
+  pointer(window, "pointermove", { x: 310, y: 260 });
+  await until(() => drawerLines(page) > 0);
+  resize(1024);
+  await until(() => page.root.querySelector('[role="tab"]') !== null);
+  await until(() => document.activeElement === queueTab(page));
+  expect([shownTabs(page), hasDot(page)]).toEqual([onQueue, true]);
+});
+
+test("the tab's tooltip is its name", async () => {
+  const { page, socket } = await phoneWith([added(1)]);
+  expect(pullTab(page).title).toBe("Activity");
+  tellLive(socket, added(2));
+  await until(() => pullTab(page).title === "Activity, something new");
+});
+
+test("the song's name is brought into view after a key, and the page stays put after a tap", async () => {
+  const { page, socket } = await phoneWith([added(1)]);
+  show(socket, { current: play() });
+  const intoView = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
+  const closeDuringVote = async (input: () => void) => {
+    await openDrawer(page);
+    show(socket, voting());
+    await until(() => pullTab(page).hidden === true);
+    input();
+    drawer(page).dispatchEvent(new Event("cancel", { cancelable: true }));
+    await shut(page);
+    await until(() => document.activeElement === one(page, "h1"));
+    show(socket, { current: play() });
+    await until(() => pullTab(page).hidden === false);
+  };
+
+  // The narrowing itself brings the focus into view, a moment later: not what is looked at here.
+  await aMoment();
+  intoView.mockClear();
+  await closeDuringVote(() => pointer(drawer(page), "pointerdown", { x: 0 }));
+  expect(intoView).not.toHaveBeenCalled();
+  await closeDuringVote(() =>
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+  );
+  expect(intoView).toHaveBeenCalledWith({ block: "nearest" });
+});
+
+const logo = (page: Tab) => one(page, ".frame .home-link") as HTMLElement;
+const inDock = (page: Tab, name: string) => () =>
+  one(page, `.dock [aria-label="${name}"]`) as HTMLElement;
+
+async function widen(page: Tab) {
+  resize(1024);
+  await until(() => dock(page) !== null);
+}
+
+async function narrow(page: Tab) {
+  resize(390);
+  await until(() => header(page) !== null);
+}
+
+const readers = [
+  ["owner", owner, ["Invite", "End room"]],
+  ["guest", {}, ["Invite"]],
+] as const;
+
+/** Focuses one, changes the width, and waits for the focus to arrive at the other. */
+async function handed(
+  page: Tab,
+  from: () => HTMLElement,
+  change: typeof widen,
+  to: () => HTMLElement,
+) {
+  from().focus();
+  await change(page);
+  await until(() => document.activeElement === to());
+}
+
+test.each(readers)("a widening window hands the focus to the dock, for the %s", async (...each) => {
+  const [, view, buttons] = each;
+  const { page } = await room(view);
+  await narrow(page);
+  await handed(
+    page,
+    () => logo(page),
+    widen,
+    () => logo(page),
+  );
+  // More stands for all the dock's buttons, and goes to the first.
+  await narrow(page);
+  await handed(page, () => dots(page), widen, inDock(page, "Invite"));
+  // An entry of the open menu goes to the dock's button for it.
+  for (const name of buttons) {
+    await narrow(page);
+    await openMenu(page);
+    const entry = name === "Invite" ? "Invite people" : name;
+    await handed(page, () => named(page, entry) as HTMLElement, widen, inDock(page, name));
+  }
+});
+
+test.each(readers)(
+  "a narrowing window hands the focus to the header, for the %s",
+  async (...each) => {
+    const [, view, buttons] = each;
+    const { page } = await room(view);
+    // Once narrow and back, or happy-dom does not tell of the first narrowing.
+    await narrow(page);
+    await widen(page);
+    await handed(
+      page,
+      () => logo(page),
+      narrow,
+      () => logo(page),
+    );
+    for (const name of buttons) {
+      await widen(page);
+      await handed(page, inDock(page, name), narrow, () => dots(page));
+    }
+  },
+);
+
+test("without the focus in the header or the dock, a change of width takes none", async () => {
+  const { page } = await room(owner);
+  await narrow(page);
+  await widen(page);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(document.activeElement).toBe(document.body);
+  await narrow(page);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(document.activeElement).toBe(document.body);
 });

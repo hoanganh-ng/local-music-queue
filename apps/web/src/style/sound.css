@@ -1,0 +1,153 @@
+/* The sound: a round icon on the left of pause, which opens to its slider. */
+.sound {
+  --side-size: 64px;
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.sound-box {
+  display: flex;
+  align-items: center;
+  border-radius: 36px;
+}
+
+/* A circle, like skip. */
+.controls .sound-box .speaker {
+  flex: none;
+  padding: 0;
+  width: var(--side-size);
+}
+
+.sound-box:has([aria-disabled="true"]) {
+  opacity: 0.45;
+}
+
+.sound-box input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  border-radius: 8px;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sound-box input[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+/* Each engine has its own names, and drops a whole rule that holds a name it does not know. */
+.sound-box input::-webkit-slider-runnable-track {
+  height: 16px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--white-field) var(--at), var(--slider-rest) var(--at));
+}
+
+.sound-box input::-webkit-slider-thumb {
+  width: 8px;
+  height: 32px;
+  /* Centres the thumb on the track. */
+  margin-top: calc(-1 * var(--gap-8));
+  border: 0;
+  border-radius: 4px;
+  appearance: none;
+  background: var(--white-field);
+  box-shadow: 0 0 0 4px var(--side);
+}
+
+.sound-box input::-moz-range-track {
+  height: 16px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--white-field) var(--at), var(--slider-rest) var(--at));
+}
+
+.sound-box input::-moz-range-thumb {
+  width: 8px;
+  height: 32px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--white-field);
+  box-shadow: 0 0 0 4px var(--side);
+}
+
+@media (max-width: 860px) {
+  .sound {
+    --side-size: 56px;
+  }
+}
+
+/* A low vote makes every control smaller, as in vote.css. */
+@media (min-width: 861px) and (max-height: 760px) {
+  .now.is-voting .sound {
+    --side-size: 52px;
+  }
+}
+
+/* Room beside pause: the round icon is one end of a pill, which grows away from pause. */
+@media (min-width: 1181px) {
+  .sound-box {
+    width: 64px;
+    height: 64px;
+    overflow: hidden;
+    background: var(--side-raised);
+    transition:
+      width 0.3s cubic-bezier(0.2, 0.8, 0.3, 1),
+      background-color 0.2s;
+  }
+
+  /* The pill is the button's shape, and the ring inside it is not cut off. */
+  .controls .sound-box .speaker {
+    background: transparent;
+    outline-offset: -4px;
+  }
+
+  .sound-box input {
+    margin-right: var(--gap-24);
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  /* One state says what is open, here and to a screen reader. */
+  .sound-box.is-open {
+    width: min(100%, 230px);
+  }
+
+  .sound-box.is-open input {
+    opacity: 1;
+  }
+}
+
+/* The short wait keeps a passing mouse from showing it. */
+@media (min-width: 1181px) and (hover: hover) {
+  .sound-box:hover {
+    background: var(--side-raised-hover);
+    transition-delay: 0.12s;
+  }
+
+  .sound-box:hover input {
+    transition-delay: 0.2s;
+  }
+}
+
+/* No room for that: a press opens the slider over all three columns. */
+@media (max-width: 1180px) {
+  .sound-box input {
+    display: none;
+  }
+
+  .sound-box.is-open {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    gap: var(--gap-16);
+    padding-right: var(--gap-16);
+    background: var(--side);
+  }
+
+  .sound-box.is-open input {
+    display: block;
+  }
+}

@@ -2,6 +2,7 @@ import type { RoomView } from "@lmq/core/usecases/room-view.ts";
 import { CLOSED, KEEP_ALIVE, parseMessage, reconnectDelay } from "@lmq/protocol/connection.ts";
 import type { FromPage } from "@lmq/protocol/from-page.ts";
 import { ToPage } from "@lmq/protocol/to-page.ts";
+import { type Activity, ActivityLog } from "./activity-log.ts";
 import { type Arranged, type Lookup, PageActions, type Refusal } from "./page-actions.ts";
 
 export type Socket = { send(text: string): void; close(): void };
@@ -28,12 +29,18 @@ export type RoomState = {
   readonly arranged: Arranged;
   readonly cloudAheadMs: number; // how far the cloud's clock is ahead of this computer's
   readonly unanswered: readonly FromPage["type"][];
+  readonly asked: number; // how many actions this page has asked for
+  readonly who: string | null; // whose name the connection is in
+  readonly activity: Activity;
+  readonly activitySince: number | null; // the newest line when the page opened, once known
+  readonly activityByAnother: number; // the newest line by another person, kept or not
 };
 
 /** One page's connection to its room. It reconnects by itself until the room is gone for it. */
 export class RoomConnection {
   readonly #deps: ConnectionDeps;
   readonly #actions: PageActions;
+  readonly #log = new ActivityLog();
   readonly #listeners = new Set<() => void>();
   #status: Status = "connecting";
   #view: RoomView | null = null;
@@ -57,10 +64,15 @@ export class RoomConnection {
   }
 
   get state(): RoomState {
-    const { lookup, refused, arranged, unanswered } = this.#actions;
+    const { lookup, refused, arranged, unanswered, asked } = this.#actions;
     const cloudAheadMs = this.#cloudAheadMs;
     const status = this.#status;
-    return { status, view: this.#view, lookup, refused, arranged, cloudAheadMs, unanswered };
+    const view = this.#view;
+    const who = this.#who;
+    const heard = { lookup, refused, arranged, unanswered, asked };
+    const { state: activity, listedUpTo: activitySince, byAnother } = this.#log;
+    const log = { activity, activitySince, activityByAnother: byAnother };
+    return { status, view, who, cloudAheadMs, ...heard, ...log };
   }
 
   onChange(listener: () => void): () => void {
@@ -110,6 +122,16 @@ export class RoomConnection {
 
   castVote(play: string, choice: "skip" | "keep"): void {
     if (!this.#isStopped) this.#deliver(this.#actions.castVote(play, choice));
+  }
+
+  /** Not one of the page's actions: it is not repeated, and no answer to it is awaited. */
+  readOlder(): void {
+    if (this.#isStopped || !this.#isMember) return;
+    const before = this.#log.askOlder();
+    if (before === null) return;
+    const message: FromPage = { type: "read-activity", command: crypto.randomUUID(), before };
+    this.#socket?.send(JSON.stringify(message));
+    this.#changed();
   }
 
   dismiss(): void {
@@ -178,14 +200,26 @@ export class RoomConnection {
     if (message.type === "welcome") this.#welcome(message.who, message.now);
     else if (message.type === "room") this.#show(message.view as RoomView);
     else if (message.type === "room-ended") this.#finish("ended");
+    else if (message.type === "log" || message.type === "activity") this.#hearLog(message);
     else this.#actions.hear(message);
+  }
+
+  #hearLog(message: Extract<ToPage, { type: "log" | "activity" }>): void {
+    if (message.type === "log") this.#log.add(message.lines);
+    else this.#log.hear(message);
+    this.#changed();
   }
 
   #welcome(who: string, cloudNow: number): void {
     this.#cloudAheadMs = cloudNow - this.#deps.now();
-    // Nothing is repeated under another person's name.
-    if (this.#who !== null && this.#who !== who) this.#actions.drop();
+    const isAnother = this.#who !== null && this.#who !== who;
     this.#who = who;
+    if (!isAnother) return;
+    // Nothing is repeated under another person's name, and nothing of theirs stays to be seen.
+    this.#actions.drop();
+    this.#log.clear();
+    this.#view = null;
+    this.#changed();
   }
 
   #show(view: RoomView): void {
@@ -255,6 +289,7 @@ export class RoomConnection {
     this.#generation += 1;
     this.#isOpen = false;
     this.#isMember = false;
+    this.#log.disconnected();
     this.#cancelPing?.();
     this.#cancelLost?.();
     this.#cancelPing = null;

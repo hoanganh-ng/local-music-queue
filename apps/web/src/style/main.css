@@ -2,11 +2,18 @@
 @import "./controls.css";
 @import "./home.css";
 @import "./one-panel.css";
+@import "./layout.css";
+@import "./dock.css";
+@import "./phone-header.css";
 @import "./room.css";
 @import "./owner-controls.css";
+@import "./sound.css";
 @import "./results.css";
+@import "./tabs.css";
 @import "./queue.css";
 @import "./queue-end.css";
+@import "./chat.css";
+@import "./drawer.css";
 @import "./vote.css";
 
 *,

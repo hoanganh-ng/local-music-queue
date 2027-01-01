@@ -1,0 +1,174 @@
+/* Room: as high as the window, so that only what must scroll does. */
+body:has(.room) {
+  /* Else the page could scroll under a phone's address bar. */
+  min-height: 0;
+}
+
+.room {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.page {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Only a holder, which can be set aside. */
+.frame {
+  display: contents;
+}
+
+.strip .icon {
+  width: 48px;
+  height: 48px;
+  /* Off the scale: centres the drawing in its round. */
+  padding: 11px;
+  border-radius: 24px;
+  background: var(--ink);
+  color: var(--bg);
+}
+
+/* A wide window: warnings above both halves, the song on the left, and the field above the queue,
+   which alone scrolls. The dock lies over the room's left edge. */
+@media (min-width: 861px) {
+  .room {
+    /* Off the scale: the dock's own width of 64, with a step on each side of it. */
+    padding-left: calc(64px + 2 * var(--gap-12));
+  }
+
+  .page {
+    display: grid;
+    /* The queue's rows are measured against it. */
+    container-type: inline-size;
+    grid-template-columns: minmax(340px, 43%) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
+  .halves {
+    display: contents;
+  }
+
+  .strip {
+    grid-column: 1 / -1;
+  }
+
+  .strip .notice {
+    margin: var(--gap-12) var(--gap-24) 0 0;
+  }
+
+  .now {
+    grid-area: 2 / 1 / 4 / 2;
+    margin-block: var(--gap-12);
+  }
+
+  .adding {
+    grid-area: 2 / 2;
+    z-index: 12;
+    min-width: 0;
+    padding: var(--gap-12) var(--gap-24) 0 var(--gap-16);
+  }
+
+  /* The tabs, and below them the panels, one on the other. */
+  .list {
+    display: grid;
+    grid-area: 3 / 2;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .panel {
+    grid-area: 2 / 1;
+    overflow: auto;
+    padding: var(--gap-8) 0 var(--gap-24) var(--gap-16);
+  }
+
+  /* The chat fills the panel and scrolls by itself. */
+  .panel.is-chat {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Only hidden, so that it keeps its size and with it its scroll position. */
+  .panel[inert] {
+    visibility: hidden;
+  }
+
+  /* Drawn inside, or the edges of the window would cut it. */
+  .panel:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .tabs {
+    margin: var(--gap-8) 0 0 var(--gap-16);
+  }
+
+  /* The field's width, reckoned from the columns and not from the panel: a scrollbar that takes
+     room takes it from the space on the right, and one that lies over the page takes none. */
+  .tabs,
+  .panel > * {
+    width: calc(100cqw - max(340px, 43cqw) - var(--gap-16) - var(--gap-24));
+  }
+
+  .panel .queue {
+    margin-top: 0;
+  }
+
+  .panel .refused {
+    margin: 0 0 var(--gap-8);
+  }
+
+  .panel::-webkit-scrollbar {
+    width: 12px;
+  }
+
+  .panel::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 6px;
+    background: var(--edge) padding-box;
+  }
+
+  /* Without those rules a scrollbar keeps its own width, which must fit on the right. */
+  @supports not selector(::-webkit-scrollbar) {
+    .panel {
+      scrollbar-width: thin;
+    }
+  }
+}
+
+/* A narrow window is one column: header, what scrolls, then the field. */
+@media (max-width: 860px) {
+  .page {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .halves {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  /* In the page and not fixed to the window: iOS lets fixed bars drift after the keyboard. */
+  .adding {
+    position: relative;
+    z-index: 17;
+    order: 1;
+    padding: var(--gap-8) var(--gap-8) calc(var(--gap-8) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .strip .notice {
+    margin: 0 var(--gap-8) var(--gap-8);
+  }
+
+  /* What is hidden for the eye is measured from here, and cannot stretch the page. */
+  .list {
+    position: relative;
+  }
+}

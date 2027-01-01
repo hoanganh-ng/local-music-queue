@@ -15,21 +15,30 @@ type Choice = "skip" | "keep";
 type Vote = NonNullable<RoomView["vote"]>;
 type Props = { connection: RoomConnection; view: RoomView; environment: Environment };
 
-/** The running vote, or how one can be started. Whether it can is the room's to say. */
-export function SkipVote({ connection, view, environment }: Props) {
+/** The running vote, wherever the window's width has it stand. */
+export function RunningVote({ connection, view, environment }: Props) {
+  const { current, vote, actions } = view;
+  if (current === null || vote === null) return null;
+  return (
+    <VoteCard
+      connection={connection}
+      play={current.play}
+      vote={vote}
+      canVote={actions.includes("vote")}
+      environment={environment}
+    />
+  );
+}
+
+/**
+ * How a vote can be started, and on a laptop the running one too. Whether it can is the room's
+ * to say. A phone has the running one above its field.
+ */
+export function SkipVote(props: Props & { isVoteApart: boolean }) {
+  const { connection, view, isVoteApart } = props;
   const { current, vote, voteBlocked, actions } = view;
   if (current === null) return null;
-  if (vote !== null) {
-    return (
-      <RunningVote
-        connection={connection}
-        play={current.play}
-        vote={vote}
-        canVote={actions.includes("vote")}
-        environment={environment}
-      />
-    );
-  }
+  if (vote !== null) return isVoteApart ? null : <RunningVote {...props} />;
   if (voteBlocked === "too-few-guests") return <p class="few">{wordsFor(voteBlocked)}</p>;
   if (!actions.includes("vote") || voteBlocked !== null || view.kept !== null) return null;
   const isAway = connection.state.status === "connecting";
@@ -37,13 +46,13 @@ export function SkipVote({ connection, view, environment }: Props) {
     if (!isAway) connection.openVote(current.play);
   });
   return (
-    <div class="controls">
+    <div class="controls is-only">
       <OpeningButton icon="against" words="Vote to skip" isOff={isAway} {...open} />
     </div>
   );
 }
 
-type Running = {
+type Card = {
   connection: RoomConnection;
   play: string;
   vote: Vote;
@@ -51,7 +60,7 @@ type Running = {
   environment: Environment;
 };
 
-function RunningVote({ connection, play, vote, canVote, environment }: Running) {
+function VoteCard({ connection, play, vote, canVote, environment }: Card) {
   const { status, cloudAheadMs } = connection.state;
   const leftMs = Math.max(0, vote.closesAt - environment.now() - cloudAheadMs);
   // At 0 the page only waits: the room alone ends a vote.

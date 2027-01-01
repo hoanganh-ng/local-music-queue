@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { id, nonnegativeInteger, videoId, volume } from "./fields.ts";
+import { id, nonnegativeInteger, sequence, videoId, volume } from "./fields.ts";
 
 const choice = v.picklist(["skip", "keep"]);
 
@@ -20,6 +20,7 @@ export const FromPage = v.variant("type", [
   v.object({ type: v.literal("open-vote"), command: id, play: id }),
   v.object({ type: v.literal("cast-vote"), command: id, play: id, choice }),
   v.object({ type: v.literal("switch-auto-queue"), command: id, isOn: v.boolean() }),
+  v.object({ type: v.literal("read-activity"), command: id, before: sequence }),
 ]);
 
 export type FromPage = v.InferOutput<typeof FromPage>;

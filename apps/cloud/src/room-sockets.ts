@@ -119,7 +119,7 @@ export class RoomSockets implements Connections {
   }
 
   deliver(to: ConnectionId, message: RoomMessage): void {
-    if (message.type === "log" || message.type === "screen") return;
+    if (message.type === "screen") return;
     const socket = this.#socket(to);
     if (socket === null) return;
     tell(socket, message);

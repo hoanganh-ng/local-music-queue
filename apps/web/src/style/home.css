@@ -4,10 +4,11 @@
   flex-direction: column;
   min-height: 100vh;
   font-size: 17px;
+  line-height: 24px;
 }
 
 .home header {
-  gap: 12px;
+  gap: var(--gap-16);
 }
 
 .home header .home-link {
@@ -25,8 +26,8 @@
   display: grid;
   flex: 1;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: 12px;
-  padding: 0 12px 12px;
+  gap: var(--gap-12);
+  padding: 0 var(--gap-12) var(--gap-12);
 }
 
 .home main > section {
@@ -34,7 +35,7 @@
   flex-direction: column;
   justify-content: center;
   min-width: 0;
-  padding: 44px 48px;
+  padding: var(--gap-32) var(--gap-48);
   border-radius: 36px;
 }
 
@@ -59,8 +60,9 @@
 
 .home .lead {
   max-width: 32em;
-  margin-top: 10px;
+  margin-top: var(--gap-8);
   font-size: 19px;
+  line-height: 28px;
 }
 
 .join {
@@ -73,7 +75,7 @@
 }
 
 .join .sleeves {
-  margin-bottom: 26px;
+  margin-bottom: var(--gap-24);
 }
 
 .mine {
@@ -87,11 +89,11 @@
 /* The way back to the last room. */
 .btn.back {
   justify-content: flex-start;
-  gap: 18px;
+  gap: var(--gap-16);
   width: 100%;
   max-width: 470px;
-  margin-top: 28px;
-  padding: 16px 22px;
+  margin-top: var(--gap-24);
+  padding: var(--gap-16) var(--gap-24);
   border-radius: 28px;
   background: var(--side-raised);
   text-align: left;
@@ -109,6 +111,7 @@
 .back small {
   display: block;
   font-size: 15px;
+  line-height: 20px;
   font-weight: 400;
 }
 
@@ -116,28 +119,28 @@
   font-family: "Bricolage Grotesque Variable", "Nunito Sans Variable", system-ui, sans-serif;
   font-size: 30px;
   letter-spacing: 0.08em;
-  line-height: 1.1;
+  line-height: 36px;
 }
 
 /* Code fields. */
 .codes {
   max-width: 470px;
-  margin-top: 28px;
+  margin-top: var(--gap-24);
 }
 
 .back + .codes {
-  margin-top: 20px;
+  margin-top: var(--gap-16);
 }
 
 .codes label {
   display: block;
-  margin-bottom: 8px;
+  margin-bottom: var(--gap-8);
   font-weight: 700;
 }
 
 .codes .pill input {
-  height: 62px;
-  padding-left: 24px;
+  height: 64px;
+  padding-left: var(--gap-24);
   font-family: "Bricolage Grotesque Variable", "Nunito Sans Variable", system-ui, sans-serif;
   font-size: 32px;
   font-weight: 800;
@@ -150,8 +153,8 @@
 }
 
 .codes .pill .btn {
-  min-height: 62px;
-  padding: 0 30px;
+  min-height: 64px;
+  padding: 0 var(--gap-32);
   font-size: 18px;
 }
 
@@ -173,14 +176,14 @@
 
 .mine .pill .btn {
   min-height: 56px;
-  padding: 0 24px;
+  padding: 0 var(--gap-24);
 }
 
 .codes .error {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 10px;
+  gap: var(--gap-8);
+  margin-top: var(--gap-8);
   font-weight: 700;
 }
 
@@ -192,8 +195,8 @@
 .state {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
+  gap: var(--gap-8);
+  margin-bottom: var(--gap-16);
   font-weight: 700;
 }
 
@@ -217,13 +220,13 @@
 }
 
 .mine .done {
-  margin-bottom: 8px;
+  margin-bottom: var(--gap-8);
 }
 
 .mine ol {
   display: grid;
-  gap: 14px;
-  margin-top: 20px;
+  gap: var(--gap-16);
+  margin-top: var(--gap-24);
   padding: 0;
   counter-reset: step;
   list-style: none;
@@ -232,13 +235,15 @@
 .mine li {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr);
-  gap: 14px;
+  gap: var(--gap-12);
   align-items: start;
   counter-increment: step;
 }
 
 .mine li p {
-  padding-top: 5px;
+  /* The first line stands level with the middle of the number. */
+  padding-top: var(--gap-4);
+  line-height: 28px;
 }
 
 .mine li::before {
@@ -255,8 +260,8 @@
 .btn.huge {
   align-self: flex-start;
   min-height: 84px;
-  margin-top: 26px;
-  padding: 0 40px;
+  margin-top: var(--gap-24);
+  padding: 0 var(--gap-32);
   border-radius: 42px;
   font-size: 23px;
 }
@@ -265,8 +270,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin-top: 26px;
+  gap: var(--gap-16);
+  margin-top: var(--gap-24);
 }
 
 /* Beside Check again it keeps its own width, on phones too. */
@@ -279,23 +284,33 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  margin-top: 26px;
+  margin-top: var(--gap-24);
 }
 
 .mine .notice {
-  margin-top: 22px;
+  margin-top: var(--gap-24);
 }
 
 @media (max-width: 860px) {
+  /* Narrower here, to leave the name its room, with the button's words still ending where the
+     panel's do. */
+  .home header {
+    gap: var(--gap-8);
+  }
+
+  .home header .btn {
+    padding-inline: var(--gap-16);
+  }
+
   .home main {
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
-    gap: 8px;
-    padding: 0 8px 8px;
+    gap: var(--gap-8);
+    padding: 0 var(--gap-8) var(--gap-8);
   }
 
   .home main > section {
-    padding: 30px 22px;
+    padding: var(--gap-24);
     border-radius: 30px;
   }
 
@@ -303,12 +318,13 @@
     display: none;
   }
 
+  /* Narrow sides, so that a code of the widest letters still fits in the field. */
   .codes .pill .btn {
-    padding: 0 22px;
+    padding: 0 var(--gap-16);
   }
 
   .codes .pill input {
-    padding-left: 18px;
+    padding-left: var(--gap-16);
     font-size: 27px;
   }
 

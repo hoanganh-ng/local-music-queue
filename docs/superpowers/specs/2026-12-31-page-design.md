@@ -52,6 +52,8 @@ So the pages must make one short visit easy and pleasant: see what is playing, a
 | **2. Remaining features**, one group at a time | Section 7 | The parked usage test has been run on the real account |
 | **3. Big screen** | Section 8 | A short technical design, see section 8 |
 
+After group 4 of part 2 the player's installer comes first, and the Big screen waits until the office has a TV: see section 11 of the room design.
+
 Each part, and each group in part 2, gets its own plan and its own pull request, and is usable when merged. The first plan covers part 1 only.
 
 ## 5. Shared look
@@ -63,6 +65,13 @@ mueue.com is an existing film and TV watchlist app. The Product Owner chose the 
 **Letters.** Bricolage Grotesque for headings, codes and the logo; Nunito Sans for everything else. Both are open fonts, include Vietnamese, and are served from our own site. **(call)**
 
 **Shapes and motion.** Large rounded shapes. Buttons turn squarer while pressed. Songs slide to their new place and new ones pop in. Background colours fade when the song changes. With "reduce motion" set on the device, nothing slides, pops or fades.
+
+**Spacing.** Asked for by the Product Owner on 2027-01-01. Gaps and padding come from one scale: 4, 8, 12, 16, 24, 32 and 48 pixels. Where a mockup shows another number, the nearest step of the scale is used. **(call)**
+- What belongs together is closer than what does not: inside a group the gap is smaller than the gap around it.
+- One screen uses mainly three steps: 8 within a group, 16 inside a box, 24 between groups. Other steps need a reason.
+- Padding follows the letters: larger text gets a larger step, and the sides get at least as much as top and bottom.
+- Heights are whole multiples of 4, and things in one column start at the same edge.
+- Lines, outlines and the small moves that centre a drawing by eye are not gaps, and are exempt.
 
 **Less text.** Asked for by the Product Owner after using part 1, and approved with the Room mockup, which shows it. On 2027-01-01 they asked for it again: an icon that carries the meaning is preferred to words on a button. Every screen follows it.
 

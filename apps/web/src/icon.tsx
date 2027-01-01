@@ -17,7 +17,10 @@ export type IconName =
   | "against"
   | "favour"
   | "auto"
-  | "stop";
+  | "stop"
+  | "dots"
+  | "queue"
+  | "chat";
 
 /** Always beside words or inside a labelled button, so screen readers skip it. */
 export function Icon({ name }: { name: IconName }) {
@@ -74,6 +77,16 @@ const shapes: Record<IconName, preact.ComponentChildren> = {
     <path d="M12 12c-2-2.7-3.9-4-6-4a4 4 0 000 8c2.1 0 4-1.3 6-4 2-2.7 3.9-4 6-4a4 4 0 010 8c-2.1 0-4-1.3-6-4z" />
   ),
   stop: <rect x="6.5" y="6.5" width="11" height="11" rx="2" />,
+  dots: <path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="4" />,
+  queue: (
+    <>
+      <path d="M4 7h10M4 12h7M4 17h7M19 7v8.5" />
+      <circle cx="16.8" cy="16.2" r="2.2" />
+    </>
+  ),
+  chat: (
+    <path d="M5 5.5h14a2 2 0 012 2v7a2 2 0 01-2 2h-7.5L7 20.5v-4H5a2 2 0 01-2-2v-7a2 2 0 012-2z" />
+  ),
   favour: <path d={thumb} />,
   against: <path d={thumb} transform="rotate(180 12 12)" />,
   google: (

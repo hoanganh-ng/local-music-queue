@@ -77,10 +77,26 @@
   /* The rest of a slider: at least 3 to 1 against both the panel and the filled part. */
   --slider-rest: light-dark(#ffffff70, #ffffff70);
   --lift: light-dark(#0006, #000c);
+  /* The record on the open tab: its grooves, the light on it and its middle. */
+  --vinyl: light-dark(#17171b, #17171b);
+  --vinyl-groove: light-dark(#2b2b32, #2b2b32);
+  --vinyl-shine: light-dark(#ffffff38, #ffffff38);
   --ready: light-dark(oklch(0.62 0.15 150), oklch(0.62 0.15 150));
+  /* A circle in the chat: the hue comes from the name, the rest is the same for every one. */
+  --face-lightness: 0.45;
+  --face-strength: 0.1;
   --sleeve-first: light-dark(oklch(0.86 0.09 195), oklch(0.86 0.09 195));
   --sleeve-second: light-dark(oklch(0.86 0.09 75), oklch(0.86 0.09 75));
   --sleeve-third: light-dark(oklch(0.86 0.09 20), oklch(0.86 0.09 20));
+
+  /* The steps that gaps, margins and padding come from. */
+  --gap-4: 4px;
+  --gap-8: 8px;
+  --gap-12: 12px;
+  --gap-16: 16px;
+  --gap-24: 24px;
+  --gap-32: 32px;
+  --gap-48: 48px;
 
   --spring: cubic-bezier(0.3, 1.5, 0.5, 1);
 }

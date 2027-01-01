@@ -1,0 +1,138 @@
+/* The dock on the left edge of a wide window. Closed it shows icons; it opens over the page. */
+.dock {
+  position: absolute;
+  z-index: 20;
+  top: 12px;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-8);
+  width: 64px;
+  padding: var(--gap-8);
+  overflow: hidden;
+  border-radius: 32px;
+  background: var(--card);
+  transition:
+    width 0.3s cubic-bezier(0.2, 0.8, 0.3, 1),
+    box-shadow 0.3s,
+    background-color 0.6s;
+}
+
+/* Rings would be cut off at the dock's edges. */
+.dock :focus-visible {
+  outline-offset: -3px;
+}
+
+.dock .home-link {
+  flex: none;
+  height: 56px;
+  /* Off the scale: this and the buttons' sides centre the drawings in the closed dock. */
+  padding-left: 7px;
+  border-radius: 26px;
+  white-space: nowrap;
+}
+
+.dock .word {
+  display: flex;
+  align-items: center;
+  color: var(--ink);
+  font-size: 31px;
+}
+
+.dock .part {
+  display: grid;
+  grid-template-columns: 0fr;
+  transition: grid-template-columns 0.3s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.dock .part > span {
+  min-width: 0;
+  padding-block: var(--gap-8);
+  overflow: hidden;
+}
+
+/* Alone, the note is larger. */
+.dock .word .note {
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  transition:
+    width 0.3s,
+    height 0.3s,
+    margin 0.3s;
+}
+
+.dock .btn {
+  flex: none;
+  justify-content: flex-start;
+  gap: var(--gap-12);
+  width: 100%;
+  min-height: 52px;
+  /* Off the scale: centres the icon in the closed dock. */
+  padding: 0 13px;
+  border-radius: 26px;
+}
+
+.dock .btn:hover {
+  background: var(--next);
+}
+
+.dock .btn span {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+/* Ending the room stands apart, at the bottom. */
+.dock .btn[data-opens="end"] {
+  margin-top: auto;
+}
+
+/* The short wait keeps a passing mouse from opening it. Without a mouse it stays closed. */
+@media (hover: hover) {
+  .dock:hover {
+    width: 212px;
+    box-shadow: 0 18px 60px var(--lift);
+    transition-delay: 0.12s;
+  }
+
+  .dock:hover .btn span {
+    opacity: 1;
+    transition-delay: 0.2s;
+  }
+
+  .dock:hover .part {
+    grid-template-columns: 1fr;
+    transition-delay: 0.12s;
+  }
+
+  .dock:hover .word .note {
+    width: 0.556em;
+    height: 0.555em;
+    /* Off the scale: the note's place between the letters, which is drawing. */
+    margin: 0 0.05em 0 0.035em;
+    transition-delay: 0.12s;
+  }
+}
+
+/* Open with the keyboard's focus inside. It stays so through a press, which takes the ring away
+   before the click: else a button would shrink from under the finger. */
+.dock:is(:has(:focus-visible), :focus-within:active) {
+  width: 212px;
+  box-shadow: 0 18px 60px var(--lift);
+}
+
+.dock:is(:has(:focus-visible), :focus-within:active) .btn span {
+  opacity: 1;
+}
+
+.dock:is(:has(:focus-visible), :focus-within:active) .part {
+  grid-template-columns: 1fr;
+}
+
+.dock:is(:has(:focus-visible), :focus-within:active) .word .note {
+  width: 0.556em;
+  height: 0.555em;
+  /* Off the scale: the note's place between the letters, which is drawing. */
+  margin: 0 0.05em 0 0.035em;
+}

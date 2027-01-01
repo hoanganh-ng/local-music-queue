@@ -1,6 +1,8 @@
 import { expect, expectTypeOf, test } from "vitest";
 import { RESULTS_FROM_PLAYER, SEARCH_TEXT_MAX } from "../../core/src/domain/limits.ts";
+import type { RoomEvent } from "../../core/src/domain/room-event.ts";
 import type { HeldPlay } from "../../core/src/usecases/connect-player.ts";
+import type { LogLine as CoreLogLine } from "../../core/src/usecases/log-line.ts";
 import type { RoomMessage } from "../../core/src/usecases/messages.ts";
 import type { RoomView } from "../../core/src/usecases/room-view.ts";
 import {
@@ -14,6 +16,7 @@ import {
 import { FAILURE_REASONS } from "../src/failure-reasons.ts";
 import { FromPage } from "../src/from-page.ts";
 import { FromPlayer } from "../src/from-player.ts";
+import type { LogLine } from "../src/log-line.ts";
 import { ToPage } from "../src/to-page.ts";
 import { ToPlayer } from "../src/to-player.ts";
 
@@ -48,8 +51,10 @@ test("core messages fit the schemas in the direction they travel", () => {
   type ParsedHeld = Extract<FromPlayer, { type: "hello" }>["held"];
 
   expectTypeOf<PageMessages["type"]>().toEqualTypeOf<
-    "room" | "results" | "lookup-failed" | "room-ended"
+    "room" | "results" | "lookup-failed" | "room-ended" | "log"
   >();
+  expectTypeOf<CoreLogLine>().toExtend<LogLine>();
+  expectTypeOf<LogLine["event"]["type"]>().toEqualTypeOf<RoomEvent["type"]>();
   expectTypeOf<PlayerMessages["type"]>().toEqualTypeOf<
     "playback" | "search" | "resolve" | "find-mix" | "room-ended"
   >();
@@ -78,6 +83,11 @@ test.each([
   expect(parseMessage(FromPage, JSON.stringify(message))).toEqual(message);
 });
 
+test("accepts read-activity with a whole before from 1", () => {
+  const message = { type: "read-activity" as const, command, before: 1 };
+  expect(parseMessage(FromPage, JSON.stringify(message))).toEqual(message);
+});
+
 test('accepts switch-auto-queue; refuses a missing isOn and "on"', () => {
   const off = { type: "switch-auto-queue" as const, command, isOn: false };
   const on = { type: "switch-auto-queue" as const, command, isOn: true };
@@ -94,6 +104,103 @@ test("accepts remove-song and move-song", () => {
   const move = { type: "move-song" as const, command, entry, toIndex: 2 };
   expect(parseMessage(FromPage, JSON.stringify(remove))).toEqual(remove);
   expect(parseMessage(FromPage, JSON.stringify(move))).toEqual(move);
+});
+
+const songLine = { title: "Một bài hát 🎵", videoId };
+const everyKind: LogLine[] = [
+  { cursor: 1, at: expiresAt, event: { type: "joined", person: "Ann", isMine: true } },
+  {
+    cursor: 2,
+    at: expiresAt,
+    event: { type: "song-added", entry: songLine, by: "Ann", isMine: false },
+  },
+  {
+    cursor: 3,
+    at: expiresAt,
+    event: { type: "song-removed", entry: songLine, by: "Ann", isMine: true },
+  },
+  {
+    cursor: 4,
+    at: expiresAt,
+    event: { type: "song-moved", entry: songLine, by: "Olga", isMine: false },
+  },
+  { cursor: 5, at: expiresAt, event: { type: "auto-picked", entry: songLine } },
+  { cursor: 6, at: expiresAt, event: { type: "song-started", entry: songLine } },
+  {
+    cursor: 7,
+    at: expiresAt,
+    event: { type: "song-skipped", entry: songLine, by: null, isMine: false },
+  },
+  {
+    cursor: 8,
+    at: expiresAt,
+    event: { type: "song-skipped", entry: songLine, by: "Olga", isMine: false },
+  },
+  {
+    cursor: 9,
+    at: expiresAt,
+    event: { type: "song-failed", entry: songLine, why: "blocked" },
+  },
+  { cursor: 10, at: expiresAt, event: { type: "paused", by: "Olga", isMine: false } },
+  { cursor: 11, at: expiresAt, event: { type: "resumed", by: "Olga", isMine: true } },
+  { cursor: 12, at: expiresAt, event: { type: "vote-opened" } },
+  {
+    cursor: 13,
+    at: expiresAt,
+    event: { type: "vote-closed", result: "skip", totals: { skip: 2, keep: 0 } },
+  },
+  {
+    cursor: 14,
+    at: expiresAt,
+    event: { type: "auto-queue-switched", enabled: false, by: "Olga", isMine: false },
+  },
+  { cursor: 15, at: expiresAt, event: { type: "auto-queue-rested" } },
+  { cursor: 16, at: expiresAt, event: { type: "auto-queue-woke" } },
+  { cursor: 17, at: expiresAt, event: { type: "paused-after-failures" } },
+  { cursor: 18, at: expiresAt, event: { type: "player-lost" } },
+  { cursor: 19, at: expiresAt, event: { type: "player-returned" } },
+];
+
+test("every kind of line is accepted", () => {
+  expect(new Set(everyKind.map((line) => line.event.type))).toEqual(
+    new Set<RoomEvent["type"]>([
+      "joined",
+      "song-added",
+      "song-removed",
+      "song-moved",
+      "auto-picked",
+      "song-started",
+      "song-skipped",
+      "song-failed",
+      "paused",
+      "resumed",
+      "vote-opened",
+      "vote-closed",
+      "auto-queue-switched",
+      "auto-queue-rested",
+      "auto-queue-woke",
+      "paused-after-failures",
+      "player-lost",
+      "player-returned",
+    ]),
+  );
+  for (const line of everyKind) {
+    const message = { type: "log" as const, lines: [line] };
+    expect(parseMessage(ToPage, JSON.stringify(message))).toEqual(message);
+  }
+  const activity = {
+    type: "activity" as const,
+    before: null,
+    lines: everyKind.toReversed(),
+    hasOlder: false,
+  };
+  expect(parseMessage(ToPage, JSON.stringify(activity))).toEqual(activity);
+});
+
+test.each([0, 0.5])("refuses before of %s", (before) => {
+  expect(
+    parseMessage(FromPage, JSON.stringify({ type: "read-activity", command, before })),
+  ).toBeNull();
 });
 
 test.each([-1, 1.5])("refuses toIndex of %s", (toIndex) => {
@@ -173,6 +280,22 @@ test.each([
   { type: "answer", command, refused: "not-a-video-link" },
   { type: "answer", command, refused: null },
   { type: "room-ended" },
+  {
+    type: "log",
+    lines: [{ cursor: 1, at: expiresAt, event: { type: "joined", person: "Ann", isMine: true } }],
+  },
+  {
+    type: "activity",
+    before: null,
+    lines: [{ cursor: 1, at: expiresAt, event: { type: "vote-opened" } }],
+    hasOlder: false,
+  },
+  {
+    type: "activity",
+    before: 12,
+    lines: [{ cursor: 11, at: expiresAt, event: { type: "player-lost" } }],
+    hasOlder: true,
+  },
 ] satisfies ToPage[])("round-trips the cloud's $type message to a page", (message) => {
   expect(parseMessage(ToPage, JSON.stringify(message))).toEqual(message);
 });

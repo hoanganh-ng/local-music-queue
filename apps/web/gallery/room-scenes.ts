@@ -1,4 +1,6 @@
 import type { FromPage } from "@lmq/protocol/from-page.ts";
+import { activityScenes } from "./activity-scenes.ts";
+import { frameScenes } from "./frame-scenes.ts";
 import type { Scene } from "./scenes.ts";
 
 /** The moment every Room scene is looked at, so that two pictures of one scene look the same. */
@@ -130,7 +132,14 @@ const controlling = (view: typeof guest): Heard => {
     else if (sent.type === "cast-vote") {
       const isSkip = sent.choice === "skip";
       shown = { ...shown, vote: vote(isSkip ? 3 : 2, isSkip ? 1 : 2, sent.choice) };
-    } else return arrange(sent);
+    } else {
+      // What is arranged stays arranged in what is shown next.
+      const told = arrange(sent) as { type: string; view?: { waiting?: unknown } }[];
+      const waiting = told.find((each) => each.type === "room")?.view?.waiting;
+      if (waiting === undefined) return told;
+      shown = { ...shown, waiting };
+      return [{ type: "room", view: shown }, ...told.filter((each) => each.type !== "room")];
+    }
     return [
       { type: "room", view: shown },
       { type: "answer", command: sent.command, refused: null },
@@ -314,10 +323,8 @@ export const roomScenes: readonly Scene[] = [
   scene("room-failed", "Room, three failures", failed),
   scene("room-failed-owner", "Room, three failures, owner", failedOwner),
   scene("room-long", "Room, long titles", longView),
-  scene("room-ending", "Room, ending", owner, { press: "End room" }),
-  scene("room-invite", "Room, invite", guest, { press: "Invite" }),
-  scene("room-invite-open", "Room, Invite in focus", guest, { focus: "Invite" }),
-  scene("room-end-open", "Room, End room in focus", owner, { focus: "End room" }),
+  ...frameScenes({ scene, guest, owner, heard: controlling(owner) }),
+  ...activityScenes({ scene, guest, owner, now: sceneNow }),
   ...voteScenes,
   ...endingScenes,
 ];

@@ -140,3 +140,35 @@ test("the vote's two blocks are readable in every colour", () => {
   }
   expect(failures.slice(0, 5)).toEqual([]);
 });
+
+const plain = (name: string) => {
+  const value = new RegExp(`--${name}:\\s*([\\d.]+);`).exec(theme)?.[1];
+  if (value === undefined) throw new Error(`No value --${name}`);
+  return Number(value);
+};
+
+test("bubbles, the lines between them and the circles are readable in every colour", () => {
+  const failures: string[] = [];
+  const check = (name: string, front: Rgb, back: Rgb) => {
+    const found = ratio(front, back);
+    if (found < 4.5) failures.push(`${name}: ${found.toFixed(2)}`);
+  };
+  for (const mode of ["light", "dark"] as const) {
+    for (const strength of [0, 0.04, 0.07, 0.11]) {
+      for (let hue = 0; hue < 360; hue++) {
+        const of = (name: string) => colour(name, mode, hue, strength);
+        const where = `${mode} ${hue} ${strength}`;
+        check(`another's bubble, ${where}`, of("ink"), of("bg"));
+        check(`own bubble, ${where}`, of("on"), of("act"));
+        // The plain lines, the times and the names stand on the chat itself.
+        check(`between the bubbles, ${where}`, of("soft"), of("card"));
+      }
+    }
+  }
+  // A circle's colour comes from the name, which can give any hue.
+  for (let hue = 0; hue < 360; hue++) {
+    const face = fromOklch(plain("face-lightness"), plain("face-strength"), hue);
+    check(`circle ${hue}`, colour("white-field", "light", 0, 0), face);
+  }
+  expect(failures.slice(0, 5)).toEqual([]);
+});

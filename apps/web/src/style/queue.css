@@ -1,7 +1,6 @@
-/* The queue, the way out of the room, and what its dialogs hold. */
+/* The queue, and what the room's dialogs hold. */
 .list {
   min-width: 0;
-  padding: 4px 24px 40px 20px;
   transition: opacity 0.2s;
 }
 
@@ -13,7 +12,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--gap-16);
   min-height: 48px;
 }
 
@@ -31,8 +30,8 @@
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
-  margin-top: 6px;
+  gap: var(--gap-4);
+  margin-top: var(--gap-8);
   padding: 0;
   list-style: none;
 }
@@ -40,14 +39,18 @@
 .queue li {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 10px 14px 10px 10px;
+  gap: var(--gap-12);
+  padding: var(--gap-8);
   border-radius: 8px;
   background: var(--card);
 }
 
+/* Words that end a row need more room from its edge than a button, which has its own. */
+.queue li:not(:has(.acts)) {
+  padding-right: var(--gap-16);
+}
+
 .queue li:first-child {
-  padding: 12px 16px 12px 12px;
   border-top-left-radius: 26px;
   border-top-right-radius: 26px;
   background: var(--next);
@@ -63,7 +66,8 @@
 }
 
 .queue li:first-child .song-picture {
-  width: 148px;
+  width: 144px;
+  height: 80px;
   border-top-left-radius: 18px;
 }
 
@@ -80,17 +84,13 @@
 /* Narrower than a round button elsewhere, to leave the title its room. */
 .queue .btn.round {
   width: 44px;
-  /* The bar at the top stays put, and must not cover a button that takes the focus. */
-  scroll-margin: 160px 0 16px;
+  /* Room around a button that takes the focus. */
+  scroll-margin-block: var(--gap-16);
 }
 
 /* Apart from the arrows, so that it is not pressed by mistake. */
 .queue .btn[data-kind="down"] + .btn {
-  margin-left: 20px;
-}
-
-.head h2:focus {
-  scroll-margin-top: 160px;
+  margin-left: var(--gap-16);
 }
 
 .words {
@@ -107,17 +107,19 @@
 }
 
 .words strong {
-  line-height: 1.3;
+  line-height: 24px;
 }
 
 .words span {
   color: var(--soft);
   font-size: 15px;
+  line-height: 24px;
 }
 
 .queue li:first-child strong {
   display: -webkit-box;
   font-size: 20px;
+  line-height: 28px;
   overflow-wrap: anywhere;
   white-space: normal;
   -webkit-box-orient: vertical;
@@ -128,20 +130,11 @@
   color: var(--ink);
 }
 
-.leave {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  margin-top: 56px;
-  padding-top: 16px;
-  border-top: 2px solid var(--card);
-  color: var(--soft);
-}
-
 .room-code {
-  margin: 16px 0;
+  margin: var(--gap-16) 0;
   font-family: "Bricolage Grotesque Variable", "Nunito Sans Variable", system-ui, sans-serif;
   font-size: 34px;
+  line-height: 40px;
   font-weight: 800;
   letter-spacing: 0.1em;
   text-align: center;
@@ -152,7 +145,7 @@ dialog .copy-link {
 }
 
 .refused {
-  margin-top: 12px;
+  margin-top: var(--gap-16);
   color: var(--bad);
   font-weight: 700;
 }
@@ -161,18 +154,23 @@ dialog .copy-link {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 8px;
-  margin-top: 20px;
+  gap: var(--gap-8);
+  margin-top: var(--gap-24);
 }
 
 @media (max-width: 860px) {
   .list {
-    padding: 8px 8px 32px;
+    padding: var(--gap-8) var(--gap-8) var(--gap-32);
   }
 
   .head,
   .list [role="status"] .refused {
-    padding-inline: 8px;
+    padding-inline: var(--gap-8);
+  }
+
+  /* The count ends short of the drawer's tab, which stands on the right edge. */
+  .list .head {
+    padding-right: var(--gap-24);
   }
 
   .results .head {
@@ -181,16 +179,17 @@ dialog .copy-link {
 
   .queue li:first-child .song-picture {
     width: 104px;
+    height: 56px;
   }
 
   /* The arrows need the room: a small picture, and two lines for the title. */
   .queue li.has-arrows {
-    gap: 8px;
-    padding-inline: 8px;
+    gap: var(--gap-8);
   }
 
   .queue li.has-arrows .song-picture {
     width: 56px;
+    height: 32px;
     border-radius: 6px;
   }
 
@@ -210,13 +209,8 @@ dialog .copy-link {
     -webkit-line-clamp: 2;
   }
 
-  /* So that both of a dialog's choices fit on one line. */
-  dialog {
-    padding: 22px;
-  }
-
-  .leave {
-    margin-top: 32px;
-    padding-inline: 8px;
+  /* Two lines: as low as before, so that a phone shows as much of its queue. */
+  .queue li.has-arrows:not(:first-child) strong {
+    line-height: 20px;
   }
 }

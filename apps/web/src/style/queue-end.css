@@ -2,10 +2,10 @@
 .after {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--gap-12);
   min-height: 64px;
-  margin-top: 10px;
-  padding: 8px 18px;
+  margin-top: var(--gap-8);
+  padding: var(--gap-8) var(--gap-16);
   border: 2px dashed var(--edge);
   border-radius: 26px;
 }
@@ -32,11 +32,10 @@
   min-height: 48px;
   padding: 0;
   border: 0;
-  border-radius: 17px;
+  border-radius: 16px;
   background: none;
   cursor: pointer;
-  /* The bar at the top stays put, and must not cover the switch when it takes the focus. */
-  scroll-margin: 160px 0 16px;
+  scroll-margin-block: var(--gap-16);
 }
 
 .switch[aria-disabled="true"] {
@@ -48,8 +47,8 @@
   display: block;
   position: relative;
   width: 56px;
-  height: 34px;
-  border-radius: 17px;
+  height: 32px;
+  border-radius: 16px;
   box-shadow: inset 0 0 0 2px var(--edge);
   transition: background-color 0.2s;
 }
@@ -57,8 +56,8 @@
 .switch i::after {
   content: "";
   position: absolute;
-  top: 9px;
-  left: 9px;
+  top: 8px;
+  left: 8px;
   width: 16px;
   height: 16px;
   border-radius: 50%;
@@ -73,12 +72,5 @@
 
 .switch[aria-checked="true"] i::after {
   background: var(--on);
-  transform: translateX(22px) scale(1.5);
-}
-
-@media (max-width: 860px) {
-  .after {
-    gap: 12px;
-    padding-inline: 14px;
-  }
+  transform: translateX(24px) scale(1.5);
 }

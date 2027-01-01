@@ -1,70 +1,14 @@
-/* Room: a bar that is always in reach, the current song on the left, the queue on the right. */
-.top,
-.page {
-  display: grid;
-  grid-template-columns: minmax(340px, 43%) minmax(0, 1fr);
-}
-
-.top {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  align-items: center;
-  padding: 12px 0 8px;
-  background: var(--bg);
-  transition: background-color 0.6s;
-}
-
-.top .id {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding-left: 32px;
-  color: var(--soft);
-}
-
-.top .word {
-  color: var(--ink);
-}
-
-.top .id strong {
-  color: var(--ink);
-  letter-spacing: 0.06em;
-}
-
-.adding {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 24px 0 20px;
-}
-
-.adding > .btn {
-  margin-left: auto;
-}
-
-.strip .notice {
-  margin: 4px 24px 8px 12px;
-}
-
-.strip .icon {
-  width: 48px;
-  height: 48px;
-  padding: 11px;
-  border-radius: 24px;
-  background: var(--ink);
-  color: var(--bg);
-}
-
-/* The music side: one rounded panel that stays put while the list scrolls. */
+/* The song's side: one rounded panel. Nothing in it is ever cut off: the picture gives way, and
+   where that is not enough, in a wide but very low window, the panel scrolls. */
 .now {
-  position: sticky;
-  top: 90px;
-  align-self: start;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  container-type: inline-size;
   min-width: 0;
-  min-height: calc(100vh - 102px);
-  margin: 4px 0 12px 12px;
-  padding: 28px 32px 32px;
+  min-height: 0;
+  padding: var(--gap-24) var(--gap-32);
   overflow: hidden;
   border-radius: 36px;
   background: var(--side);
@@ -74,14 +18,55 @@
     opacity 0.2s;
 }
 
-.room:has(.notice) .now {
-  min-height: calc(100vh - 200px);
-}
-
-.now > :not(.haze) {
+.now > :not(.haze-clip) {
   position: relative;
+  flex: none;
+  width: 100%;
   max-width: 600px;
   margin-inline: auto;
+}
+
+/* Down to the picture, each of these can be made lower. */
+.now > .playing,
+.playing .song-top,
+.pic {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.now > .room-name {
+  z-index: 1;
+  position: absolute;
+  top: 16px;
+  right: 0;
+  left: 0;
+  max-width: none;
+  margin: 0;
+  text-align: center;
+}
+
+.room-name small {
+  margin-right: var(--gap-4);
+  color: var(--on-side-soft);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.room-name strong {
+  font-family: "Bricolage Grotesque Variable", "Nunito Sans Variable", system-ui, sans-serif;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.haze-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 .haze {
@@ -94,19 +79,47 @@
   opacity: 0.62;
 }
 
+/* A phone turned sideways, lower than any laptop: the picture gives way no more, or the controls
+   would lie over the progress. The panel scrolls, past the foot of the haze, which therefore has
+   no edge. */
+@media (min-width: 861px) and (max-height: 500px) {
+  .now > .playing,
+  .playing .song-top {
+    min-height: auto;
+  }
+
+  .haze-clip {
+    mask-image: linear-gradient(#000 55%, transparent);
+  }
+}
+
 .now .song-picture.is-large {
-  height: auto;
-  max-height: 44vh;
   background: var(--side-raised);
   box-shadow: 0 14px 40px var(--lift);
 }
 
-.room:has(.notice) .now .song-picture.is-large {
-  max-height: 30vh;
+/* In a wide window the picture has what is left, keeping its shape. */
+@media (min-width: 861px) {
+  .now {
+    padding-block: var(--gap-48) var(--gap-32);
+    overflow: hidden auto;
+  }
+
+  .pic {
+    display: grid;
+    flex: 0 1 min(56.25cqw, 338px, 40vh);
+    place-items: center;
+    min-height: 40px;
+    container-type: size;
+  }
+
+  .now .pic .song-picture.is-large {
+    width: min(100cqw, 100cqh * 16 / 9);
+  }
 }
 
 .what {
-  margin-block: 22px 18px;
+  margin-block: var(--gap-24) var(--gap-16);
 }
 
 .now h1 {
@@ -126,9 +139,10 @@
 }
 
 .now p {
-  margin-top: 6px;
+  margin-top: var(--gap-4);
   color: var(--on-side-soft);
   font-size: 17px;
+  line-height: 24px;
   overflow-wrap: anywhere;
 }
 
@@ -149,14 +163,16 @@
 .time {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  margin-top: 6px;
+  gap: var(--gap-16);
+  margin-top: var(--gap-4);
   color: var(--on-side-soft);
   font-size: 15px;
+  line-height: 20px;
   font-variant-numeric: tabular-nums;
 }
 
 .first {
+  /* Off the scale: puts the invitation a little under the top, more in a higher window. */
   padding-top: 9vh;
 }
 
@@ -165,13 +181,14 @@
 }
 
 .now .first p {
-  margin-top: 14px;
+  margin-top: var(--gap-8);
   font-size: 19px;
+  line-height: 28px;
 }
 
 .first .sleeves {
-  height: 170px;
-  margin-bottom: 34px;
+  height: 168px;
+  margin-bottom: var(--gap-32);
 }
 
 .first .sleeves i {
@@ -193,36 +210,26 @@
   filter: grayscale(0.7) brightness(0.7);
 }
 
-/* A laptop with the browser's own bars leaves little height, and every control must still be in
-   view: the picture takes what is left, keeping its shape, and the title stops at two lines. */
+/* A laptop with the browser's own bars leaves little height. */
 @media (min-width: 861px) and (max-height: 860px) {
   .strip .notice {
-    padding-block: 10px;
+    padding-block: var(--gap-8);
   }
 
-  .now,
-  .room:has(.notice) .now {
-    padding-block: 16px;
+  .now {
+    padding-block: var(--gap-48) var(--gap-16);
   }
 
-  .now .song-picture.is-large,
-  .room:has(.notice) .now .song-picture.is-large {
-    width: auto;
-    max-width: 100%;
-    height: clamp(80px, 100vh - 440px, 44vh);
-    margin-inline: auto;
-  }
-
-  .room:has(.notice) .now .song-picture.is-large {
-    height: clamp(72px, 100vh - 540px, 30vh);
+  .now > .room-name {
+    top: 12px;
   }
 
   .now .what {
-    margin-block: 12px;
+    margin-block: var(--gap-12);
   }
 
   .now h1 {
-    font-size: clamp(26px, min(3.6vw, 4.6vh), 48px);
+    font-size: clamp(26px, min(3.6vw, 6vh), 48px);
     -webkit-line-clamp: 2;
   }
 
@@ -231,41 +238,36 @@
   }
 
   .now p {
-    margin-top: 2px;
+    margin-top: var(--gap-4);
+  }
+}
+
+/* The narrowest of the wide windows have no room for the large covers. */
+@media (min-width: 861px) and (max-width: 1180px) {
+  .first .sleeves {
+    height: 120px;
+  }
+
+  .first .sleeves i {
+    width: 160px;
+    height: 92px;
+    border-radius: 20px;
+  }
+
+  .first .sleeves i:nth-child(2) {
+    left: 46px;
+  }
+
+  .first .sleeves i:nth-child(3) {
+    left: 96px;
   }
 }
 
 @media (max-width: 860px) {
-  .top,
-  .page {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .top {
-    gap: 8px;
-    padding-top: 10px;
-  }
-
-  .top .id {
-    justify-content: space-between;
-    padding: 0 16px;
-  }
-
-  .adding {
-    padding: 0 8px;
-  }
-
-  .strip .notice {
-    margin: 4px 8px 8px;
-  }
-
-  .now,
-  .room:has(.notice) .now {
-    position: relative;
-    top: 0;
-    min-height: 0;
-    margin: 4px 8px 0;
-    padding: 16px;
+  .now {
+    justify-content: flex-start;
+    margin: 0 var(--gap-8);
+    padding: var(--gap-16);
     border-radius: 28px;
   }
 
@@ -273,39 +275,42 @@
     opacity: 0.22;
   }
 
-  .song-top {
-    display: grid;
-    grid-template-columns: 120px minmax(0, 1fr);
-    gap: 14px;
-    align-items: center;
-    margin-bottom: 14px;
+  .now .song-picture.is-large {
+    aspect-ratio: 16 / 8.4;
+    margin-bottom: var(--gap-16);
+    border-radius: 20px;
   }
 
   .what {
-    margin-block: 0;
-  }
-
-  .now .song-picture.is-large {
-    border-radius: 16px;
+    margin-block: 0 var(--gap-12);
   }
 
   .now h1 {
-    font-size: 23px;
+    font-size: 25px;
+    -webkit-line-clamp: 2;
+  }
+
+  /* The song's title only: the invitation's larger letters keep their own line. */
+  .now .what h1 {
+    line-height: 32px;
   }
 
   .now p {
-    margin-top: 2px;
     font-size: 15px;
+    line-height: 20px;
   }
 
+  .bar {
+    height: 8px;
+  }
   .first {
-    padding: 12px 0;
+    padding: var(--gap-8) 0;
   }
 
   /* The covers in their usual size, which fit a phone. */
   .first .sleeves {
     height: 120px;
-    margin-bottom: 20px;
+    margin-bottom: var(--gap-24);
   }
 
   .first .sleeves i {

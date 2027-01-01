@@ -6,6 +6,7 @@ import { readPicture } from "../src/read-picture.ts";
 import type { SocketEvents } from "../src/room-connection.ts";
 import "../src/style/main.css";
 import "./switches.css";
+import { answerRead, listOf } from "./activity-scenes.ts";
 import { sceneNow } from "./room-scenes.ts";
 import { type Scene, scenes } from "./scenes.ts";
 import { Switches } from "./switches.tsx";
@@ -32,7 +33,7 @@ function storageWith(rooms: NonNullable<Scene["remembered"]>): Storage {
 
 /** The other end of the page's connection, as far as the scene says. */
 function openRoom(shown: Scene, events: SocketEvents) {
-  const { closes, view, heard, drops } = shown;
+  const { closes, view, heard, drops, log = [] } = shown;
   const tell = (message: object) => events.received(JSON.stringify(message));
   if (closes !== undefined) window.setTimeout(() => events.closed(closes), 50);
   if (view !== undefined) {
@@ -40,11 +41,16 @@ function openRoom(shown: Scene, events: SocketEvents) {
       events.opened();
       tell({ type: "welcome", who: "person-1", expiresAt: 1, now: sceneNow });
       tell({ type: "room", view });
+      if (shown.log !== undefined) tell(listOf(log, null));
+      if (shown.news !== undefined) tell({ type: "log", lines: shown.news });
       if (drops) events.closed(1006);
     }, 50);
   }
+  // For trying by hand, or by a script, what the room tells by itself.
+  Object.assign(window, { tellPage: tell, dropPage: () => events.closed(1006) });
   const send = (text: string) => {
-    for (const message of heard?.(JSON.parse(text)) ?? []) {
+    const sent = JSON.parse(text);
+    for (const message of [...(heard?.(sent) ?? []), ...answerRead(log, sent)]) {
       window.setTimeout(() => tell(message), 10);
     }
   };
@@ -85,7 +91,7 @@ function act(shown: Scene, presses: readonly string[], tries = 50): void {
   const [press, ...rest] = presses;
   if (press === undefined) return;
   const button = [...document.querySelectorAll("button")].find(
-    (each) => (each.title || each.textContent) === press,
+    (each) => (each.title || each.textContent || each.ariaLabel) === press,
   );
   if (button === undefined || button.disabled) {
     if (tries > 0) window.setTimeout(() => act(shown, presses, tries - 1), 40);
@@ -121,4 +127,8 @@ if (root !== null && scene !== undefined) {
   );
   act(scene, [...(scene.press === undefined ? [] : [scene.press]), ...(scene.after ?? [])]);
   if (scene.focus !== undefined) focus(scene.focus);
+  const { scrolled } = scene;
+  if (scrolled !== undefined) {
+    window.setTimeout(() => document.querySelector(".halves")?.scrollTo(0, scrolled), 500);
+  }
 }

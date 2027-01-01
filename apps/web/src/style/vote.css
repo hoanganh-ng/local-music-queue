@@ -1,11 +1,11 @@
 /* The skip vote on the music side. It comes after room.css, whose sizes it makes smaller. */
 .vote {
-  margin-top: 20px;
+  margin-top: var(--gap-24);
 }
 
 .vote header {
   display: flex;
-  gap: 12px;
+  gap: var(--gap-16);
   align-items: center;
   justify-content: space-between;
 }
@@ -14,23 +14,24 @@
   font-size: 26px;
   font-weight: 800;
   letter-spacing: -0.01em;
-  line-height: 1.3;
+  line-height: 32px;
 }
 
 .vote time {
   flex: none;
-  padding: 2px 16px;
+  padding: var(--gap-4) var(--gap-16);
   border-radius: 20px;
   background: var(--white-field);
   color: var(--white-field-ink);
   font-size: 20px;
+  line-height: 24px;
   font-variant-numeric: tabular-nums;
   font-weight: 800;
 }
 
 .vote .left {
   height: 8px;
-  margin-block: 12px;
+  margin-block: var(--gap-12);
   overflow: hidden;
   border-radius: 4px;
   background: var(--track);
@@ -47,7 +48,7 @@
 
 .sides {
   display: flex;
-  gap: 8px;
+  gap: var(--gap-8);
 }
 
 /* Two blocks that grow with their votes. The smaller one stays wide enough to press. */
@@ -59,7 +60,7 @@
   justify-content: space-between;
   min-width: 112px;
   min-height: 124px;
-  padding: 16px 18px;
+  padding: var(--gap-16);
   border: 0;
   border-radius: 28px;
   background: var(--vote-skip);
@@ -94,7 +95,7 @@ button.side[aria-disabled="true"] {
 
 .side > span {
   display: flex;
-  gap: 8px;
+  gap: var(--gap-8);
   align-items: center;
 }
 
@@ -127,25 +128,27 @@ button.side[aria-disabled="true"] {
 }
 
 .vote p {
-  margin-top: 10px;
+  margin-top: var(--gap-8);
 }
 
 .kept,
 .few {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--gap-8);
   align-items: center;
-  margin-top: 18px;
+  min-height: 24px;
+  margin-top: var(--gap-16);
   font-weight: 700;
 }
 
 .kept .icon:not(:first-of-type) {
-  margin-left: 8px;
+  margin-left: var(--gap-8);
 }
 
 /* The white field's ring, because the usual one is faint on the dark side. */
-.now :is(h1, .side):focus-visible {
+.now h1:focus-visible,
+:is(.now, .voting) .side:focus-visible {
   outline-color: var(--white-field-focus);
 }
 
@@ -155,35 +158,59 @@ button.side[aria-disabled="true"] {
 }
 
 /* While a vote runs the current song shrinks to make room for it. */
+.now.is-voting .song-top {
+  display: grid;
+  grid-template-columns: min(168px, 34%) minmax(0, 1fr);
+  gap: var(--gap-16);
+  align-items: center;
+  margin-bottom: var(--gap-16);
+}
+
+/* The row is as high as its words, so that none reaches the progress. */
+.now.is-voting > .playing,
+.now.is-voting .song-top {
+  flex: none;
+}
+
+/* A wide window does not scroll this side, so the credit is bounded. */
 @media (min-width: 861px) {
-  .now.is-voting .song-top {
-    display: grid;
-    grid-template-columns: 168px minmax(0, 1fr);
-    gap: 18px;
-    align-items: center;
-    margin-bottom: 18px;
-  }
-
-  .room .now.is-voting .song-picture.is-large {
-    width: 100%;
-    height: auto;
-    border-radius: 20px;
-  }
-
-  .now.is-voting .what {
-    margin: 0;
-  }
-
-  .now.is-voting h1 {
-    font-size: 28px;
+  .now.is-voting .what p {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
+}
+
+.now.is-voting .pic {
+  display: block;
+  container-type: normal;
+}
+
+.now.is-voting .pic .song-picture.is-large {
+  width: 100%;
+  margin: 0;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+}
+
+.now.is-voting .what {
+  margin: 0;
+}
+
+.now.is-voting h1 {
+  font-size: 28px;
+  -webkit-line-clamp: 2;
 }
 
 /* A short laptop screen, as in room.css: the vote and every control stay in view. */
 @media (min-width: 861px) and (max-height: 760px) {
   .now.is-voting .song-top {
-    margin-bottom: 8px;
+    margin-bottom: var(--gap-8);
+  }
+
+  .now.is-voting .what p {
+    -webkit-line-clamp: 1;
   }
 
   .now.is-voting .controls .btn {
@@ -201,20 +228,21 @@ button.side[aria-disabled="true"] {
   }
 
   .vote {
-    margin-top: 10px;
+    margin-top: var(--gap-8);
   }
 
   .vote h2 {
     font-size: 22px;
+    line-height: 28px;
   }
 
   .vote .left {
-    margin-block: 8px;
+    margin-block: var(--gap-8);
   }
 
   .side {
     min-height: 96px;
-    padding: 10px 16px;
+    padding: var(--gap-8) var(--gap-16);
   }
 
   .side b {
@@ -222,54 +250,58 @@ button.side[aria-disabled="true"] {
   }
 
   .vote p {
-    margin-top: 6px;
+    margin-top: var(--gap-4);
   }
 }
 
-/* On a phone the vote stays at the bottom of the screen, above the results. */
+/* On a phone the vote is a row of its own, between what scrolls and the field. */
 @media (max-width: 860px) {
-  .room {
-    /* What the vote takes of the screen, with a little air. */
-    --vote-space: calc(232px + env(safe-area-inset-bottom, 0px));
-  }
-
-  /* Not `.now`: a layer of its own would hold the vote under the top bar. */
-  .now > .vote {
-    position: fixed;
-    right: 8px;
-    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
-    left: 8px;
-    z-index: 20;
-    margin-block: 0;
-    padding: 12px 14px;
-    border-radius: 28px;
-    background: var(--side);
-    box-shadow:
-      0 0 0 2px var(--track),
-      0 -8px 50px var(--lift);
+  .now.is-voting .song-top {
+    grid-template-columns: 110px minmax(0, 1fr);
+    gap: var(--gap-12);
+    margin-bottom: var(--gap-8);
   }
 
   .now.is-voting h1 {
-    -webkit-line-clamp: 2;
+    font-size: 23px;
   }
 
-  /* Faded, it would be such a layer too. */
-  .is-finding .now.is-voting {
-    opacity: 1;
+  /* At most half of what is between header and field, whose row is 80px, so that the controls
+     above can always be scrolled into view. It scrolls inside itself if it needs more. */
+  .voting {
+    flex: none;
+    max-height: calc((100% - 80px - env(safe-area-inset-bottom, 0px)) / 2);
+    margin: var(--gap-8) var(--gap-8) 0;
+    overflow: auto;
+    border-radius: 28px;
+    background: var(--side);
+    color: var(--white-field);
+  }
+
+  /* Without a vote it takes no room, and while results are open they need the height. */
+  .voting:empty,
+  .is-finding .voting {
+    display: none;
+  }
+
+  .voting .vote {
+    margin: 0;
+    padding: var(--gap-12) var(--gap-16);
   }
 
   .vote h2 {
     font-size: 22px;
+    line-height: 28px;
   }
 
   .vote .left {
     height: 6px;
-    margin-block: 8px;
+    margin-block: var(--gap-8);
   }
 
   .side {
     min-height: 96px;
-    padding: 10px 14px;
+    padding: var(--gap-12) var(--gap-16);
     border-radius: 22px;
   }
 
@@ -278,23 +310,9 @@ button.side[aria-disabled="true"] {
   }
 
   .vote p {
-    margin-top: 6px;
-  }
-
-  /* The queue, End room and a focused row can all be scrolled clear of the vote. */
-  .room:has(.vote) .list {
-    padding-bottom: var(--vote-space);
-  }
-
-  :root:has(.vote) {
-    scroll-padding-bottom: 240px;
-  }
-
-  /* The results end above the vote. A keyboard covers both, and `--seen` tells of that. */
-  .room:has(.vote) .results {
-    max-height: max(
-      120px,
-      min(var(--seen, 100vh) - 170px, 100dvh - 170px - var(--vote-space))
-    );
+    margin-top: var(--gap-8);
+    color: var(--on-side-soft);
+    font-size: 15px;
+    line-height: 20px;
   }
 }
