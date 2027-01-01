@@ -22,7 +22,7 @@ The first version is for the Product Owner and people they know. It plays sound 
 
 ## Status
 
-Guests find songs by words or a YouTube link and the speaker plays them. People can remove their own waiting songs, and guests can vote to skip the current one. The owner can reorder the queue, skip, pause and set the volume. The pages follow the [page design](docs/superpowers/specs/2026-12-31-page-design.md); the auto queue switch, the activity list and the Big screen come next. It runs at https://music-queue.somestuffs.workers.dev, for the Product Owner and people they know.
+Guests find songs by words or a YouTube link and the speaker plays them. When no one has a song waiting, similar songs follow. People can remove their own waiting songs, and guests can vote to skip the current one. The owner can reorder the queue, skip, pause, set the volume and switch similar songs off. The pages follow the [page design](docs/superpowers/specs/2026-12-31-page-design.md); the new layout with the activity chat and the Big screen come next. It runs at https://music-queue.somestuffs.workers.dev, for the Product Owner and people they know.
 
 The speaker computer needs Brave and the package `xvfb`.
 
