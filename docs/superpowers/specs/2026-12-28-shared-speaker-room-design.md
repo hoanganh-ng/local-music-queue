@@ -197,7 +197,7 @@ Further rules:
 
 ### 7.8 Activity log
 
-Visible to everyone in the room, live, newest first. It lasts as long as the room and keeps the latest 500 entries. **(call)**
+Visible to everyone in the room, live, shown as a chat with the newest at the bottom. It lasts as long as the room and keeps the latest 500 entries. **(call)**
 
 It records: people joining for the first time; songs added, removed, reordered; songs started; pauses and resumes; direct skips and who did them; votes opened and their result with totals; auto picks; auto queue switched on, off or paused; songs that failed; playback paused after repeated failures; player disconnected and returned.
 

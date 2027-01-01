@@ -48,7 +48,7 @@ Dependencies point inward only. **[auto]**
 | AttemptLimit | class | Counting recent wrong codes, without knowing whose they are | `attempt-limit.ts` |
 | Registry | class | Owns pairings, open rooms and wrong-code limits, and keeps them consistent | `registry.ts` |
 
-The activity log is not a class. `Room` returns typed events, and a later plan stores the latest 500 separately, so a live room never carries its log. All paths are under `packages/core/src/domain/`; tests are under `packages/core/test/domain/` with the same name and `.test.ts`.
+The activity log is not a class. `Room` returns typed events, and the cloud stores the latest 500 separately, so a live room never carries its log. All paths are under `packages/core/src/domain/`; tests are under `packages/core/test/domain/` with the same name and `.test.ts`.
 
 ## Domain
 
