@@ -2,7 +2,8 @@ import type { PlayerState } from "../main.ts";
 import type { Version } from "../version.ts";
 import type { RunProgram } from "../yt-dlp.ts";
 import { chooseOutput } from "./choose-output.ts";
-import { install } from "./install.ts";
+import { install, STOPPED } from "./install.ts";
+import { clearInstallationMarker } from "./installation-paths.ts";
 import { type Places, placesIn } from "./places.ts";
 import { runPlayer } from "./run-player.ts";
 import { type Service, ServiceQueryError } from "./service.ts";
@@ -122,16 +123,13 @@ async function execute(chosen: Action, deps: Command): Promise<number> {
     print("An update is running. Try again in a minute.");
     return 1;
   }
-  if (
-    !view.isEnabled &&
-    (chosen === "update" || chosen === "back" || (chosen === "install" && view.isInstalled))
-  ) {
-    print("The player is stopped. Start it first: mueue start");
+  if (!view.isEnabled && (chosen === "update" || chosen === "back")) {
+    print(STOPPED);
     return 1;
   }
   switch (chosen) {
     case "install":
-      return install(deps, view.isInstalled);
+      return install(deps, view);
     case "update":
       return update(deps);
     case "back":
@@ -142,6 +140,7 @@ async function execute(chosen: Action, deps: Command): Promise<number> {
       return uninstall(deps);
     case "stop":
       await service.turnOff();
+      await clearInstallationMarker(deps.home, deps.places);
       return 0;
     case "start":
       await service.turnOn();

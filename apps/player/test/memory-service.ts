@@ -26,6 +26,8 @@ export function memoryService(places: Places): MemoryService {
       isRunning: true,
       exitStatus: 0,
       isSwitching: false,
+      isActivating: false,
+      isFailed: false,
     },
     async view() {
       return { ...service.viewState };
@@ -85,6 +87,8 @@ export function memoryService(places: Places): MemoryService {
         isRunning: false,
         exitStatus: 0,
         isSwitching: false,
+        isActivating: false,
+        isFailed: false,
       };
     },
   };

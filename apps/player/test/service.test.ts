@@ -37,6 +37,8 @@ test("view asks each unit once for exactly the fields it reads", async () => {
     isRunning: true,
     exitStatus: 0,
     isSwitching: false,
+    isActivating: false,
+    isFailed: false,
   });
 });
 
@@ -54,6 +56,8 @@ test("view never fails for a unit that does not exist", async () => {
     isRunning: false,
     exitStatus: 0,
     isSwitching: false,
+    isActivating: false,
+    isFailed: false,
   });
 });
 
@@ -155,6 +159,8 @@ test("a stopped installation stays stopped when the sound changes", async () => 
     isRunning: false,
     isEnabled: false,
     isSwitching: false,
+    isActivating: false,
+    isFailed: false,
     exitStatus: 0,
   });
   await service.restartIfRunning();
@@ -186,3 +192,21 @@ test("starts and stops allow a slow shutdown and the switch gets five minutes", 
   expect(limits).toHaveLength(4);
   for (const ms of limits) expect(ms).toBeGreaterThan(30_000);
 });
+
+test.each(["inactive", "activating", "failed"])(
+  "view distinguishes a player that is %s",
+  async (state) => {
+    const { run } = recording({
+      [mueueShow]: {
+        code: 0,
+        stdout: player.replace("ActiveState=active", `ActiveState=${state}`),
+      },
+      [switchShow]: { code: 0, stdout: switching },
+    });
+    expect(await systemdService(run).view()).toMatchObject({
+      isRunning: false,
+      isActivating: state === "activating",
+      isFailed: state === "failed",
+    });
+  },
+);

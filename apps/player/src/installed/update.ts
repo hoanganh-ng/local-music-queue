@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { isNewer, type Version } from "../version.ts";
 import type { Command } from "./command.ts";
@@ -22,6 +22,11 @@ export async function update(deps: Command, unpacked?: Version) {
 }
 
 async function addRelease({ places, fetch, base, tar, arch }: Command, version: Version) {
+  // The command lock means no other download is using these folders.
+  for (const entry of await readdir(places.versions, { withFileTypes: true })) {
+    if (entry.isDirectory() && /^\.download-[a-zA-Z0-9]{6}$/.test(entry.name))
+      await rm(join(places.versions, entry.name), { recursive: true, force: true });
+  }
   const temporary = await mkdtemp(join(places.versions, ".download-"));
   try {
     const into = join(temporary, "unpacked");

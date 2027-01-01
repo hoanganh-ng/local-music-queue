@@ -1,6 +1,8 @@
-import { mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { existsSync, promises as fs } from "node:fs";
+import { mkdir, readdir, readFile, readlink, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
+import { systemdService } from "../src/installed/service.ts";
 import { commandHome } from "./command-home.ts";
 
 test("uninstalling leaves nothing in the home folder", async () => {
@@ -39,26 +41,32 @@ test("anything but yes changes nothing", async () => {
   }
 });
 
-test("uninstall leaves existing lingering, unrelated files and the targets of links alone", async () => {
-  const { run, owner, home, root, places, loginctl, ask } = await commandHome();
-  loginctl.mockResolvedValueOnce({ code: 0, stdout: "yes\n" });
-  expect(await run("install")).toBe(0);
-  await writeFile(join(places.units, "other.service"), "keep");
-  const outside = join(root, "outside");
-  await mkdir(outside);
-  await writeFile(join(outside, "keep"), "keep");
-  await symlink(outside, join(places.folder, "browser"));
-  await mkdir(join(home, "snap/brave/common"), { recursive: true });
-  await symlink(outside, places.snapProfile);
-  await rm(places.command);
-  await symlink(outside, places.command);
-  ask.mockResolvedValue("yes");
-  expect(await owner("uninstall")).toBe(0);
-  expect(loginctl.mock.calls.some(([args]) => args.includes("disable-linger"))).toBe(false);
-  expect(await readFile(join(outside, "keep"), "utf8")).toBe("keep");
-  expect(await readdir(places.units)).toEqual(["other.service"]);
-  expect(await readdir(home, { recursive: true })).not.toContain(".local/bin/mueue");
-});
+test.each([false, true])(
+  "uninstall leaves existing lingering, unrelated files and the targets of links alone",
+  async (linkedCommand) => {
+    const { run, owner, home, root, places, loginctl, ask } = await commandHome();
+    loginctl.mockResolvedValueOnce({ code: 0, stdout: "yes\n" });
+    expect(await run("install")).toBe(0);
+    await writeFile(join(places.units, "other.service"), "keep");
+    const outside = join(root, "outside");
+    await mkdir(outside);
+    await writeFile(join(outside, "keep"), "keep");
+    await symlink(outside, join(places.folder, "browser"));
+    await mkdir(join(home, "snap/brave/common"), { recursive: true });
+    await symlink(outside, places.snapProfile);
+    if (linkedCommand) {
+      await rm(places.command);
+      await symlink(outside, places.command);
+    }
+    ask.mockResolvedValue("yes");
+    expect(await owner("uninstall")).toBe(0);
+    expect(loginctl.mock.calls.some(([args]) => args.includes("disable-linger"))).toBe(false);
+    expect(await readFile(join(outside, "keep"), "utf8")).toBe("keep");
+    expect(await readdir(places.units)).toEqual(["other.service"]);
+    if (linkedCommand) expect(await readlink(places.command)).toBe(outside);
+    else expect(await readdir(home, { recursive: true })).not.toContain(".local/bin/mueue");
+  },
+);
 
 test.each([".config", ".local", "snap/brave"])(
   "uninstall never descends through a linked parent %s",
@@ -130,4 +138,100 @@ test("a refusal to undo lingering is reported and the command still comes off la
   expect(remaining[0]).not.toContain(".local/share/local-music-queue");
   expect(lines).toContain("Could not turn off lingering. Run: sudo loginctl disable-linger owner");
   expect(await readdir(home)).toEqual([]);
+});
+
+test("uninstall leaves replacements for the command and units alone", async () => {
+  const { run, owner, places, ask, service } = await commandHome();
+  expect(await run("install")).toBe(0);
+  const files = [
+    places.command,
+    join(places.units, "mueue.service"),
+    join(places.units, "mueue-switch.service"),
+  ];
+  for (const file of files) await writeFile(file, "keep");
+  const stop = vi.spyOn(service, "remove");
+  ask.mockResolvedValue("yes");
+  expect(await owner("uninstall")).toBe(0);
+  for (const file of files) expect(await readFile(file, "utf8")).toBe("keep");
+  expect(stop).not.toHaveBeenCalled();
+});
+
+vi.mock(import("node:fs/promises"), async (original) => {
+  const files = await original();
+  return { ...files, rm: vi.fn(files.rm) };
+});
+
+test.each(["snap", "browser", "player unit", "switch unit", "folder", "command"])(
+  "uninstall can finish after removal fails at the %s",
+  async (step) => {
+    const { run, owner, places, inputs, ask } = await commandHome();
+    expect(await run("install")).toBe(0);
+    const secret = join(places.folder, "secret");
+    const browser = join(places.folder, "browser");
+    const player = join(places.units, "mueue.service");
+    const switching = join(places.units, "mueue-switch.service");
+    await mkdir(places.snapProfile, { recursive: true });
+    await mkdir(browser);
+    await writeFile(secret, "");
+    const paths = new Map([
+      [secret, "credential"],
+      [places.snapProfile, "snap"],
+      [browser, "browser"],
+      [player, "player unit"],
+      [switching, "switch unit"],
+      [places.folder, "folder"],
+      [places.command, "command"],
+    ]);
+    const order: string[] = [];
+    inputs.service = systemdService(async (args) => {
+      if (args.includes("show")) {
+        const path = args.includes("mueue") ? player : switching;
+        const stdout = existsSync(path)
+          ? "LoadState=loaded\nActiveState=inactive\nUnitFileState=disabled\nExecMainStatus=0"
+          : "LoadState=not-found";
+        return { code: 0, stdout };
+      }
+      if (args.includes("disable")) {
+        if (
+          (args.includes("mueue") && !existsSync(player)) ||
+          (args.includes("mueue-switch") && !existsSync(switching))
+        )
+          return { code: 1, stdout: "" };
+        order.push("stop");
+      }
+      return { code: 0, stdout: "" };
+    });
+    ask.mockResolvedValue("yes");
+    vi.mocked(rm).mockImplementation(async (path, options) => {
+      const name = paths.get(String(path));
+      if (name) order.push(name);
+      if (name === step) throw new Error("removal failed");
+      await fs.rm(path, options);
+    });
+    try {
+      expect(await owner("uninstall")).toBe(1);
+    } finally {
+      vi.mocked(rm).mockReset();
+    }
+    const steps = ["stop", ...paths.values()];
+    expect(order).toEqual(steps.slice(0, steps.indexOf(step) + 1));
+    expect(existsSync(secret)).toBe(false);
+    if (step !== "command") expect(existsSync(join(places.current, "program.js"))).toBe(true);
+    expect(existsSync(places.command)).toBe(true);
+    expect(await owner("uninstall")).toBe(0);
+    for (const path of paths.keys()) expect(existsSync(path)).toBe(false);
+  },
+);
+
+test("uninstall keeps the secret and profiles when shutdown fails", async () => {
+  const { owner, run, places, service, ask } = await commandHome();
+  expect(await run("install")).toBe(0);
+  const secret = join(places.folder, "secret");
+  await writeFile(secret, "");
+  await mkdir(places.snapProfile, { recursive: true });
+  vi.spyOn(service, "remove").mockRejectedValueOnce(new Error("refused"));
+  ask.mockResolvedValue("yes");
+  expect(await owner("uninstall")).toBe(1);
+  expect(existsSync(secret)).toBe(true);
+  expect(existsSync(places.snapProfile)).toBe(true);
 });

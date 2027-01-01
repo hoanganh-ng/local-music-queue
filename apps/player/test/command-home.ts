@@ -16,18 +16,24 @@ export function version(text: string) {
 
 const ok = { code: 0, stdout: "" };
 
-export async function commandHome() {
+export async function commandHome(name = "a home") {
   const root = await mkdtemp(join(tmpdir(), "lmq-command-"));
   onTestFinished(() => rm(root, { recursive: true, force: true }));
-  const home = join(root, "a home");
+  const home = join(root, name);
   const proc = join(root, "proc");
   const source = join(root, "release");
   const runtime = join(root, "run");
   const places = placesIn(home, runtime);
   for (const folder of [home, proc, source, dirname(places.state)])
     await mkdir(folder, { recursive: true });
-  for (const name of ["mueue", "mueue.service", "mueue-switch.service", "program.js"]) {
-    await writeFile(join(source, name), name, { mode: 0o755 });
+  const files = {
+    mueue: "#!/bin/sh\n# mueue: copied to ~/.local/bin by the first installation\n",
+    "mueue.service": "[Unit]\nDescription=Mueue player\n",
+    "mueue-switch.service": "[Unit]\nDescription=Mueue player, finishing an update\n",
+    "program.js": "program.js",
+  };
+  for (const [file, body] of Object.entries(files)) {
+    await writeFile(join(source, file), body, { mode: 0o755 });
   }
   await writeFile(join(source, "version"), "0.1.0\n");
   const service = memoryService(places);

@@ -6,6 +6,7 @@ export function placesIn(home: string, runtime: string) {
   const folder = join(home, ".local/share/local-music-queue");
   return {
     folder,
+    installing: join(folder, "installing"),
     versions: join(folder, "versions"),
     current: join(folder, "current"),
     previous: join(folder, "previous"),

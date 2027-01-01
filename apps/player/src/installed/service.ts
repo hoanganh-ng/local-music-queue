@@ -6,6 +6,8 @@ export type ServiceView = {
   isInstalled: boolean;
   isEnabled: boolean;
   isRunning: boolean;
+  isActivating: boolean;
+  isFailed: boolean;
   exitStatus: number;
   isSwitching: boolean;
 };
@@ -18,7 +20,7 @@ export type Service = {
   restart(): Promise<void>;
   restartIfRunning(): Promise<void>;
   runSwitch(): Promise<void>;
-  remove(): Promise<void>;
+  remove(units?: readonly string[]): Promise<void>;
 };
 
 const QUERY_MS = 12_000;
@@ -46,7 +48,7 @@ export function systemdService(run: RunProgram): Service {
       if ((await view(run)).isRunning) await restart();
     },
     runSwitch: () => command(SWITCH_MS, "start", "mueue-switch"),
-    remove: () => command(CHANGE_MS, "disable", "--now", "mueue", "mueue-switch"),
+    remove: (units = ["mueue", "mueue-switch"]) => command(CHANGE_MS, "disable", "--now", ...units),
   };
 }
 
@@ -59,6 +61,8 @@ async function view(run: RunProgram): Promise<ServiceView> {
     isInstalled: player.get("LoadState") === "loaded",
     isEnabled: player.get("UnitFileState") === "enabled",
     isRunning: player.get("ActiveState") === "active",
+    isActivating: player.get("ActiveState") === "activating",
+    isFailed: player.get("ActiveState") === "failed",
     exitStatus: status,
     isSwitching: ["active", "activating"].includes(switching.get("ActiveState") ?? ""),
   };

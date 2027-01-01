@@ -72,7 +72,13 @@ test.each([
   "status for running %s, enabled %s, exit %i and %s says %s",
   async (isRunning, isEnabled, exitStatus, type, line) => {
     const { owner, lines, places, service, inputs } = await commandHome();
-    Object.assign(service.viewState, { isRunning, isEnabled, exitStatus, isInstalled: true });
+    Object.assign(service.viewState, {
+      isRunning,
+      isEnabled,
+      exitStatus,
+      isFailed: !isRunning && isEnabled,
+      isInstalled: true,
+    });
     await writeState(places.state, {
       version: inputs.version,
       isReady: type !== "connecting",
@@ -196,4 +202,35 @@ test("run saves every state with its own version and resets failures once after 
     isReady: true,
     cloud: { type: "paired" },
   });
+});
+
+test.each([
+  ["inactive", 0, "Stopped by you. Start it with: mueue start"],
+  ["inactive", 1, "Stopped by you. Start it with: mueue start"],
+  ["activating", 0, "Starting again after a problem."],
+  ["failed", 0, "Starting again after a problem."],
+  ["failed", 20, "Stopped. Update it with: mueue update"],
+] as const)(
+  "status for an enabled %s player with exit %i says %s",
+  async (state, exitStatus, line) => {
+    const { owner, lines, service } = await commandHome();
+    Object.assign(service.viewState, {
+      isInstalled: true,
+      isEnabled: true,
+      exitStatus,
+      isActivating: state === "activating",
+      isFailed: state === "failed",
+    });
+    expect(await owner()).toBe(0);
+    expect(lines[1]).toBe(line);
+  },
+);
+
+test("status shows just the saved name when outputs could not be checked", async () => {
+  const { run, owner, places, inputs, lines } = await commandHome();
+  expect(await run("install")).toBe(0);
+  await writeSettings(places.folder, { output: "alsa.room", turnedOnLingering: false });
+  inputs.pwDump = async () => ({ code: 1, stdout: "" });
+  expect(await owner()).toBe(0);
+  expect(lines).toContain("Sound output: alsa.room");
 });

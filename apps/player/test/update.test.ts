@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { expect, onTestFinished, test, vi } from "vitest";
@@ -154,3 +154,25 @@ test.each([true, false])(
     ]);
   },
 );
+
+test("an interrupted download is cleared before the next download", async () => {
+  const { owner, places, inputs } = await installed();
+  const abandoned = await mkdtemp(join(places.versions, ".download-"));
+  await writeFile(join(abandoned, archive), "partial");
+  await mkdir(join(places.versions, ".download-keep"));
+  await writeFile(join(places.versions, ".download-ABC123"), "keep");
+  const request = inputs.fetch;
+  let before: string[] = [];
+  inputs.fetch = async (input, init) => {
+    if (String(input).endsWith("SHA256SUMS")) before = await readdir(places.versions);
+    return request(input, init);
+  };
+  expect(await owner("update")).toBe(0);
+  expect(before.map((name) => join(places.versions, name))).not.toContain(abandoned);
+  expect((await readdir(places.versions)).sort()).toEqual([
+    ".download-ABC123",
+    ".download-keep",
+    "0.1.0",
+    "0.2.0",
+  ]);
+});
