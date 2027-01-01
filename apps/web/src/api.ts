@@ -11,6 +11,8 @@ const speaker = v.object({
   isPaired: v.boolean(),
   isWaiting: v.boolean(),
   room: v.nullable(v.object({ id: v.string(), code: v.string() })),
+  // A cloud from before a rollout does not send it.
+  pairing: v.optional(v.nullable(v.string())),
 });
 const room = v.object({ room: v.string() });
 const nothing = v.object({});
@@ -41,6 +43,10 @@ export function createApi(fetch: Fetch) {
     me: () => call(me, "/api/me"),
     speaker: () => call(speaker, "/api/speaker"),
     pair: (code: string) => call(nothing, "/api/pair", post({ code })),
+    replace: (body: { code: string; pairing: string; room: string | null }) =>
+      call(nothing, "/api/replace-player", post(body)),
+    unpair: (body: { pairing: string; room: string | null }) =>
+      call(nothing, "/api/unpair-player", post(body)),
     start: () => call(room, "/api/rooms", post()),
     join: (code: string) => call(room, "/api/join", post({ code })),
     signOut: () => call(nothing, "/auth/sign-out", post()),
