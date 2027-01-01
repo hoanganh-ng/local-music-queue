@@ -188,7 +188,10 @@ The room rules for all of these exist. What is missing is their messages, their 
 **3. Music without people**
 - A line at the end of the queue says what comes after it, in a few words beside an icon. The owner's switch is on that line. The mockup shows each case: similar songs, no song to go by yet, none found, resting, and the music stops. **(call)**
 - An auto pick in the queue says "picked automatically". The owner can remove it, and the room picks another.
-- Activity shows its latest line; opening it shows the latest 50, with older ones on request. Each line has an icon, a short sentence and the time of day. **(call)**
+- **Activity looks like a chat,** asked for by the Product Owner on 2027-01-01. What a person did is a message from them, in words, with the song's picture: other people on the left with the first letter of their name in a circle, the reader's own on the right. What the room did is a plain line in the middle. The newest is at the bottom. There is no field to write in.
+- On a laptop it is a box under the queue. Closed, it shows its latest line; opening it shows the latest 50, with older ones on request.
+- On phones it waits behind the right edge. A small tab on that edge opens it, by a tap or by pulling it out, and has a dot when someone else did something new. It closes with a swipe to the right, **Close** or a tap beside it. A swipe from the bare edge is not used, because phones use it to go back or forward. The tab is away while a vote runs or results are open. **(call)**
+- The time of day stands above the first line, and wherever 10 minutes passed between two lines. **(call)**
 - Activity is never read out by itself. It would interrupt at every song. **(call)**
 - The 3-hour rest from the room design (7.6) stays. In an office it could stop the music on a quiet afternoon, and opening the page starts it again. Look at it again after the first weeks of real use. **(call)**
 

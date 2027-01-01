@@ -144,13 +144,6 @@ h2,label.big{font-size:24px;font-weight:700;letter-spacing:-.01em}
 .switch i::after{content:"";position:absolute;top:9px;left:9px;width:16px;height:16px;border-radius:50%;background:var(--edge);transition:transform .3s var(--spring)}
 .switch[aria-checked=true] i{background:var(--act);box-shadow:none}
 .switch[aria-checked=true] i::after{transform:translateX(22px) scale(1.5);background:var(--on)}
-.log{list-style:none;padding:0}
-.log li{display:flex;align-items:flex-start;gap:12px;color:var(--soft);padding:6px 0}
-.log svg{width:20px;height:20px;margin-top:2px}
-.log span{flex:1;min-width:0;overflow-wrap:anywhere}
-.log b{color:var(--ink)}
-.log time{font-variant-numeric:tabular-nums}
-.older{display:flex;justify-content:center}
 dialog{margin:auto;border:0;border-radius:36px;padding:28px;background:var(--bg);color:var(--ink);width:min(440px,calc(100vw - 32px))}
 dialog::backdrop{background:#0009}
 dialog h2{font-size:30px;margin-bottom:6px}
@@ -220,6 +213,38 @@ summary .latest{flex:1;min-width:0;color:var(--soft);overflow:hidden;text-overfl
 summary::after{content:"";width:11px;height:11px;margin:0 17px 5px 0;border:solid currentColor;border-width:0 2.4px 2.4px 0;transform:rotate(45deg)}
 details[open] summary::after{transform:rotate(225deg);margin-bottom:-5px}
 details[open] .latest{visibility:hidden}
+/* activity, shaped like a chat: people on the sides, the room in the middle, newest at the bottom */
+details.chat{background:var(--card);border-radius:26px;padding:4px 6px 4px 18px}
+.chat summary svg.lead,.drawer header svg.lead{width:24px;height:24px}
+.talk{max-height:380px;overflow:auto;overscroll-behavior:contain;padding:4px 12px 14px 0;scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
+.talk ol{list-style:none;padding:0;display:flex;flex-direction:column;gap:6px}
+.talk time{font-size:13px;margin-top:8px}
+.says{display:grid;grid-template-columns:36px minmax(0,1fr);column-gap:8px;justify-content:start;max-width:84%}
+.says .who{grid-column:2;color:var(--soft);font-size:13px;padding-left:12px}
+.face{grid-column:1;align-self:end;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:oklch(.45 .1 var(--face));color:#fff;font-weight:700;font-size:15px}
+.bubble{grid-column:2;justify-self:start;display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 16px;border-radius:22px 22px 22px 6px;background:var(--bg);line-height:1.3}
+.bubble:has(img){padding-left:8px}
+.bubble img{width:71px;height:40px;border-radius:10px;object-fit:cover;flex:none}
+.bubble span{overflow-wrap:anywhere}
+.says.mine{align-self:flex-end;grid-template-columns:minmax(0,auto)}
+.says.mine .bubble{grid-column:1;border-radius:22px 22px 6px;background:var(--act);color:var(--on)}
+.told{align-self:center;max-width:84%;color:var(--soft);font-size:15px;padding:3px 0;text-align:center;overflow-wrap:anywhere}
+.older{display:flex;justify-content:center;padding-top:4px}
+.older .btn{background:var(--bg)}
+/* phones: the same chat waits behind the right edge, with a tab to pull it out */
+.pull{display:none}
+dialog.drawer{margin:0 0 0 auto;width:min(360px,calc(100vw - 44px));max-width:none;height:100dvh;max-height:none;border-radius:30px 0 0 30px;padding:10px 6px 10px 16px;background:var(--card);overflow:visible;touch-action:pan-y}
+dialog.drawer[open]{display:flex;flex-direction:column}
+.drawer header{display:flex;align-items:center;gap:12px;min-height:52px}
+.drawer header h2{flex:1;margin:0;font-size:24px}
+.drawer .talk{flex:1;max-height:none}
+@media(max-width:860px){
+ details.chat{display:none}
+ .pull{display:grid;place-items:center;position:fixed;right:0;bottom:96px;z-index:10;width:26px;height:76px;padding:0;border:0;border-radius:18px 0 0 18px;background:var(--act);color:var(--on);touch-action:none;box-shadow:0 2px 14px #0004}
+ .pull svg{width:18px;height:18px}
+ .pull i{position:absolute;top:-4px;left:-4px;width:13px;height:13px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 3px var(--bg)}
+ body:has(.results) .pull,body:has(.vote) .pull{display:none}
+}
 .leave{display:flex;justify-content:flex-end;margin-top:56px;padding-top:16px;border-top:2px solid var(--card);color:var(--soft)}
 @media(max-width:860px){
  .top,.page{grid-template-columns:minmax(0,1fr)}
@@ -271,6 +296,8 @@ details[open] .latest{visibility:hidden}
 </div>
 <header class="top" id="top"></header><div class="strip" id="strip"></div>
 <div class="page"><section class="now" id="now"></section><section class="list" id="list"></section></div>
+<button class="pull" id="pull" aria-label="Activity, something new"></button>
+<dialog class="drawer" id="drawer" aria-label="Activity"></dialog>
 <dialog id="box"></dialog>
 
 <script>
@@ -313,6 +340,7 @@ const icons = {
   against: '<g transform="rotate(180 12 12)"><path d="M7.5 11v9M4 11h3.5L11 4c1.7 0 2.7 1.2 2.4 2.8L12.8 10H18a2 2 0 012 2.4l-1.2 6a2 2 0 01-2 1.6H4z"/></g>',
   favour: '<path d="M7.5 11v9M4 11h3.5L11 4c1.7 0 2.7 1.2 2.4 2.8L12.8 10H18a2 2 0 012 2.4l-1.2 6a2 2 0 01-2 1.6H4z"/>',
   add: '<path d="M12 5v14M5 12h14"/>', done: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  chat: '<path d="M5 5.5h14a2 2 0 012 2v7a2 2 0 01-2 2h-7.5L7 20.5v-4H5a2 2 0 01-2-2v-7a2 2 0 012-2z"/>',
   auto: '<path d="M12 12c-2-2.7-3.9-4-6-4a4 4 0 000 8c2.1 0 4-1.3 6-4 2-2.7 3.9-4 6-4a4 4 0 010 8c-2.1 0-4-1.3-6-4z"/>', stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/>',
   search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>', note: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'
 };
@@ -456,18 +484,80 @@ function queuePart() {
   return `<div class="head"><h2>Up next</h2><span class="count">You have ${mine} of 5 waiting</span></div>${rows ? `<ul class="cards queue">${rows}</ul>` : ""}
     <div class="after${after === "Then similar songs" ? "" : " is-quiet"}">${icon(state.auto ? "auto" : "stop")}<p>${after}</p>${owner ? `<button class="switch" role="switch" aria-checked="${state.auto}" aria-label="Auto queue" title="Auto queue" data-do="auto"><i></i></button>` : ""}</div>`;
 }
+/* What happened, oldest first, in words as in any chat. A person says it, or nobody does and it stands in the middle. */
+const past = () => state.scene === "empty" ? [["14:02"], [null, "Minh joined"]] : [
+  ["14:05"], [null, "Tom joined"], ["Minh", "Paused the music"], ["Minh", "Resumed the music"],
+  ["14:20"], [null, "Auto queue picked Gangnam Style"], ["Lan", "Added", 4], ["Lan", "Added", 1], [null, "Gangnam Style started"], ["Hoa", "Added", 3],
+  [null, "Vote to skip: 4 skip, 1 keep"], [null, "Guests skipped Gangnam Style"],
+  ["Tom", "Added", 0], ["Minh", "Moved", 0], [null, "Uptown Funk started"],
+  ...(state.scene === "offline" ? [["14:31"], [null, "The speaker disconnected"]] : [])];
+const newest = () => past().at(-1)[1];
+const faces = { Tom: 250, Lan: 330, Minh: 150, Hoa: 60 };
+function talk() {
+  const lines = past(), me = state.role === "owner" ? "Minh" : "Hoa";
+  const items = lines.map(([who, words, about], i) => {
+    if (words === undefined) return `<li class="told"><time>${who}</time></li>`;
+    if (who === null) return `<li class="told">${words}</li>`;
+    const isFirst = lines[i - 1]?.[0] !== who, isLast = lines[i + 1]?.[0] !== who, s = library[about];
+    const bubble = `<div class="bubble">${s ? `<img alt="" src="${thumb(s.id, "mqdefault")}">` : ""}<span>${words}${s ? ` <b>${s.title}</b>` : ""}</span></div>`;
+    if (who === me) return `<li class="says mine">${bubble}</li>`;
+    return `<li class="says">${isFirst ? `<span class="who">${who}</span>` : ""}${isLast ? `<span class="face" style="--face:${faces[who]}" aria-hidden="true">${who[0]}</span>` : ""}${bubble}</li>`;
+  }).join("");
+  return `<div class="talk">${state.scene === "empty" ? "" : `<div class="older">${opening("older", "up", "Show older")}</div>`}<ol>${items}</ol></div>`;
+}
+const toNewest = within => { const box = within.querySelector(".talk"); if (box) box.scrollTop = box.scrollHeight; };
+function pullOut() {
+  const drawer = el("drawer");
+  drawer.innerHTML = `<header>${icon("chat").replace("<svg", '<svg class="lead"')}<h2>Activity</h2>${button("close-drawer", icon("close"), `aria-label="Close" title="Close"`, "plain icon")}</header>${talk()}`;
+  if (!drawer.open) drawer.showModal();
+  toNewest(drawer);
+  el("pull").innerHTML = icon("chat");
+}
+/* Drags follow the finger; letting go past a third, or quickly, finishes the move. */
+function slide(from, to, then = () => {}) {
+  const move = el("drawer").animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }], { duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 260, easing: "cubic-bezier(.2,.8,.3,1)" });
+  el("drawer").style.transform = ""; move.onfinish = then;
+}
+function dragging(grip, isOpening) {
+  let start = null, at = 0;
+  const wide = () => el("drawer").offsetWidth;
+  const put = x => { at = Math.max(0, Math.min(wide(), x)); el("drawer").style.transform = `translateX(${at}px)`; };
+  grip.addEventListener("pointerdown", event => { start = { x: event.clientX, y: event.clientY, time: event.timeStamp, isDrag: false }; if (isOpening) grip.setPointerCapture(event.pointerId); });
+  grip.addEventListener("pointermove", event => {
+    if (start === null) return;
+    const by = event.clientX - start.x;
+    if (!start.isDrag) {
+      if (Math.abs(by) < 8 || Math.abs(by) < Math.abs(event.clientY - start.y)) return;
+      start.isDrag = true;
+      if (isOpening) pullOut(); else grip.setPointerCapture(event.pointerId);
+    }
+    put(isOpening ? wide() + by : by);
+  });
+  const end = event => {
+    if (start === null) return;
+    const { isDrag, x, time } = start, by = event.clientX - x, isQuick = Math.abs(by) / (event.timeStamp - time) > .5;
+    start = null;
+    if (!isDrag) return;
+    const isStaying = isOpening ? by < 0 && (isQuick || at < wide() * .66) : !(by > 0 && (isQuick || at > wide() * .33));
+    if (isStaying) slide(at, 0); else slide(at, wide(), () => el("drawer").close());
+  };
+  grip.addEventListener("pointerup", end);
+  grip.addEventListener("pointercancel", end);
+}
+dragging(el("pull"), true);
+dragging(el("drawer"), false);
+el("pull").addEventListener("click", () => { if (!el("drawer").open) { pullOut(); slide(el("drawer").offsetWidth, 0); } });
+el("drawer").addEventListener("click", event => { if (event.target === el("drawer") && event.clientX < el("drawer").getBoundingClientRect().left) acts["close-drawer"](); });
+document.addEventListener("toggle", event => { if (event.target.matches?.("details.chat")) toNewest(event.target); }, true);
 function drawList() {
-  const log = state.scene === "empty" ? [["invite", "Minh joined", "14:02"]] : [
-    ...(state.scene === "offline" ? [["sound", "The speaker disconnected", "14:31"]] : []),
-    ["play", "<b>Uptown Funk</b> started", "14:30"], ["add", "Tom added <b>Numb</b>", "14:29"],
-    ["skip", "Guests skipped <b>Yellow</b>", "14:28"], ["against", "Vote to skip: 4 skip, 1 keep", "14:28"],
-    ["add", "Lan added <b>Hello</b>", "14:22"], ["auto", "Auto queue picked <b>Yellow</b>", "14:20"], ["pause", "Minh paused the music", "14:11"], ["invite", "Tom joined", "14:05"]];
   const isOpen = el("list").querySelector("details")?.open;
   el("list").inert = Boolean(state.results);
   el("strip").innerHTML = notice();
   el("list").innerHTML = `${queuePart()}
-    <details ${isOpen ? "open" : ""}><summary><h2>Activity</h2><span class="latest">${log[0][1].replace(/<.?b>/g, "")}</span></summary><ul class="log">${log.map(([kind, words, time]) => `<li>${icon(kind)}<span>${words}</span><time>${time}</time></li>`).join("")}</ul>${state.scene === "empty" ? "" : `<div class="older">${opening("older", "down", "Show older")}</div>`}</details>
+    <details class="chat" ${isOpen ? "open" : ""}><summary>${icon("chat").replace("<svg", '<svg class="lead"')}<h2>Activity</h2><span class="latest">${newest()}</span></summary>${talk()}</details>
     ${state.role === "owner" ? `<div class="leave">${opening("end", "end", "End room")}</div>` : ""}`;
+  toNewest(el("list"));
+  el("pull").innerHTML = icon("chat") + "<i></i>";
 }
 function keepingFocus(run) {
   const focus = document.activeElement?.dataset?.do;
@@ -503,6 +593,7 @@ const acts = {
   pause: () => { state.paused = !state.paused; },
   auto: () => { state.auto = !state.auto; },
   older: () => {},
+  "close-drawer": () => slide(0, el("drawer").offsetWidth, () => el("drawer").close()),
   add: id => { state.waiting = state.waiting.filter(s => s.by !== null).concat({ ...found.find(s => s.id === id), by: "you" }); if (state.scene === "empty") advance(); },
   "close-results": () => { state.results = null; state.query = ""; },
   remove: i => { state.waiting.splice(i, 1); },
