@@ -52,7 +52,8 @@ function useRoll(disc: preact.RefObject<HTMLSpanElement | null>, chosen: string)
     const aim = () => {
       const slot = row.querySelector<HTMLElement>('[aria-selected="true"] .slot');
       if (slot === null) return;
-      const x = slot.offsetLeft;
+      // From where both are drawn: which element is positioned must not matter.
+      const x = slot.getBoundingClientRect().left - row.getBoundingClientRect().left;
       const isStill = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const turn = isStill ? 0 : (x / (Math.PI * width)) * 360;
       // It is first put in its place, and rolls only from then on.

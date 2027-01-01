@@ -1,6 +1,7 @@
 import type { LOG_ENTRIES_KEPT } from "@lmq/core/domain/limits.ts";
 import type { LogLine } from "@lmq/protocol/log-line.ts";
 import type { ToPage } from "@lmq/protocol/to-page.ts";
+import { isByAnother } from "./log-words.ts";
 
 // The page may only import types from core. This type makes any other number than the room's an error.
 const linesKept: typeof LOG_ENTRIES_KEPT = 500;
@@ -20,6 +21,7 @@ export class ActivityLog {
   #state: Activity = empty;
   #askedBefore: number | null = null;
   #listedUpTo: number | null = null;
+  #byAnother = 0;
 
   get state(): Activity {
     return this.#state;
@@ -28,6 +30,11 @@ export class ActivityLog {
   /** The newest line of the first list, which is what was there when the page opened. */
   get listedUpTo(): number | null {
     return this.#listedUpTo;
+  }
+
+  /** The newest line by another person that was ever heard, whether it is still kept or not. */
+  get byAnother(): number {
+    return this.#byAnother;
   }
 
   /** Lines told as they happen. */
@@ -61,6 +68,7 @@ export class ActivityLog {
     this.#state = empty;
     this.#askedBefore = null;
     this.#listedUpTo = null;
+    this.#byAnother = 0;
   }
 
   /** The first list of a connection. */
@@ -91,6 +99,9 @@ export class ActivityLog {
 
   /** Each cursor once, and the newest of them. A room keeps no more, so then none are older. */
   #keep(more: readonly LogLine[], lines: readonly LogLine[], hasOlder: boolean): void {
+    for (const line of more) {
+      if (isByAnother(line)) this.#byAnother = Math.max(this.#byAnother, line.cursor);
+    }
     const byCursor = new Map([...lines, ...more].map((line) => [line.cursor, line]));
     const joined = [...byCursor.values()].sort((one, other) => one.cursor - other.cursor);
     this.#state = {

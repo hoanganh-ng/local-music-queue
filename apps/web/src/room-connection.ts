@@ -33,6 +33,7 @@ export type RoomState = {
   readonly who: string | null; // whose name the connection is in
   readonly activity: Activity;
   readonly activitySince: number | null; // the newest line when the page opened, once known
+  readonly activityByAnother: number; // the newest line by another person, kept or not
 };
 
 /** One page's connection to its room. It reconnects by itself until the room is gone for it. */
@@ -69,7 +70,8 @@ export class RoomConnection {
     const view = this.#view;
     const who = this.#who;
     const heard = { lookup, refused, arranged, unanswered, asked };
-    const log = { activity: this.#log.state, activitySince: this.#log.listedUpTo };
+    const { state: activity, listedUpTo: activitySince, byAnother } = this.#log;
+    const log = { activity, activitySince, activityByAnother: byAnother };
     return { status, view, who, cloudAheadMs, ...heard, ...log };
   }
 
@@ -210,12 +212,14 @@ export class RoomConnection {
 
   #welcome(who: string, cloudNow: number): void {
     this.#cloudAheadMs = cloudNow - this.#deps.now();
-    // Nothing is repeated under another person's name.
-    if (this.#who !== null && this.#who !== who) {
-      this.#actions.drop();
-      this.#log.clear();
-    }
+    const isAnother = this.#who !== null && this.#who !== who;
     this.#who = who;
+    if (!isAnother) return;
+    // Nothing is repeated under another person's name, and nothing of theirs stays to be seen.
+    this.#actions.drop();
+    this.#log.clear();
+    this.#view = null;
+    this.#changed();
   }
 
   #show(view: RoomView): void {

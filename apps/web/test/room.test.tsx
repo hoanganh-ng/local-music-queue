@@ -2608,7 +2608,10 @@ test.each([
 });
 
 test("the record stays upright where motion is reduced", async () => {
-  vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockReturnValue(100);
+  // The chosen tab's place is drawn 100px along the row of tabs.
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    return box(0, this.matches(".slot") ? 100 : 0, 52);
+  });
   const { page, socket } = await room();
   expect(record(page)?.style.transform).toMatch(/^translateX\(100px\) rotate\([1-9]/);
   const animate = vi.spyOn(HTMLElement.prototype, "animate");
@@ -2881,4 +2884,134 @@ test("when nothing older is left the focus stays in the chat", async () => {
   tellList(socket, [added(1)], false, 2);
   await until(() => showOlder(page) === null);
   expect(document.activeElement).toBe(one(page, ".chat"));
+});
+
+const box = (top: number, left: number, height: number) =>
+  ({
+    top,
+    left,
+    height,
+    width: 100,
+    bottom: top + height,
+    right: left + 100,
+    x: left,
+    y: top,
+  }) as DOMRect;
+
+const linePx = 50;
+const chatPx = 200;
+
+/**
+ * The tests' DOM lays nothing out. This gives the chat a height, and each of its lines 50px one
+ * under the other, which is enough to follow the reader's place.
+ */
+function layOut(page: Tab) {
+  const chat = one(page, ".chat") as HTMLElement;
+  const cursorsNow = () => [...chat.querySelectorAll<HTMLElement>("[data-cursor]")];
+  let scrolled = 0;
+  const highest = () => Math.max(0, cursorsNow().length * linePx - chatPx);
+  Object.defineProperties(chat, {
+    clientHeight: { get: () => chatPx },
+    clientWidth: { get: () => 600 },
+    scrollHeight: { get: () => Math.max(chatPx, cursorsNow().length * linePx) },
+    scrollTop: {
+      get: () => Math.min(scrolled, highest()),
+      set: (top: number) => {
+        scrolled = Math.min(Math.max(0, top), highest());
+      },
+    },
+  });
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    if (this === chat) return box(0, 0, chatPx);
+    const at = cursorsNow().indexOf(this as HTMLElement);
+    return box(at < 0 ? 0 : at * linePx - chat.scrollTop, 0, linePx);
+  });
+  const topOf = (cursor: number) =>
+    chat.querySelector(`[data-cursor="${cursor}"]`)?.getBoundingClientRect().top;
+  const scrollByReader = (top: number) => {
+    chat.scrollTop = top;
+    chat.dispatchEvent(new Event("scroll"));
+  };
+  return { chat, topOf, scrollByReader };
+}
+
+const run = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, i) => added(from + i));
+
+/** The room is lost and found again, with this as the newest of its log. */
+async function reconnect(page: Tab, socket: StandInSocket, lines: readonly LogLine[]) {
+  socket.drop();
+  page.clock.advance(1000);
+  const again = await page.socket(2);
+  again.accept("person-1", roomView());
+  tellList(again, lines, true);
+  return again;
+}
+
+test("a place lost in a gap is taken again from what is then seen", async () => {
+  const { page, socket } = await chatWith(run(81, 129), true);
+  await openTab(page, "activity");
+  const chat = layOut(page);
+  tellLive(socket, added(130));
+  await until(() => chatLines(page).length === 50);
+  chat.scrollByReader(0);
+
+  const again = await reconnect(page, socket, run(132, 181));
+  await until(() => chat.topOf(81) === undefined && chat.topOf(132) !== undefined);
+  const before = chat.topOf(132);
+  showOlder(page)?.click();
+  tellList(again, run(82, 131), true, 132);
+  await until(() => chatLines(page).length === 100);
+  expect(chat.topOf(132)).toBe(before);
+});
+
+test("news of another person stays when a reconnect drops its line", async () => {
+  const { page, socket } = await chatWith(run(121, 130).map((line) => added(line.cursor, mineBy)));
+  tellLive(socket, at(131, { type: "joined", person: "Minh", isMine: false }));
+  await until(() => hasDot(page));
+  const started: ShownEvent = { type: "song-started", entry };
+  await reconnect(
+    page,
+    socket,
+    Array.from({ length: 50 }, (_, i) => at(141 + i, started)),
+  );
+  await until(() => chatLines(page).length === 50);
+  expect(hasDot(page)).toBe(true);
+  expect(tabLabel(page)).toBe("Activity, something new");
+  activityTab(page).click();
+  await until(() => !hasDot(page));
+  queueTab(page).click();
+  await until(() => shownTabs(page).open[0] === "queue");
+  expect(hasDot(page)).toBe(false);
+});
+
+test("another reader's welcome clears the earlier one from the screen at once", async () => {
+  const mine = { ...song("Alpha", "Anh"), isMine: true };
+  const { page, socket } = await room({ waiting: [mine] });
+  tellList(socket, [added(1, mineBy)]);
+  await until(() => chatLines(page).length === 1);
+  socket.drop();
+  page.clock.advance(1000);
+  const again = await page.socket(2);
+  again.events.opened();
+  again.tell({ type: "welcome", who: "person-2", expiresAt: 1, now: 1 });
+  // Neither the room nor its list has come yet.
+  await until(() => chatLines(page).length === 0);
+  expect(page.text()).not.toContain("added by you");
+  expect(page.text()).not.toContain("You added Numb");
+  again.tell({ type: "room", view: roomView() as View as never });
+  tellList(again, [added(2)]);
+  await until(() => chatLines(page).length === 1);
+});
+
+test("the record goes to the chosen tab's place, whatever the tabs are measured from", async () => {
+  const { page } = await room();
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    if (this.matches(".tabs")) return box(0, 100, 64);
+    const isActivity = this.closest('[role="tab"]')?.id === "tab-activity";
+    return box(0, isActivity ? 255 : 100, 52);
+  });
+  activityTab(page).click();
+  await until(() => shownTabs(page).open[0] === "activity");
+  await until(() => record(page)?.style.transform.startsWith("translateX(155px)") === true);
 });

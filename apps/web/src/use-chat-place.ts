@@ -38,7 +38,8 @@ export function useChatPlace(connection: RoomConnection) {
     if (chat === null) return;
     // The reader may have scrolled and the browser not have said so yet.
     if (leftAt.current !== null) note();
-    putBack(chat, place.current);
+    // None of the remembered lines is left: the reader's place is now what is in view.
+    if (!putBack(chat, place.current)) place.current = placeIn(chat);
     leftAt.current = chat.scrollTop;
     size.current = sizeOf(chat);
   };
@@ -74,10 +75,11 @@ function placeIn(chat: HTMLElement): Place {
   return seen;
 }
 
-function putBack(chat: HTMLElement, place: Place): void {
+/** Scrolls to the place. False if nothing of it is there any more. */
+function putBack(chat: HTMLElement, place: Place): boolean {
   if (place === "newest") {
     chat.scrollTop = chat.scrollHeight;
-    return;
+    return true;
   }
   const { top } = chat.getBoundingClientRect();
   // The first of them that is still there: the oldest lines go when the room has too many.
@@ -86,6 +88,7 @@ function putBack(chat: HTMLElement, place: Place): void {
     if (line === null) continue;
     const moved = line.getBoundingClientRect().top - top - offset;
     if (moved !== 0) chat.scrollTop += moved;
-    return;
+    return true;
   }
+  return false;
 }

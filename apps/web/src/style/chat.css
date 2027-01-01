@@ -137,6 +137,18 @@
   margin-bottom: var(--gap-8);
 }
 
+/* Older lines arrive under the reader's lines, not over them, which leaves the button far above.
+   With the keyboard's focus it stays at the top, keeping its own room, on a strip of the chat's
+   colour so that no text shows through it. */
+.older:has(:focus-visible) {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--card);
+  /* Over the chat's padding above it. */
+  box-shadow: 0 calc(-1 * var(--gap-4)) 0 var(--card);
+}
+
 /* Its icon in the middle, and it opens to the right, so that nothing moves under the mouse. */
 .older .btn {
   margin-left: calc(50% - 26px);
