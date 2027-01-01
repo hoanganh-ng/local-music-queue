@@ -52,6 +52,8 @@ So the pages must make one short visit easy and pleasant: see what is playing, a
 | **2. Remaining features**, one group at a time | Section 7 | The parked usage test has been run on the real account |
 | **3. Big screen** | Section 8 | A short technical design, see section 8 |
 
+After group 4 of part 2 the player's installer comes first, and the Big screen waits until the office has a TV: see section 11 of the room design.
+
 Each part, and each group in part 2, gets its own plan and its own pull request, and is usable when merged. The first plan covers part 1 only.
 
 ## 5. Shared look
