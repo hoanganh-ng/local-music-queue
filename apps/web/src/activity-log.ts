@@ -10,7 +10,7 @@ type List = Extract<ToPage, { type: "activity" }>;
 
 export type Activity = {
   readonly lines: readonly LogLine[]; // oldest first
-  readonly hasOlder: boolean;
+  readonly hasOlder: boolean; // and this connection can be asked for them
   readonly isAsking: boolean;
 };
 
@@ -22,6 +22,9 @@ export class ActivityLog {
   #askedBefore: number | null = null;
   #listedUpTo: number | null = null;
   #byAnother = 0;
+  #hasOlder = false;
+  // A cloud from before this list has none, and closes on being asked for older lines.
+  #isListed = false;
 
   get state(): Activity {
     return this.#state;
@@ -39,12 +42,15 @@ export class ActivityLog {
 
   /** Lines told as they happen. */
   add(lines: readonly LogLine[]): void {
-    this.#keep(lines, this.#state.lines, this.#state.hasOlder);
+    this.#keep(lines, this.#state.lines, this.#hasOlder);
   }
 
   hear({ before, lines, hasOlder }: List): void {
     if (before !== null) this.#hearOlder(before, lines, hasOlder);
-    else this.#hearNewest(lines, hasOlder);
+    else {
+      this.#isListed = true;
+      this.#hearNewest(lines, hasOlder);
+    }
   }
 
   /** The cursor to ask for lines before, or null if there is nothing to ask. */
@@ -56,11 +62,14 @@ export class ActivityLog {
     return oldest;
   }
 
-  /** No answer comes on another connection, and the question is not repeated. */
+  /**
+   * No answer comes on another connection, and the question is not repeated. Nor is it known
+   * that the next one can be asked at all.
+   */
   disconnected(): void {
-    if (this.#askedBefore === null) return;
+    this.#isListed = false;
     this.#askedBefore = null;
-    this.#state = { ...this.#state, isAsking: false };
+    this.#state = { ...this.#state, hasOlder: false, isAsking: false };
   }
 
   /** The lines were one person's view of the room. */
@@ -69,6 +78,8 @@ export class ActivityLog {
     this.#askedBefore = null;
     this.#listedUpTo = null;
     this.#byAnother = 0;
+    this.#hasOlder = false;
+    this.#isListed = false;
   }
 
   /** The first list of a connection. */
@@ -77,6 +88,7 @@ export class ActivityLog {
     const newest = newestFirst[0]?.cursor;
     if (oldest === undefined || newest === undefined) {
       this.#listedUpTo ??= 0;
+      this.#keep([], this.#state.lines, this.#hasOlder);
       return;
     }
     const { lines } = this.#state;
@@ -85,7 +97,7 @@ export class ActivityLog {
     const kept = isJoined ? lines : lines.filter((line) => line.cursor >= oldest);
     const isKnown = isJoined && this.#listedUpTo !== null;
     this.#listedUpTo ??= newest;
-    this.#keep(newestFirst, kept, isKnown ? this.#state.hasOlder : hasOlder);
+    this.#keep(newestFirst, kept, isKnown ? this.#hasOlder : hasOlder);
   }
 
   #hearOlder(before: number, older: readonly LogLine[], hasOlder: boolean): void {
@@ -104,9 +116,10 @@ export class ActivityLog {
     }
     const byCursor = new Map([...lines, ...more].map((line) => [line.cursor, line]));
     const joined = [...byCursor.values()].sort((one, other) => one.cursor - other.cursor);
+    this.#hasOlder = hasOlder && joined.length < linesKept;
     this.#state = {
       lines: joined.slice(-linesKept),
-      hasOlder: hasOlder && joined.length < linesKept,
+      hasOlder: this.#hasOlder && this.#isListed,
       isAsking: this.#state.isAsking,
     };
   }

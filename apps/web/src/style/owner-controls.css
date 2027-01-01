@@ -76,6 +76,41 @@
   margin-inline: 21px;
 }
 
+/* Too narrow a side for the words beside the icon: they open below it, and Pause stays put. */
+@container (max-width: 440px) {
+  .controls:not(.is-only) > .opening {
+    flex-direction: column;
+  }
+
+  .controls:not(.is-only) > .opening .reveal {
+    grid-template-rows: 0fr;
+    font-size: 14px;
+    line-height: 18px;
+    transition:
+      grid-template-columns 0.28s cubic-bezier(0.2, 0.8, 0.3, 1),
+      grid-template-rows 0.28s cubic-bezier(0.2, 0.8, 0.3, 1),
+      opacity 0.2s;
+  }
+
+  .controls:not(.is-only) > .opening:focus-visible .reveal {
+    grid-template-rows: 1fr;
+  }
+
+  @media (hover: hover) {
+    .controls:not(.is-only) > .opening:hover .reveal {
+      grid-template-rows: 1fr;
+    }
+  }
+
+  .controls:not(.is-only) > .opening .reveal > span {
+    min-height: 0;
+  }
+
+  .controls:not(.is-only) > .opening .reveal > span::after {
+    display: none;
+  }
+}
+
 /* The white field's ring, because the usual one is faint on the dark side. */
 .controls :focus-visible {
   outline-color: var(--white-field-focus);

@@ -16,16 +16,12 @@ type Props = {
 
 export function Volume({ connection, volume, isAway, later }: Props) {
   const { shown, isMoving, move, choose, letGo } = useOwnValue(connection, volume, later);
-  const { box, opener, slider, isOpen, isHeld, boxProps, buttonProps, hold } = useSoundBox();
+  const { box, opener, slider, isOpen, boxProps, buttonProps, hold } = useSoundBox();
   // A move that began before the connection was lost is still the person's wish.
   const isRefused = () => isAway && !isMoving();
   return (
     <div class="sound">
-      <div
-        class={`sound-box${isOpen ? " is-open" : ""}${isHeld ? " is-held" : ""}`}
-        ref={box}
-        {...boxProps}
-      >
+      <div class={isOpen ? "sound-box is-open" : "sound-box"} ref={box} {...boxProps}>
         <button
           type="button"
           class="btn speaker"

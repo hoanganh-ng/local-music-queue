@@ -22,7 +22,7 @@ type Props = {
  * region: it would interrupt at every song.
  */
 export function Chat({ connection, isFromNewest = false, isPreview = false }: Props) {
-  const { activity, status } = connection.state;
+  const { activity } = connection.state;
   const { box, content, follow } = useChatPlace(connection, isFromNewest, isPreview);
   const older = useRef<HTMLButtonElement>(null);
   useFocusWhenGone(older, box);
@@ -40,7 +40,7 @@ export function Chat({ connection, isFromNewest = false, isPreview = false }: Pr
                 icon="up"
                 words="Show older"
                 opener={older}
-                isOff={activity.isAsking || status === "connecting"}
+                isOff={activity.isAsking}
                 {...onePress(() => connection.readOlder())}
               />
             </div>

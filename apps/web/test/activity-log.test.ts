@@ -75,6 +75,9 @@ test("older lines are added above, and a late answer about another place is igno
   expect(log.askOlder()).toBe(51);
   log.disconnected();
   expect(log.state.isAsking).toBe(false);
+  // Not before the next connection has listed the activity: its cloud may be older.
+  expect(log.askOlder()).toBeNull();
+  log.hear(list(101, 150));
   expect(log.askOlder()).toBe(51);
   log.hear(list(1, 50, false, 51));
   expect(cursors(log)).toEqual(upTo(1, 150));

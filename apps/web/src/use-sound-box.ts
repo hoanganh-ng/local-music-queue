@@ -28,7 +28,7 @@ export function useSoundBox() {
   const close = useCallback(() => setOpen(isWide() && isKeyed(box.current)), []);
   useDismissal({ isOpen, area: box, opener, close });
   useKeyedWhenWide(box, setOpen);
-  const { isHeld, hold, boxProps } = useMouse(box, opener, setOpen);
+  const { hold, boxProps } = useMouse(box, opener, setOpen);
   useLayoutEffect(() => {
     if (isOpen && wantsSlider.current) slider.current?.focus();
     wantsSlider.current = false;
@@ -47,7 +47,7 @@ export function useSoundBox() {
       setOpen(opens);
     },
   };
-  return { box, opener, slider, isOpen, isHeld, boxProps, buttonProps, hold };
+  return { box, opener, slider, isOpen, boxProps, buttonProps, hold };
 }
 
 /** A window made wide around the keyboard's focus shows what that focus opens. */
@@ -68,8 +68,7 @@ function useMouse(
   opener: preact.RefObject<HTMLButtonElement | null>,
   setOpen: (isOpen: boolean) => void,
 ) {
-  // While the slider is dragged, also when the mouse has left it.
-  const [isHeld, setHeld] = useState(false);
+  // Holding: the slider is dragged, also when the mouse has left it.
   const mouse = useRef({ isOver: false, isHolding: false });
   // A mouse that has gone closes it, and the focus it left behind goes back to the icon.
   const leave = () => {
@@ -78,10 +77,8 @@ function useMouse(
     if (box.current?.contains(document.activeElement)) opener.current?.focus();
   };
   const hold = (event: PointerEvent) => {
-    setHeld(true);
     mouse.current.isHolding = event.pointerType === "mouse";
     const release = () => {
-      setHeld(false);
       if (mouse.current.isHolding && !mouse.current.isOver) leave();
       mouse.current.isHolding = false;
       window.removeEventListener("pointerup", release);
@@ -105,5 +102,5 @@ function useMouse(
       if (isWide() && isKeyed(box.current)) setOpen(true);
     },
   };
-  return { isHeld, hold, boxProps };
+  return { hold, boxProps };
 }

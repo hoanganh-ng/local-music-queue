@@ -101,7 +101,12 @@ function useCovered(
 /** The same picture, blurred behind the song. It is decoration only. */
 function Haze({ current }: { current: PlayView }) {
   const address = pictureAddress(current.song.videoId, "small");
-  return <img key={address} class="haze" alt="" aria-hidden="true" src={address} />;
+  // Cut to the panel by a holder of its own: where the panel scrolls, it would stretch that.
+  return (
+    <div class="haze-clip" aria-hidden="true">
+      <img key={address} class="haze" alt="" aria-hidden="true" src={address} />
+    </div>
+  );
 }
 
 function NothingPlaying({ view, isConnected }: { view: RoomView; isConnected: boolean }) {

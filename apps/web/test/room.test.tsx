@@ -2061,18 +2061,20 @@ const isSaidOpen = (page: Tab) => opener(page).getAttribute("aria-expanded") ===
 const point = (on: Element | null, type: string, pointerType = "mouse") =>
   on?.dispatchEvent(new PointerEvent(type, { pointerType }));
 
-test("a dragged slider stays held until it is let go, wherever that is", async () => {
+test("a dragged slider stays open until it is let go, wherever that is", async () => {
   resize(1366);
   const { page } = await room({ ...hosting, current: play() });
-  const held = () => volumeBox(page)?.classList.contains("is-held");
   point(volumeBox(page), "pointerenter");
   await until(() => isLoud(page));
-  slider(page)?.dispatchEvent(new Event("pointerdown", { bubbles: true }));
-  await until(() => held() === true);
+  slider(page)?.dispatchEvent(
+    new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }),
+  );
   point(volumeBox(page), "pointerleave");
+  // Time enough to be drawn closed, if leaving had closed it.
+  await new Promise((done) => setTimeout(done, 50));
   expect(isLoud(page) && isSaidOpen(page)).toBe(true);
-  window.dispatchEvent(new Event("pointerup"));
-  await until(() => held() === false && !isLoud(page) && !isSaidOpen(page));
+  window.dispatchEvent(new PointerEvent("pointerup", { pointerType: "mouse" }));
+  await until(() => !isLoud(page) && !isSaidOpen(page));
 });
 
 test("on a laptop the slider can be reached and changed with the keyboard alone", async () => {
@@ -2864,16 +2866,51 @@ test("older lines come on request, once for a quick double press", async () => {
   showOlder(page)?.click();
   await until(() => isOlderOff(page));
   socket.drop();
-  await until(() => isOlderOff(page));
-  showOlder(page)?.click();
+  await until(() => showOlder(page) === null);
   page.clock.advance(1000);
   const again = await page.socket(2);
   again.accept("person-1", roomView());
-  await until(() => !isOlderOff(page));
+  tellList(again, [added(49), added(50), added(51), added(52)], true);
+  await until(() => showOlder(page) !== null && !isOlderOff(page));
   // Not repeated by itself.
   expect(reads(again)).toEqual([]);
   showOlder(page)?.click();
   expect(reads(again)).toMatchObject([{ before: 49 }]);
+});
+
+// A deployment moves between versions, and an older cloud closes on a message it does not know.
+test("older lines are offered only by a connection that has listed the activity", async () => {
+  const hosted = { ...hosting, current: play() };
+  const { page, socket } = await room(hosted);
+  tellList(socket, [added(81), added(82)], true);
+  await until(() => chatLines(page).length === 2);
+  expect(showOlder(page)).not.toBeNull();
+  await page.click("Pause");
+  const pause = socket.actions.find((each) => each.type === "pause-room");
+
+  socket.drop();
+  await until(() => showOlder(page) === null);
+  // An older cloud: the room is shown and no list follows.
+  page.clock.advance(1000);
+  const older = await page.socket(2);
+  older.accept("person-1", roomView(hosted));
+  await until(() => older.actions.length > 0);
+  expect(chatLines(page)).toHaveLength(2);
+  expect(showOlder(page)).toBeNull();
+  expect(older.actions).toEqual([pause]);
+  older.tell({ type: "log", lines: [added(83)] });
+  await until(() => chatLines(page).length === 3);
+  expect(showOlder(page)).toBeNull();
+
+  older.drop();
+  page.clock.advance(5000);
+  const newer = await page.socket(3);
+  newer.accept("person-1", roomView(hosted));
+  expect(showOlder(page)).toBeNull();
+  tellList(newer, [added(81), added(82), added(83)], true);
+  await until(() => showOlder(page) !== null);
+  showOlder(page)?.click();
+  expect(reads(newer)).toMatchObject([{ before: 81 }]);
 });
 
 test("when nothing older is left the focus stays in the chat", async () => {
