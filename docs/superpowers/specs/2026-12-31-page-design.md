@@ -69,7 +69,8 @@ mueue.com is an existing film and TV watchlist app. The Product Owner chose the 
 | Buttons | Look |
 |---|---|
 | Search, add, added, close the results, pause, resume, move up, move down, remove, the **Skip** and **Keep** votes | Icon only |
-| **Invite**, **Vote to skip**, the owner's **Skip**, **Show older**, **End room** | An icon that opens to show its words under a mouse or with the keyboard's focus |
+| **Vote to skip**, the owner's **Skip**, **Show older** | An icon that opens to show its words under a mouse or with the keyboard's focus |
+| **Invite**, **End room** | Until group 4, as the row above. From then on in the dock on laptops, which shows their words when it opens, and with words in the menu on phones |
 | Answers in dialogs, everything on Home | Icon and words, or words |
 
 - An icon stands alone only if it is widely known, or if pressing it opens something that explains itself. Touch screens have no hover, so nothing may depend on it.
@@ -156,14 +157,17 @@ Left out until part 2: search by words, remove, reorder, skip and votes, pause, 
 
 ## 7. Part 2: remaining features
 
+The Room mockup shows the layout of group 4. Groups 1 to 3 use the layout of section 6.
+
 The room rules for all of these exist. What is missing is their messages, their screens and, for auto queue, the player's search for similar songs.
 
 | Group | Contains |
 |---|---|
 | 1. Finding and arranging | Search by words, remove, reorder |
 | 2. Playback and votes | Skip vote, direct skip, pause, resume, volume |
-| 3. Music without people | Auto queue and its switch, activity |
-| 4. Owner and invite | QR code in **Invite**, use another speaker, unpair |
+| 3. Music without people | Auto queue and its switch |
+| 4. New layout and activity | The Room page arranged again, and the activity chat |
+| 5. Owner and invite | QR code in **Invite**, use another speaker, unpair |
 
 **1. Finding and arranging**
 - The adding field takes words or a link, with the hint "Search or paste a link" and the button **Search**. Up to 10 results. The panel stays open after **Add**, so several can be added.
@@ -183,25 +187,47 @@ The room rules for all of these exist. What is missing is their messages, their 
 - A skip while the music is paused leaves it paused, as the room's rules say: the next song waits. The page then says "The music is paused" and offers the owner **Resume**. In the mockup, a skip also resumes; this text wins. **(call)**
 - After 3 failures the owner has **Resume** on the page, and no longer needs to end the room.
 - If the room refuses, one line on the music side says why, until the next action, the next song, or the end of the vote it is about. **(call)**
-- When the room closes if the speaker stays away is shown from group 4 on. **(call)**
+- When the room closes if the speaker stays away is shown from group 5 on. **(call)**
 
 **3. Music without people**
 - A line at the end of the queue says what comes after it, in a few words beside an icon. The owner's switch is on that line. The mockup shows each case: similar songs, no song to go by yet, none found, resting, and the music stops. **(call)**
 - An auto pick in the queue says "picked automatically". The owner can remove it, and the room picks another.
+- The 3-hour rest from the room design (7.6) stays. In an office it could stop the music on a quiet afternoon, and opening the page starts it again. Look at it again after the first weeks of real use. **(call)**
+
+**4. New layout and activity**
+
+Asked for and approved by the Product Owner on 2027-01-01. It replaces the arrangement of the Room page in section 6. What the parts do stays the same.
+
+*Laptop*
+- **A dock on the left edge** holds the logo, which leads to Home, **Invite**, and at the bottom, apart from it, the owner's **End room**. Closed, it shows the note and the icons. It opens under the mouse or with the keyboard's focus, and then shows the whole logo and the words. It opens over the page, so nothing moves. Without a mouse it stays closed: pressing an icon opens a dialog that explains itself.
+- **The room** stands at the top of the song's side, in the middle, whether or not a song plays: "Room K7PX4M". Later a room's own name takes the place of the code; that needs the room design first.
+- **The adding field** is at the top of the right side, above the tabs, because adding is possible from both. It is exactly as wide as what is below it, and the results open under it.
+- **Two tabs, Queue and Activity.** A record with the song's picture lies on the open tab and rolls to the other one when it is chosen. It turns while music plays and rests when it does not. Activity has a dot when someone else did something new. **(call)**
+- The page fills the window and does not scroll as a whole. Only the open tab scrolls.
+
+*Phone*
+- **Header:** the logo on the left, the room code in the middle, and a button with three dots on the right. It opens a menu with **Invite people** and, for the owner, **End room**.
+- **The adding field stays at the bottom**, above the phone's own bar. Results open upwards from it. A running vote stands just above it.
+- **The song:** large picture, title, progress, controls. Sound is behind an icon that opens a wide slider over the controls. It closes with a tap elsewhere.
+- The queue follows the song. Activity waits behind the right edge.
+
+*Both*
+- **Controls:** pause in the middle and largest, sound on its left, skip on its right, under the progress bar. Known players put play in the middle, and people complained when one moved it to the side. A guest has **Vote to skip** in the middle.
+
+*Activity*
 - **Activity looks like a chat,** asked for by the Product Owner on 2027-01-01. What a person did is a message from them, in words, with the song's picture: other people on the left with the first letter of their name in a circle, the reader's own on the right. What the room did is a plain line in the middle. The newest is at the bottom. There is no field to write in.
-- On a laptop it is a box under the queue. Closed, it shows its latest line; opening it shows the latest 50, with older ones on request.
+- On a laptop it has its own tab beside the queue. It shows the latest 50 lines, with older ones on request.
 - On phones it waits behind the right edge. A small tab on that edge opens it, by a tap or by pulling it out, and has a dot when someone else did something new. It closes with a swipe to the right, **Close** or a tap beside it. A swipe from the bare edge is not used, because phones use it to go back or forward. The tab is away while a vote runs or results are open. **(call)**
 - The time of day stands above the first line, and wherever 10 minutes passed between two lines. **(call)**
 - Activity is never read out by itself. It would interrupt at every song. **(call)**
-- The 3-hour rest from the room design (7.6) stays. In an office it could stop the music on a quiet afternoon, and opening the page starts it again. Look at it again after the first weeks of real use. **(call)**
 
-**4. Owner and invite**
+**5. Owner and invite**
 - Using another speaker and unpairing both ask first, and say that the open room ends.
 - The QR code holds the invite link. It must scan from a laptop screen at arm's length.
 
 **The room must also tell pages** how many skip votes are needed, the result and totals of the last vote on this play, when the room closes if the speaker stays away, and whether auto queue is resting. Pages never work these out.
 
-**Kept for a later round**, asked for or agreed by the Product Owner on 2027-01-01 after using group 2. All in one change, not in group 3:
+**Kept for a later round**, asked for or agreed by the Product Owner on 2027-01-01 after using group 2. All in one change, not in group 3 or 4:
 - A new icon for **Vote to skip** in place of the thumb down, which they do not like, with a small animation. They choose from drawn proposals.
 - The note about too few guests stays in the background and shows only when someone reaches for the vote.
 - With the speaker offline, nothing playing and songs waiting, the heading says "Waiting for the speaker" instead of "Pick a song".
@@ -239,6 +265,7 @@ The QR code must scan from the seats furthest from the screen, on the real scree
 - Every state at the sizes in section 5, in light and dark, compared with the mockup.
 - The whole visit with only a keyboard, once with a screen reader, and once with "reduce motion".
 - Colours with at least 10 real songs, including a black and white picture.
+- In group 4, on a real iPhone: the adding field at the bottom while the keyboard opens and closes, and while the page scrolls. iOS has known faults there.
 - In part 1, an invite link opened from Telegram, which the office uses, on a laptop and on a phone.
 - No errors about blocked content in the browser's console on the real address.
 
