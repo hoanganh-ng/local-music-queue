@@ -168,6 +168,11 @@ dialog .copy-link {
     padding-inline: var(--gap-8);
   }
 
+  /* The count ends short of the drawer's tab, which stands on the right edge. */
+  .list .head {
+    padding-right: var(--gap-24);
+  }
+
   .results .head {
     padding-right: 0;
   }

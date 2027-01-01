@@ -1,16 +1,17 @@
 import { expect, test } from "vitest";
 
-const sheets = import.meta.glob("../src/style/*.css", {
+const sheets = import.meta.glob("../src/style/**/*.css", {
   query: "?raw",
   import: "default",
   eager: true,
 });
 
 const steps = ["4", "8", "12", "16", "24", "32", "48"];
-const spacing = /^(row-|column-)?gap$|^(scroll-)?(margin|padding)(-[a-z]+)*$/;
-const reason = /\/\*\s*Off the scale:(?:(?!\*\/)[\s\S])*\*\/\s*$/;
-/** A comment, or a declaration with the text that stands before it. */
-const parts = /\/\*[\s\S]*?\*\/|(?<![\w-])([a-z-]+)\s*:([^:;{}]*)(?=[;}])/g;
+const spacing = /^(grid-)?(row-|column-)?gap$|^(scroll-)?(margin|padding)(-[a-z]+)*$/;
+/** The comment right before a declaration, if it says why that one is off the scale. */
+const reason = /\/\*\s*Off the scale:(?:(?!\*\/)[^a-z])*[a-z](?:(?!\*\/)[\s\S])*\*\/\s*$/i;
+const comments = /\/\*[\s\S]*?\*\//g;
+const declarations = /(?<![\w-])([a-z-]+)\s*:([^:;{}]*)(?=[;}])/gi;
 
 /** What is left of a value once everything that is allowed in one is taken out. */
 function rest(value: string): string {
@@ -25,12 +26,17 @@ function rest(value: string): string {
 
 /** Every gap, margin or padding of one sheet that is no step and gives no reason. */
 function offTheScale(file: string, css: string): string[] {
-  return [...css.matchAll(parts)].flatMap((found) => {
-    const [, property, value = ""] = found;
-    if (property === undefined || !spacing.test(property)) return [];
-    if (rest(value) === "" || reason.test(css.slice(0, found.index))) return [];
+  // Blanked and not cut out, so that every place keeps its line.
+  const bare = css.replace(comments, (comment) => comment.replace(/[^\n]/g, " "));
+  return [...bare.matchAll(declarations)].flatMap((found) => {
+    const [, name = "", written = ""] = found;
+    const property = name.toLowerCase();
+    const value = written.trim();
+    if (!spacing.test(property)) return [];
+    if (rest(value.replace(/\s*!\s*important$/i, "")) === "") return [];
+    if (reason.test(css.slice(0, found.index))) return [];
     const line = css.slice(0, found.index).split("\n").length;
-    return [`${file}:${line} ${property}: ${value.trim()}`];
+    return [`${file}:${line} ${property}: ${value}`];
   });
 }
 
@@ -58,6 +64,17 @@ test("a value passes only as steps, nothing or auto, or with its reason above it
   expect(passes("a { margin-top: 9vh; }")).toBe(false);
   expect(passes("a { padding-left: calc(64px + var(--gap-12)); }")).toBe(false);
   expect(passes("a { scroll-margin-block: var(--other); }")).toBe(false);
+  expect(passes("a { grid-gap: 7px; }")).toBe(false);
+  expect(passes("a { grid-row-gap: 7px; }")).toBe(false);
+  expect(passes("a { grid-column-gap: 7px; }")).toBe(false);
+  expect(passes("a { PADDING: 7px; }")).toBe(false);
+  expect(passes("a { margin/**/: 7px; }")).toBe(false);
+  expect(passes("a { gap:/* why: */7px; }")).toBe(false);
+  expect(passes("a { gap: /* a step */ var(--gap-8); }")).toBe(true);
+  expect(passes("a { gap: var(--gap-8) !important; }")).toBe(true);
+  expect(passes("a { gap: 7px !important; }")).toBe(false);
+  expect(passes("a {\n  /* Off the scale: */\n  gap: 7px;\n}")).toBe(false);
+  expect(passes("a {\n  /* Off the scale:   \n  */\n  gap: 7px;\n}")).toBe(false);
   expect(passes("a {\n  /* Off the scale: centres the drawing. */\n  padding: 11px;\n}")).toBe(
     true,
   );

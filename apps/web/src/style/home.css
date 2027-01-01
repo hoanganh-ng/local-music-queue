@@ -318,8 +318,9 @@
     display: none;
   }
 
+  /* Narrow sides, so that a code of the widest letters still fits in the field. */
   .codes .pill .btn {
-    padding: 0 var(--gap-24);
+    padding: 0 var(--gap-16);
   }
 
   .codes .pill input {
