@@ -12,6 +12,7 @@ import {
 import { FAILURE_REASONS, type FailureReason } from "@lmq/protocol/failure-reasons.ts";
 import type { FromPlayer } from "@lmq/protocol/from-player.ts";
 import { ToPlayer } from "@lmq/protocol/to-player.ts";
+import type { AskedSong } from "./asked-song.ts";
 import { NewestOnly } from "./newest-only.ts";
 import { ReportOutbox } from "./report-outbox.ts";
 import { socketUrl } from "./socket-url.ts";
@@ -34,6 +35,7 @@ export function connect(deps: {
   address: string;
   secret: string;
   sound: Sound;
+  asked: AskedSong;
   lookUp: LookUp;
   search: Search;
   findMix: FindMix;
@@ -74,6 +76,7 @@ class CloudConnection {
       report: (report) => this.#report(report),
       now: deps.now,
       later: deps.later,
+      asked: deps.asked,
     });
     this.#outbox = new ReportOutbox({
       send: (message) => this.#send(message),

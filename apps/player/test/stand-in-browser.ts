@@ -18,7 +18,7 @@ export async function writeStandInBrowser(
 ): Promise<string> {
   const path = join(folder, "stand-in-browser");
   const source = `#!/usr/bin/env node
-import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 const args = process.argv.slice(2);
 writeFileSync(${JSON.stringify(options.argsFile)}, JSON.stringify({
   argv: args,
@@ -55,8 +55,18 @@ if (${options.openPage === true ? "true" : "false"}) {
   const postAlive = () => {
     if (silentFile !== "" && existsSync(silentFile)) return;
     const isReady = isReadyFile === "" || existsSync(isReadyFile);
-    post({ type: "alive", isReady });
-    if (aliveFile !== "") writeFileSync(aliveFile, JSON.stringify({ isReady }));
+    void fetch(report, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "alive", isReady }),
+    })
+      .then((response) => {
+        if (!response.ok || aliveFile === "") return;
+        const beside = aliveFile + ".part";
+        writeFileSync(beside, JSON.stringify({ isReady }));
+        renameSync(beside, aliveFile);
+      })
+      .catch(() => undefined);
   };
   let pending = "";
   const obey = (text) => {

@@ -2,6 +2,7 @@ import type { PlayId } from "@lmq/core/domain/ids.ts";
 import type { VideoId } from "@lmq/core/domain/song.ts";
 import type { HeldPlay } from "@lmq/core/usecases/connect-player.ts";
 import type { FailureReason } from "@lmq/protocol/failure-reasons.ts";
+import type { AskedSong } from "./asked-song.ts";
 
 const START_LIMIT_MS = 45_000;
 const POSITION_SLACK_SECONDS = 2;
@@ -60,6 +61,7 @@ export class Speaker {
   readonly #report: (report: PlayReport) => void;
   readonly #now: () => number;
   readonly #later: (ms: number, run: () => void) => () => void;
+  readonly #asked: AskedSong;
   #highest = 0;
   #current: Current | null = null;
   readonly #done = new Set<PlayId>();
@@ -70,11 +72,13 @@ export class Speaker {
     report: (report: PlayReport) => void;
     now: () => number;
     later: (ms: number, run: () => void) => () => void;
+    asked: AskedSong;
   }) {
     this.#sound = deps.sound;
     this.#report = deps.report;
     this.#now = deps.now;
     this.#later = deps.later;
+    this.#asked = deps.asked;
   }
 
   obey(command: PlaybackCommand): void {
@@ -142,7 +146,8 @@ export class Speaker {
 
   #start(wanted: { id: PlayId; videoId: VideoId; fromSeconds: number }, isPaused: boolean): void {
     this.#drop();
-    const from = { seconds: wanted.fromSeconds, at: this.#now() };
+    const now = this.#now();
+    const from = { seconds: wanted.fromSeconds, at: now };
     this.#current = {
       id: wanted.id,
       videoId: wanted.videoId,
@@ -156,8 +161,17 @@ export class Speaker {
       told: from,
       stuckAt: null,
     };
+    const left = START_LIMIT_MS - (now - this.#asked.firstAskedAt(wanted.id, now));
+    if (left <= 0) {
+      // Nothing left of the 45 seconds: fail without asking the browser to play.
+      this.#current.finished = "failed";
+      this.#current.why = "The song took too long to start";
+      this.#done.add(wanted.id);
+      this.#report({ type: "failed", play: wanted.id, why: "The song took too long to start" });
+      return;
+    }
     this.#sound.play(wanted.id, wanted.videoId, wanted.fromSeconds, isPaused);
-    this.#cancelStart = this.#later(START_LIMIT_MS, () => this.#tooSlow());
+    this.#cancelStart = this.#later(left, () => this.#tooSlow());
   }
 
   #drop(): void {
@@ -184,6 +198,7 @@ export class Speaker {
     current.started = true;
     current.hadStarted = true;
     this.#stopStart();
+    this.#asked.started(current.id);
     this.#report({ type: "started", play: current.id });
   }
 

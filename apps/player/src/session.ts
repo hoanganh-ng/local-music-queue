@@ -43,7 +43,6 @@ export class Session {
   #profile: string | null = null;
   #ending: Promise<void> | null = null;
   #askedCloud = false;
-  #pageReady = false;
   #notReadySince: number | null = null;
 
   constructor(options: SessionOptions) {
@@ -130,16 +129,14 @@ export class Session {
       ) {
         throw new Error("The player's page in the browser stopped answering.");
       }
+      // Every look, so a recovery between two looks is not missed.
+      this.#options.onPage?.(page.isReady);
       this.#noteReady(page.isReady);
       await new Promise((resolve) => setTimeout(resolve, PAGE_CHECK_MS));
     }
   }
 
   #noteReady(isReady: boolean): void {
-    if (isReady !== this.#pageReady) {
-      this.#pageReady = isReady;
-      this.#options.onPage?.(isReady);
-    }
     if (!isReady || this.#askedCloud || this.#ending !== null) return;
     this.#askedCloud = true;
     this.#options.onPageReady();

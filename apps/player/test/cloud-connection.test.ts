@@ -1,9 +1,14 @@
+import { mkdtempSync } from "node:fs";
+import { rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { playId } from "@lmq/core/domain/ids.ts";
 import { type FoundVideo, parseVideoId, type VideoId } from "@lmq/core/domain/song.ts";
 import { parseMessage } from "@lmq/protocol/connection.ts";
 import { FromPlayer } from "@lmq/protocol/from-player.ts";
 import type { ToPlayer } from "@lmq/protocol/to-player.ts";
 import { afterEach, expect, test } from "vitest";
+import { AskedSong } from "../src/asked-song.ts";
 import { connect, type LookUp } from "../src/cloud-connection.ts";
 import type { Sound } from "../src/speaker.ts";
 import { Clock } from "./clock.ts";
@@ -16,12 +21,22 @@ const VIDEO = parsedVideo;
 
 let server: StandIn | undefined;
 const stops: (() => void)[] = [];
+const folders: string[] = [];
 
 afterEach(async () => {
   for (const stop of stops.splice(0)) stop();
   await server?.close();
   server = undefined;
+  for (const folder of folders.splice(0)) {
+    await rm(folder, { recursive: true, force: true });
+  }
 });
+
+function asked(): AskedSong {
+  const folder = mkdtempSync(join(tmpdir(), "lmq-asked-"));
+  folders.push(folder);
+  return new AskedSong(folder);
+}
 
 function soundStandIn() {
   const calls: string[] = [];
@@ -59,6 +74,7 @@ function startPlayer(options: {
     address: server.address,
     secret: options.secret ?? SECRET,
     sound: options.sound,
+    asked: asked(),
     lookUp: options.lookUp ?? (async () => null),
     search: options.search ?? (async () => null),
     findMix: options.findMix ?? (async () => null),
@@ -390,6 +406,7 @@ test("tells connecting, the pairing code and paired, and connecting again after 
     address: server.address,
     secret: SECRET,
     sound: soundStandIn().sound,
+    asked: asked(),
     lookUp: async () => null,
     search: async () => null,
     findMix: async () => null,

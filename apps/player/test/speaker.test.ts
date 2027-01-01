@@ -1,6 +1,11 @@
+import { mkdtempSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { type PlayId, playId } from "@lmq/core/domain/ids.ts";
 import { parseVideoId, type VideoId } from "@lmq/core/domain/song.ts";
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
+import { AskedSong } from "../src/asked-song.ts";
 import {
   type PlaybackCommand,
   type PlayReport,
@@ -61,6 +66,7 @@ function standIn() {
     },
     now: clock.now,
     later: clock.later,
+    asked: new AskedSong(askedFolderSync()),
   });
   const hear = (event: SoundEvent) => speaker.hear(event);
   return { clock, calls, reports, speaker, hear };
@@ -315,5 +321,200 @@ test("a song that stands still for an hour is reported once, and once more when 
   expect(reports.filter((report) => report.type === "position")).toEqual([
     { type: "position", play: playId("play-1"), seconds: 7 },
     { type: "position", play: playId("play-1"), seconds: 12 },
+  ]);
+});
+
+const askedFolders: string[] = [];
+
+afterEach(async () => {
+  for (const folder of askedFolders.splice(0)) {
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
+function askedFolderSync(): string {
+  const folder = mkdtempSync(join(tmpdir(), "lmq-asked-"));
+  askedFolders.push(folder);
+  return folder;
+}
+
+async function askedFolder(): Promise<string> {
+  const folder = await mkdtemp(join(tmpdir(), "lmq-asked-"));
+  askedFolders.push(folder);
+  return folder;
+}
+
+function askedSpeaker(folder: string, clock: Clock) {
+  const calls: string[] = [];
+  const reports: PlayReport[] = [];
+  const sound: Sound = {
+    play: (play, videoId, fromSeconds, isPaused) => {
+      calls.push(`play ${play} ${videoId} ${fromSeconds} ${isPaused}`);
+    },
+    pause: () => {
+      calls.push("pause");
+    },
+    resume: () => {
+      calls.push("resume");
+    },
+    stop: () => {
+      calls.push("stop");
+    },
+    setVolume: (percent) => {
+      calls.push(`volume ${percent}`);
+    },
+  };
+  const speaker = new Speaker({
+    sound,
+    report: (report) => {
+      reports.push(report);
+    },
+    now: clock.now,
+    later: clock.later,
+    asked: new AskedSong(folder),
+  });
+  return { calls, reports, speaker };
+}
+
+test("a song asked for again after 20 seconds has 25 left", async () => {
+  const folder = await askedFolder();
+  const clock = new Clock();
+  askedSpeaker(folder, clock).speaker.obey(command(1, "A"));
+  clock.advance(20_000);
+  const again = askedSpeaker(folder, clock);
+  again.speaker.obey(command(1, "A"));
+  expect(again.calls.some((call) => call.startsWith("play "))).toBe(true);
+  clock.advance(24_999);
+  expect(again.reports).toEqual([]);
+  clock.advance(1);
+  expect(again.reports).toEqual([
+    { type: "failed", play: playId("A"), why: "The song took too long to start" },
+  ]);
+});
+
+test("a song that ends the player each time fails without another sound attempt on the first request at or after 45 seconds", async () => {
+  const folder = await askedFolder();
+  const clock = new Clock();
+  askedSpeaker(folder, clock).speaker.obey(command(1, "A"));
+  clock.advance(45_000);
+  const again = askedSpeaker(folder, clock);
+  again.speaker.obey(command(1, "A"));
+  expect(again.calls.some((call) => call.startsWith("play "))).toBe(false);
+  expect(again.calls).not.toContain("stop");
+  expect(again.reports).toEqual([
+    { type: "failed", play: playId("A"), why: "The song took too long to start" },
+  ]);
+});
+
+test("a song asked for 45 seconds ago fails without a sound", async () => {
+  const folder = await askedFolder();
+  const clock = new Clock();
+  askedSpeaker(folder, clock).speaker.obey(command(1, "A"));
+  clock.advance(45_000);
+  const again = askedSpeaker(folder, clock);
+  again.speaker.obey(command(1, "A"));
+  expect(again.calls.filter((call) => call.startsWith("play "))).toEqual([]);
+  expect(again.reports).toEqual([
+    { type: "failed", play: playId("A"), why: "The song took too long to start" },
+  ]);
+});
+
+test("a song that had started gets its full time again", async () => {
+  const folder = await askedFolder();
+  const clock = new Clock();
+  const first = askedSpeaker(folder, clock);
+  first.speaker.obey(command(1, "A"));
+  first.speaker.hear({ type: "started", play: playId("A") });
+  clock.advance(20_000);
+  const again = askedSpeaker(folder, clock);
+  again.speaker.obey(command(1, "A"));
+  expect(again.calls.some((call) => call.startsWith("play "))).toBe(true);
+  clock.advance(44_999);
+  expect(again.reports).toEqual([]);
+  clock.advance(1);
+  expect(again.reports).toEqual([
+    { type: "failed", play: playId("A"), why: "The song took too long to start" },
+  ]);
+});
+
+test("another song starts its own time", async () => {
+  const folder = await askedFolder();
+  const clock = new Clock();
+  askedSpeaker(folder, clock).speaker.obey(command(1, "A"));
+  clock.advance(20_000);
+  const again = askedSpeaker(folder, clock);
+  again.speaker.obey(
+    command(1, "B", { play: { id: playId("B"), videoId: OTHER, fromSeconds: 0 } }),
+  );
+  expect(again.calls.some((call) => call.startsWith("play "))).toBe(true);
+  clock.advance(44_999);
+  expect(again.reports).toEqual([]);
+  clock.advance(1);
+  expect(again.reports).toEqual([
+    { type: "failed", play: playId("B"), why: "The song took too long to start" },
+  ]);
+});
+
+test("a broken file counts as never asked", async () => {
+  const folder = await askedFolder();
+  await writeFile(join(folder, "asked.json"), "not json");
+  const clock = new Clock();
+  const again = askedSpeaker(folder, clock);
+  again.speaker.obey(command(1, "A"));
+  expect(again.calls.some((call) => call.startsWith("play "))).toBe(true);
+  clock.advance(44_999);
+  expect(again.reports).toEqual([]);
+  clock.advance(1);
+  expect(again.reports).toEqual([
+    { type: "failed", play: playId("A"), why: "The song took too long to start" },
+  ]);
+});
+
+test("a clock set back does not fail a song", async () => {
+  const folder = await askedFolder();
+  await writeFile(join(folder, "asked.json"), JSON.stringify({ play: "A", at: 50_000 }));
+  const clock = new Clock();
+  const again = askedSpeaker(folder, clock);
+  again.speaker.obey(command(1, "A"));
+  expect(again.calls.some((call) => call.startsWith("play "))).toBe(true);
+  clock.advance(44_999);
+  expect(again.reports).toEqual([]);
+});
+
+test("a song asked for while paused counts the same way", async () => {
+  const folder = await askedFolder();
+  const clock = new Clock();
+  askedSpeaker(folder, clock).speaker.obey(command(1, "A", { isPaused: true }));
+  clock.advance(20_000);
+  const again = askedSpeaker(folder, clock);
+  again.speaker.obey(command(1, "A", { isPaused: true }));
+  expect(again.calls.some((call) => call.startsWith("play "))).toBe(true);
+  clock.advance(24_999);
+  expect(again.reports).toEqual([]);
+  clock.advance(1);
+  expect(again.reports).toEqual([
+    { type: "failed", play: playId("A"), why: "The song took too long to start" },
+  ]);
+});
+
+test("a failure does not forget the song", async () => {
+  const folder = await askedFolder();
+  const clock = new Clock();
+  const first = askedSpeaker(folder, clock);
+  first.speaker.obey(command(1, "A"));
+  first.speaker.hear({
+    type: "failed",
+    play: playId("A"),
+    why: "This song is not available",
+  });
+  clock.advance(20_000);
+  const again = askedSpeaker(folder, clock);
+  again.speaker.obey(command(1, "A"));
+  expect(again.calls.some((call) => call.startsWith("play "))).toBe(true);
+  clock.advance(24_999);
+  expect(again.reports).toEqual([]);
+  clock.advance(1);
+  expect(again.reports).toEqual([
+    { type: "failed", play: playId("A"), why: "The song took too long to start" },
   ]);
 });

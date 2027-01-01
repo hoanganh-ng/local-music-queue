@@ -2,6 +2,7 @@ import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { AskedSong } from "./asked-song.ts";
 import { type CloudState, connect, type PlayerHandle } from "./cloud-connection.ts";
 import { loadSecret } from "./identity.ts";
 import { DEFAULT_LIMITS, type PlayerLimits, Session } from "./session.ts";
@@ -41,12 +42,16 @@ export async function startPlayer(
   let hear: (event: SoundEvent) => void = () => undefined;
   const server = await startSoundServer((event) => hear(event));
   let cloud: CloudState = { type: "connecting" };
+  let told: PlayerState | null = null;
   const tell = () => {
     const pageReady = server.page().isReady;
-    options.onState?.({
+    const state: PlayerState = {
       isReady: pageReady && (cloud.type === "pairing" || cloud.type === "paired"),
       cloud,
-    });
+    };
+    if (told !== null && JSON.stringify(told) === JSON.stringify(state)) return;
+    told = state;
+    options.onState?.(state);
   };
   const session = new Session({
     home,
@@ -70,6 +75,7 @@ export async function startPlayer(
         ytDlp,
         print,
         session,
+        asked: new AskedSong(folder),
         onState: (state) => {
           cloud = state;
           tell();
@@ -94,12 +100,14 @@ function connectCloud(deps: {
   ytDlp: string;
   print: (text: string) => void;
   session: Session;
+  asked: AskedSong;
   onState: (state: CloudState) => void;
 }): PlayerHandle {
   const player = connect({
     address: deps.address,
     secret: deps.secret,
     sound: deps.server.sound,
+    asked: deps.asked,
     lookUp: (videoId) => lookUpVideo(runProgram(deps.ytDlp), videoId),
     search: (text) => searchVideos(runProgram(deps.ytDlp), text),
     findMix: (seed) => findMix(runProgram(deps.ytDlp), seed),

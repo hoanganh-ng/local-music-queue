@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, unlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -442,6 +442,100 @@ test("onState is told at the start, from the page now, and not ready before the 
   await player.stop();
   expect(states.at(-1)?.isReady).toBe(false);
   expect(browserUpWhenEnded).toBe(true);
+});
+
+test("a recovery between two looks is told", async () => {
+  server = await startStandIn();
+  const home = await homeWithYtDlp();
+  const argsFile = join(home, "args.json");
+  const isReadyFile = join(home, "ready");
+  const silentFile = join(home, "silent");
+  await writeFile(isReadyFile, "ready");
+  const browser = await writeStandInBrowser(home, {
+    argsFile,
+    openPage: true,
+    isReadyFile,
+    silentFile,
+  });
+  const states: { isReady: boolean; cloud: { type: string } }[] = [];
+  const player = await startPlayer({
+    home,
+    address: server.address,
+    browser,
+    print: () => undefined,
+    exit: () => undefined,
+    limits: { ...limits, pageMs: 5_000 },
+    onState: (state) => {
+      states.push(state);
+    },
+  });
+  stops.push(() => player.stop());
+  await until(() => (server?.sockets.length ?? 0) === 1);
+  const socket = server.sockets[0];
+  if (socket === undefined) throw new Error("No socket");
+  await writeFile(silentFile, "silent");
+  const address = player.pageAddress();
+  if (address === null) throw new Error("No page");
+  // Replacement makes the page unready; waiting then publishes paired and not ready.
+  const replacement = await fetch(`${address}events`);
+  expect(replacement.ok).toBe(true);
+  socket.send(JSON.stringify({ type: "waiting" }));
+  await until(() => {
+    const last = states.at(-1);
+    return last !== undefined && last.cloud.type === "paired" && last.isReady === false;
+  });
+  for (let posted = 0; posted < 6; posted++) {
+    const answered = await fetch(`${address}report`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "alive", isReady: true }),
+    });
+    expect(answered.ok).toBe(true);
+  }
+  await until(() => states.at(-1)?.isReady === true);
+  expect(states.at(-1)).toEqual({ isReady: true, cloud: { type: "paired" } });
+  await replacement.body?.cancel();
+  await player.stop();
+  await rm(home, { recursive: true, force: true });
+});
+
+test("stopping from paired and ready tells not ready while the browser still runs", async () => {
+  server = await startStandIn();
+  const home = await homeWithYtDlp();
+  const argsFile = join(home, "args.json");
+  const browser = await writeStandInBrowser(home, { argsFile, openPage: true });
+  const states: { isReady: boolean; cloud: { type: string } }[] = [];
+  let browserPid: () => number | null = () => null;
+  let sawFalseWhileBrowserUp = false;
+  const player = await startPlayer({
+    home,
+    address: server.address,
+    browser,
+    print: () => undefined,
+    exit: () => undefined,
+    limits,
+    onState: (state) => {
+      states.push(state);
+      if (!state.isReady && browserPid() !== null && states.some((seen) => seen.isReady)) {
+        sawFalseWhileBrowserUp = true;
+      }
+    },
+  });
+  browserPid = () => player.browserPid();
+  stops.push(() => player.stop());
+  await until(() => (server?.sockets.length ?? 0) === 1);
+  const socket = server.sockets[0];
+  if (socket === undefined) throw new Error("No socket");
+  socket.send(JSON.stringify({ type: "waiting" }));
+  await until(() => states.some((state) => state.isReady && state.cloud.type === "paired"));
+  expect(states.at(-1)).toEqual({ isReady: true, cloud: { type: "paired" } });
+  const pid = player.browserPid();
+  expect(pid).not.toBeNull();
+  await player.stop();
+  expect(states.at(-1)?.isReady).toBe(false);
+  expect(sawFalseWhileBrowserUp).toBe(true);
+  if (pid !== null) expect(isRunning(pid)).toBe(false);
+  await rm(home, { recursive: true, force: true });
 });
 
 test("each reason ends with its own code", { timeout: 20_000 }, async () => {
