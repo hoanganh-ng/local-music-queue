@@ -279,4 +279,4 @@ test("a move that is more down than sideways is a scroll", () => {});
 
 ## Who builds
 
-Task 1 goes to Grok, tasks 2 to 5 to Claude Sonnet. Claude Opus coordinates, reviews each task, commits, and does Task 6. The Product Owner merges and decides on deploying.
+Task 1 goes to Grok, tasks 2 to 5 to Claude Sonnet. Codex reviews each task. Claude Opus coordinates, commits, and does Task 6. The Product Owner merges and decides on deploying.
