@@ -1,0 +1,19 @@
+# mueue.service
+[Unit]
+Description=Mueue player
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart="%h/.local/share/local-music-queue/current/node" "%h/.local/share/local-music-queue/current/program.js" run
+Restart=on-failure
+RestartSec=5
+RestartSteps=5
+RestartMaxDelaySec=60
+RestartPreventExitStatus=20 21 22 23
+RuntimeDirectory=mueue
+RuntimeDirectoryMode=0700
+KillMode=mixed
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

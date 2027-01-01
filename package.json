@@ -14,6 +14,8 @@
     "test": "vitest run",
     "fix": "biome check --write",
     "player": "node apps/player/src/development.ts",
+    "build:player": "node apps/player/release/build-release.ts",
+    "release:player": "pnpm check && pnpm build:player && node apps/player/release/publish-release.ts",
     "build:web": "pnpm --filter @lmq/web build",
     "dev": "pnpm build:web && pnpm --filter @lmq/cloud dev",
     "deploy:cloud": "pnpm check && pnpm build:web && pnpm --filter @lmq/cloud deploy:cloud"

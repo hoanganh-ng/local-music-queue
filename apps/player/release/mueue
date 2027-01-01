@@ -1,0 +1,10 @@
+#!/bin/sh
+# mueue: copied to ~/.local/bin by the first installation
+[ "$(id -u)" -ne 0 ] || { echo "Run this as yourself, not as root."; exit 1; }
+current="$HOME/.local/share/local-music-queue/current"
+case "${1:-status}" in
+  status) ;;
+  *) exec 9>"${XDG_RUNTIME_DIR:?}/mueue.lock"
+     flock -n 9 || { echo "An update is running. Try again in a minute."; exit 1; } ;;
+esac
+exec "$current/node" "$current/program.js" owner "$@"

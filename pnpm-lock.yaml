@@ -57,6 +57,10 @@ importers:
       valibot:
         specifier: 1.6.0
         version: 1.6.0(typescript@7.1.2)
+    devDependencies:
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
 
   apps/web:
     dependencies:
