@@ -145,7 +145,8 @@ button.side[aria-disabled="true"] {
 }
 
 /* The white field's ring, because the usual one is faint on the dark side. */
-.now :is(h1, .side):focus-visible {
+.now h1:focus-visible,
+:is(.now, .voting) .side:focus-visible {
   outline-color: var(--white-field-focus);
 }
 
@@ -161,6 +162,22 @@ button.side[aria-disabled="true"] {
   gap: var(--gap-16);
   align-items: center;
   margin-bottom: var(--gap-16);
+}
+
+/* The row is as high as its words, so that none reaches the progress. */
+.now.is-voting > .playing,
+.now.is-voting .song-top {
+  flex: none;
+}
+
+/* A wide window does not scroll this side, so the credit is bounded. */
+@media (min-width: 861px) {
+  .now.is-voting .what p {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
 }
 
 .now.is-voting .pic {
@@ -187,7 +204,11 @@ button.side[aria-disabled="true"] {
 /* A short laptop screen, as in room.css: the vote and every control stay in view. */
 @media (min-width: 861px) and (max-height: 760px) {
   .now.is-voting .song-top {
-    margin-bottom: 8px;
+    margin-bottom: var(--gap-8);
+  }
+
+  .now.is-voting .what p {
+    -webkit-line-clamp: 1;
   }
 
   .now.is-voting .controls .btn {
@@ -230,44 +251,39 @@ button.side[aria-disabled="true"] {
   }
 }
 
-/* On a phone the vote stands just above the field. */
+/* On a phone the vote is a row of its own, between what scrolls and the field. */
 @media (max-width: 860px) {
-  .room {
-    /* The vote's own height with a little air, which is no gap of the scale. */
-    --vote-space: 232px;
-  }
-
   .now.is-voting .song-top {
     grid-template-columns: 110px minmax(0, 1fr);
     gap: var(--gap-12);
-    margin-bottom: var(--gap-12);
+    margin-bottom: 0;
   }
 
   .now.is-voting h1 {
     font-size: 23px;
   }
 
-  /* Fixed, so that the controls are not drawn anew. Above the field's row, which is 82px. */
-  .now > .vote {
-    position: fixed;
-    right: 8px;
-    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
-    left: 8px;
-    z-index: 20;
-    width: auto;
-    max-width: none;
-    margin-block: 0;
-    padding: var(--gap-12) var(--gap-16);
+  /* At most half of what is between header and field, whose row is 82px, so that the controls
+     above can always be scrolled into view. It scrolls inside itself if it needs more. */
+  .voting {
+    flex: none;
+    max-height: calc((100% - 82px - env(safe-area-inset-bottom, 0px)) / 2);
+    margin: var(--gap-8) var(--gap-8) 0;
+    overflow: auto;
     border-radius: 28px;
     background: var(--side);
-    box-shadow:
-      0 0 0 2px var(--track),
-      0 -8px 50px var(--lift);
+    color: var(--white-field);
   }
 
-  /* Away while results are open, which need the height. */
-  .is-finding .now > .vote {
+  /* Without a vote it takes no room, and while results are open they need the height. */
+  .voting:empty,
+  .is-finding .voting {
     display: none;
+  }
+
+  .voting .vote {
+    margin: 0;
+    padding: var(--gap-12) var(--gap-16);
   }
 
   .vote h2 {
@@ -291,14 +307,7 @@ button.side[aria-disabled="true"] {
 
   .vote p {
     margin-top: var(--gap-8);
-  }
-
-  /* The queue and a focused row can be scrolled clear of the vote. */
-  .room:has(.vote) .list {
-    padding-bottom: var(--vote-space);
-  }
-
-  .room:has(.vote) .halves {
-    scroll-padding-bottom: var(--vote-space);
+    color: var(--on-side-soft);
+    font-size: 15px;
   }
 }

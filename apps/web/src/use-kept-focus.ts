@@ -46,18 +46,23 @@ function heldIn(section: HTMLElement | null): Held | null {
  * The same for the music side, where controls go when a vote or a song starts or ends. The focus
  * goes to the person's own side of a vote that has just opened, else to the heading.
  */
-export function useMusicFocus() {
+export function useMusicFocus(apart: preact.RefObject<HTMLElement | null>) {
   const side = useRef<HTMLElement>(null);
+  // A phone's running vote stands apart from the rest of the side.
+  const areas = () => [side.current, apart.current];
   // Read while drawing, when the control is still there.
   const active = document.activeElement;
-  const held = active && side.current?.contains(active) ? active : null;
+  const held = active && areas().some((area) => area?.contains(active)) ? active : null;
   const preventScroll = held !== null && !isRinged(held);
 
   useLayoutEffect(() => {
     const now = document.activeElement;
     // A focus that something else has taken meanwhile is left there.
     if (held === null || held.isConnected || (now && now !== document.body && now !== held)) return;
-    const own = side.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    const pressed = areas().map((area) =>
+      area?.querySelector<HTMLElement>('[aria-pressed="true"]'),
+    );
+    const own = pressed.find(Boolean);
     const target = own ?? side.current?.querySelector<HTMLElement>("h1");
     target?.focus({ preventScroll });
   });

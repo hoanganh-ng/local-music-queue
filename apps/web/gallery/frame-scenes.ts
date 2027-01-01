@@ -5,11 +5,12 @@ type Room = {
   scene: (id: string, name: string, view: object, more?: Partial<Scene>) => Scene;
   guest: object;
   owner: object;
-  controlling: (view: never) => NonNullable<Scene["heard"]>;
+  /** The owner's page as one that can be worked, for the scene with the sound open. */
+  heard: NonNullable<Scene["heard"]>;
 };
 
 /** What stands around the song and the queue: the dock, the menu, their dialogs and the sound. */
-export function frameScenes({ scene, guest, owner, controlling }: Room): readonly Scene[] {
+export function frameScenes({ scene, guest, owner, heard }: Room): readonly Scene[] {
   return [
     scene("room-ending", "Room, ending", owner, { press: "End room" }),
     scene("room-invite", "Room, invite", guest, { press: "Invite" }),
@@ -27,7 +28,7 @@ export function frameScenes({ scene, guest, owner, controlling }: Room): readonl
       after: ["End room"],
     }),
     scene("room-sound", "Room, sound open, owner", owner, {
-      heard: controlling(owner as never),
+      heard,
       press: "Volume",
     }),
   ];

@@ -1,8 +1,8 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import type { Environment } from "./environment.ts";
 import { Icon } from "./icon.tsx";
 import type { RoomConnection } from "./room-connection.ts";
-import { useDismissal } from "./use-dismissal.ts";
+import { useSoundBox } from "./use-sound-box.ts";
 
 // A held arrow key makes a change at every step, and the room needs only the last one.
 const restMs = 300;
@@ -16,12 +16,16 @@ type Props = {
 
 export function Volume({ connection, volume, isAway, later }: Props) {
   const { shown, isMoving, move, choose, letGo } = useOwnValue(connection, volume, later);
-  const { box, opener, slider, isOpen, toggle, isHeld, hold } = useSoundBox();
+  const { box, opener, slider, isOpen, isHeld, boxProps, buttonProps, hold } = useSoundBox();
   // A move that began before the connection was lost is still the person's wish.
   const isRefused = () => isAway && !isMoving();
   return (
     <div class="sound">
-      <div class={`sound-box${isOpen ? " is-open" : ""}${isHeld ? " is-held" : ""}`} ref={box}>
+      <div
+        class={`sound-box${isOpen ? " is-open" : ""}${isHeld ? " is-held" : ""}`}
+        ref={box}
+        {...boxProps}
+      >
         <button
           type="button"
           class="btn speaker"
@@ -29,7 +33,7 @@ export function Volume({ connection, volume, isAway, later }: Props) {
           title="Volume"
           aria-expanded={isOpen}
           ref={opener}
-          onClick={toggle}
+          {...buttonProps}
         >
           <Icon name="sound" />
         </button>
@@ -58,36 +62,6 @@ export function Volume({ connection, volume, isAway, later }: Props) {
       </div>
     </div>
   );
-}
-
-/**
- * Where there is no room for the slider beside pause, and on a touch screen, a press opens it.
- * Under a mouse or with the keyboard's focus a wide window's style sheet does.
- */
-function useSoundBox() {
-  const box = useRef<HTMLDivElement>(null);
-  const opener = useRef<HTMLButtonElement>(null);
-  const slider = useRef<HTMLInputElement>(null);
-  const [isOpen, setOpen] = useState(false);
-  // While the slider is dragged, also when the mouse has left it.
-  const [isHeld, setHeld] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
-  useDismissal({ isOpen, area: box, opener, close });
-  useLayoutEffect(() => {
-    if (isOpen) slider.current?.focus();
-  }, [isOpen]);
-  const hold = () => {
-    setHeld(true);
-    const release = () => {
-      setHeld(false);
-      window.removeEventListener("pointerup", release);
-      window.removeEventListener("pointercancel", release);
-    };
-    window.addEventListener("pointerup", release);
-    window.addEventListener("pointercancel", release);
-  };
-  const toggle = () => setOpen(!isOpen);
-  return { box, opener, slider, isOpen, toggle, isHeld, hold };
 }
 
 /** The person's own value, from the first move until the room has answered it. */

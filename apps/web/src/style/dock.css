@@ -114,20 +114,22 @@
   }
 }
 
-.dock:has(:focus-visible) {
+/* Open with the keyboard's focus inside. It stays so through a press, which takes the ring away
+   before the click: else a button would shrink from under the finger. */
+.dock:is(:has(:focus-visible), :focus-within:active) {
   width: 212px;
   box-shadow: 0 18px 60px var(--lift);
 }
 
-.dock:has(:focus-visible) .btn span {
+.dock:is(:has(:focus-visible), :focus-within:active) .btn span {
   opacity: 1;
 }
 
-.dock:has(:focus-visible) .part {
+.dock:is(:has(:focus-visible), :focus-within:active) .part {
   grid-template-columns: 1fr;
 }
 
-.dock:has(:focus-visible) .word .note {
+.dock:is(:has(:focus-visible), :focus-within:active) .word .note {
   width: 0.556em;
   height: 0.555em;
   margin: 0 0.05em 0 0.035em;

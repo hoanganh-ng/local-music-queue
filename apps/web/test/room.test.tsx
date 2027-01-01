@@ -2009,15 +2009,18 @@ test("on a phone the header is set aside while results are open", async () => {
   await until(() => header(page)?.closest<HTMLElement>(".frame")?.inert === false);
 });
 
-test.each([390, 1366])("the room is named once on the page, at %i wide", async (width) => {
-  resize(width);
-  const { page, socket } = await room();
-  const times = () => page.text().split("ABCDEF").length - 1;
-  expect(times()).toBe(1);
-  show(socket, { current: play() });
-  await until(() => heading(page) === "Now Song");
-  expect(times()).toBe(1);
-  expect(one(page, ".room-name")?.textContent).toBe(width > 860 ? "Room ABCDEF" : undefined);
+test("the room is named once on the page, at both sizes, with and without a song", async () => {
+  for (const width of [390, 1366]) {
+    resize(width);
+    const { page, socket } = await room();
+    const times = () => page.text().split("ABCDEF").length - 1;
+    expect(times()).toBe(1);
+    show(socket, { current: play() });
+    await until(() => heading(page) === "Now Song");
+    expect(times()).toBe(1);
+    expect(one(page, ".room-name")?.textContent).toBe(width > 860 ? "Room ABCDEF" : undefined);
+    page.root.remove();
+  }
 });
 
 const volumeBox = (page: Tab) => one(page, ".sound-box");
@@ -2053,23 +2056,160 @@ test("the sound opens with a press where there is little room, sends the volume 
   expect(socket.actions).toHaveLength(1);
 });
 
+const isSaidOpen = (page: Tab) => opener(page).getAttribute("aria-expanded") === "true";
+const point = (on: Element | null, type: string, pointerType = "mouse") =>
+  on?.dispatchEvent(new PointerEvent(type, { pointerType }));
+
 test("a dragged slider stays held until it is let go, wherever that is", async () => {
+  resize(1366);
   const { page } = await room({ ...hosting, current: play() });
   const held = () => volumeBox(page)?.classList.contains("is-held");
+  point(volumeBox(page), "pointerenter");
+  await until(() => isLoud(page));
   slider(page)?.dispatchEvent(new Event("pointerdown", { bubbles: true }));
   await until(() => held() === true);
+  point(volumeBox(page), "pointerleave");
+  expect(isLoud(page) && isSaidOpen(page)).toBe(true);
   window.dispatchEvent(new Event("pointerup"));
-  await until(() => held() === false);
+  await until(() => held() === false && !isLoud(page) && !isSaidOpen(page));
 });
 
 test("on a laptop the slider can be reached and changed with the keyboard alone", async () => {
+  resize(1366);
   const { page, socket } = await room({ ...hosting, current: play(), volume: 80 });
   expect(controlNames(page)).toEqual(["Volume", "Volume", "Pause", "Skip"]);
+  expect(isSaidOpen(page)).toBe(false);
+  opener(page).focus();
+  await until(() => isLoud(page) && isSaidOpen(page));
   expect(slider(page)?.tabIndex).toBeGreaterThanOrEqual(0);
   slider(page)?.focus();
   slide(page, 75);
   page.clock.advance(300);
   expect(socket.actions).toMatchObject([{ type: "set-volume", percent: 75 }]);
+  // Focus inside keeps it open, also through Escape, and through a window made narrow.
+  pressEscape();
+  resize(1000);
+  await until(() => document.activeElement === opener(page));
+  expect(isLoud(page) && isSaidOpen(page)).toBe(true);
+  // Escape closes a narrow window's, and the window made wide again shows what the focus opens.
+  pressEscape();
+  await until(() => !isLoud(page));
+  resize(1366);
+  await until(() => isLoud(page) && isSaidOpen(page));
+  field(page)?.focus();
+  await until(() => !isLoud(page) && !isSaidOpen(page));
+});
+
+test("on a laptop what is said of the sound is what is seen of it, under a mouse and a finger", async () => {
+  resize(1366);
+  const { page } = await room({ ...hosting, current: play() });
+  point(volumeBox(page), "pointerenter");
+  await until(() => isLoud(page) && isSaidOpen(page));
+  // A mouse that only points takes no focus.
+  expect(document.activeElement).toBe(document.body);
+  point(volumeBox(page), "pointerleave");
+  await until(() => !isLoud(page) && !isSaidOpen(page));
+  // A tap opens it, and a press elsewhere closes it.
+  point(volumeBox(page), "pointerenter", "touch");
+  point(opener(page), "pointerdown", "touch");
+  opener(page).dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+  await until(() => isLoud(page) && isSaidOpen(page));
+  // A finger on the page takes the focus away first. These tests' focus always has a ring.
+  (document.activeElement as HTMLElement).blur();
+  one(page, "h1")?.click();
+  await until(() => !isLoud(page) && !isSaidOpen(page));
+});
+
+const isInert = (element: Element | null | undefined) => {
+  for (let each = element as HTMLElement | null; each; each = each.parentElement) {
+    if (each.inert) return true;
+  }
+  return false;
+};
+
+test("on a phone what the results cover is inert, and the focus goes to the field first", async () => {
+  const { page, socket } = await room({ ...hosting, current: play() });
+  await found(page, socket);
+  const pause = () => named(page, "Pause") as HTMLElement;
+  expect(isInert(pause())).toBe(false);
+  pause().focus();
+  resize(390);
+  await until(() => isInert(pause()));
+  expect(document.activeElement).toBe(field(page));
+  for (const each of [header(page), pause(), opener(page), list(page)]) {
+    expect(isInert(each)).toBe(true);
+  }
+  expect(isInert(field(page))).toBe(false);
+  // Tab does not stop at the part that scrolls either, all of it being covered.
+  expect(one(page, ".halves")?.getAttribute("tabindex")).toBe("-1");
+  resize(1024);
+  await until(() => !isInert(pause()));
+  expect(isInert(list(page))).toBe(true);
+});
+
+const voteRoom = { current: play(), vote: vote(), actions: ["search", "add-song", "vote"] };
+
+test("on a phone the running vote stands between what scrolls and the field", async () => {
+  // Starts wide: the tests' window does not report a first change from narrow.
+  const { page, socket } = await room(voteRoom);
+  const running = () => one(page, ".vote");
+  expect(running()?.closest(".now")).not.toBeNull();
+  resize(390);
+  await until(() => header(page) !== null && running()?.closest(".now, .halves") === null);
+  expect(running()?.parentElement?.previousElementSibling?.className).toBe("halves");
+  expect(page.root.querySelectorAll(".vote")).toHaveLength(1);
+  resize(1024);
+  await until(() => running()?.closest(".now") != null);
+  expect(page.root.querySelectorAll(".vote")).toHaveLength(1);
+  show(socket, { current: play() });
+  await until(() => running() === null);
+});
+
+test("the focus in a vote moves to the same choice when the width changes", async () => {
+  const { page } = await room(voteRoom);
+  for (const [width, choice] of [
+    [390, "Keep"],
+    [1024, "Skip"],
+  ] as const) {
+    const before = block(page, choice);
+    before?.focus();
+    resize(width);
+    await until(() => block(page, choice) !== before);
+    await until(() => document.activeElement === block(page, choice));
+  }
+});
+
+test("a focus in the vote goes to the field when the width puts results over it", async () => {
+  const { page, socket } = await room(voteRoom);
+  await found(page, socket);
+  expect(isInert(block(page, "Skip"))).toBe(false);
+  block(page, "Skip")?.focus();
+  resize(800);
+  await until(() => document.activeElement === field(page));
+});
+
+test("on a phone a vote that opens and ends hands the focus on, and the owner's stays", async () => {
+  resize(390);
+  const { page, socket } = await room({ current: play(), actions: ["vote"] });
+  offer(page)?.focus();
+  offer(page)?.click();
+  show(socket, { ...voteRoom, vote: vote({ mine: "skip" }) });
+  await until(() => block(page, "Skip") !== null);
+  await until(() => document.activeElement === block(page, "Skip"));
+  show(socket, { current: play({ title: "Next Song" }) });
+  await until(() => heading(page) === "Next Song");
+  expect(document.activeElement).toBe(one(page, "h1"));
+
+  show(socket, { ...hosting, current: play() });
+  await until(() => named(page, "Pause") !== undefined);
+  const pause = named(page, "Pause");
+  pause?.focus();
+  show(socket, { ...hosting, current: play(), vote: vote() });
+  await until(() => one(page, ".voting .vote") !== null);
+  expect([named(page, "Pause"), document.activeElement]).toEqual([pause, pause]);
+  show(socket, { ...hosting, current: play() });
+  await until(() => one(page, ".vote") === null);
+  expect([named(page, "Pause"), document.activeElement]).toEqual([pause, pause]);
 });
 
 test("turning a tablet changes the parts and keeps the text in the field", async () => {

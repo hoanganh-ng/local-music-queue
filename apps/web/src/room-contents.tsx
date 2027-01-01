@@ -10,8 +10,10 @@ import { QueueList } from "./queue-list.tsx";
 import type { RoomConnection } from "./room-connection.ts";
 import { RoomDialogs } from "./room-dialogs.tsx";
 import { RoomWarnings } from "./room-warnings.tsx";
+import { RunningVote } from "./skip-vote.tsx";
 import { useIsNarrow } from "./use-is-narrow.ts";
 import { useSongColour } from "./use-song-colour.ts";
+import { useVoteFocus } from "./use-vote-focus.ts";
 
 type Props = { connection: RoomConnection; view: RoomView; environment: Environment };
 
@@ -24,7 +26,8 @@ export function RoomContents({ connection, view, environment }: Props) {
   const isCovered = isFinding && isNarrow;
   const list = useSetAside(isFinding, field);
   const frame = useSetAside(isCovered, field);
-  useOutOfVote(isCovered, field);
+  const voting = useRef<HTMLDivElement>(null);
+  useVoteFocus(isNarrow, isCovered, field);
   const bar = { connection, view, copy: environment.copy };
   return (
     <div class={isFinding ? "room is-finding" : "room"}>
@@ -41,18 +44,27 @@ export function RoomContents({ connection, view, environment }: Props) {
             <AddSong connection={connection} view={view} field={field} />
           )}
         </div>
-        <div class="halves">
+        {/* A browser lets Tab reach what only scrolls: not while all of it is covered. */}
+        <div class="halves" tabIndex={isCovered ? -1 : undefined}>
           <RoomWarnings status={connection.state.status} view={view} />
           <CurrentSong
             connection={connection}
             view={view}
             environment={environment}
             isNarrow={isNarrow}
+            isCovered={isCovered}
+            field={field}
+            voting={voting}
           />
           <div class="list" ref={list}>
             <QueueList connection={connection} view={view} />
           </div>
         </div>
+        {isNarrow && (
+          <div class="voting" ref={voting}>
+            <RunningVote connection={connection} view={view} environment={environment} />
+          </div>
+        )}
       </main>
     </div>
   );
@@ -68,11 +80,4 @@ function useSetAside(isAside: boolean, instead: preact.RefObject<HTMLInputElemen
     element.inert = isAside;
   }, [isAside, instead]);
   return area;
-}
-
-/** The same for a vote that goes out of sight. It is part of the song, which stays in use. */
-function useOutOfVote(isAway: boolean, instead: preact.RefObject<HTMLInputElement | null>) {
-  useLayoutEffect(() => {
-    if (isAway && document.activeElement?.closest(".vote")) instead.current?.focus();
-  }, [isAway, instead]);
 }

@@ -42,6 +42,8 @@ body:has(.room) {
 
   .page {
     display: grid;
+    /* The queue's rows are measured against it. */
+    container-type: inline-size;
     grid-template-columns: minmax(340px, 43%) minmax(0, 1fr);
     grid-template-rows: auto auto minmax(0, 1fr);
   }
@@ -70,13 +72,17 @@ body:has(.room) {
     padding: var(--gap-12) var(--gap-24) 0 var(--gap-16);
   }
 
-  /* The scrollbar's room is taken from the padding, so that the rows stay as wide as the field. */
   .list {
     grid-area: 3 / 2;
     margin-top: var(--gap-8);
     overflow: auto;
-    padding: var(--gap-8) var(--gap-12) var(--gap-24) var(--gap-16);
-    scrollbar-gutter: stable;
+    padding: var(--gap-8) 0 var(--gap-24) var(--gap-16);
+  }
+
+  /* The field's width, reckoned from the columns and not from the list: a scrollbar that takes
+     room takes it from the space on the right, and one that lies over the page takes none. */
+  .list > * {
+    width: calc(100cqw - max(340px, 43cqw) - var(--gap-16) - var(--gap-24));
   }
 
   .list::-webkit-scrollbar {
@@ -89,11 +95,9 @@ body:has(.room) {
     background: var(--edge) padding-box;
   }
 
-  /* Without those rules a scrollbar's width is not known, so no room is kept for it. */
+  /* Without those rules a scrollbar keeps its own width, which must fit on the right. */
   @supports not selector(::-webkit-scrollbar) {
     .list {
-      padding-right: var(--gap-24);
-      scrollbar-gutter: auto;
       scrollbar-width: thin;
     }
   }

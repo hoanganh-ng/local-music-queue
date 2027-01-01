@@ -110,36 +110,25 @@
     transition: opacity 0.15s;
   }
 
-  .sound-box:is(:has(:focus-visible), .is-held) {
-    width: min(100%, 230px);
-  }
-
-  .sound-box:is(:has(:focus-visible), .is-held) input {
-    opacity: 1;
-  }
-}
-
-@media (min-width: 1181px) and (hover: hover) {
-  .sound-box:hover {
-    width: min(100%, 230px);
-    background: var(--side-raised-hover);
-    transition-delay: 0.12s;
-  }
-
-  .sound-box:hover input {
-    opacity: 1;
-    transition-delay: 0.2s;
-  }
-}
-
-/* A touch screen has no hover: a tap opens it. */
-@media (min-width: 1181px) and (hover: none) {
+  /* One state says what is open, here and to a screen reader. */
   .sound-box.is-open {
     width: min(100%, 230px);
   }
 
   .sound-box.is-open input {
     opacity: 1;
+  }
+}
+
+/* The short wait keeps a passing mouse from showing it. */
+@media (min-width: 1181px) and (hover: hover) {
+  .sound-box:hover {
+    background: var(--side-raised-hover);
+    transition-delay: 0.12s;
+  }
+
+  .sound-box:hover input {
+    transition-delay: 0.2s;
   }
 }
 

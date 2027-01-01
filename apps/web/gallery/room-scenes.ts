@@ -315,7 +315,7 @@ export const roomScenes: readonly Scene[] = [
   scene("room-failed", "Room, three failures", failed),
   scene("room-failed-owner", "Room, three failures, owner", failedOwner),
   scene("room-long", "Room, long titles", longView),
-  ...frameScenes({ scene, guest, owner, controlling }),
+  ...frameScenes({ scene, guest, owner, heard: controlling(owner) }),
   ...voteScenes,
   ...endingScenes,
 ];
