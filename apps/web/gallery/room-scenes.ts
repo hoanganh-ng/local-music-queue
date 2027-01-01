@@ -131,7 +131,14 @@ const controlling = (view: typeof guest): Heard => {
     else if (sent.type === "cast-vote") {
       const isSkip = sent.choice === "skip";
       shown = { ...shown, vote: vote(isSkip ? 3 : 2, isSkip ? 1 : 2, sent.choice) };
-    } else return arrange(sent);
+    } else {
+      // What is arranged stays arranged in what is shown next.
+      const told = arrange(sent) as { type: string; view?: { waiting?: unknown } }[];
+      const waiting = told.find((each) => each.type === "room")?.view?.waiting;
+      if (waiting === undefined) return told;
+      shown = { ...shown, waiting };
+      return [{ type: "room", view: shown }, ...told.filter((each) => each.type !== "room")];
+    }
     return [
       { type: "room", view: shown },
       { type: "answer", command: sent.command, refused: null },

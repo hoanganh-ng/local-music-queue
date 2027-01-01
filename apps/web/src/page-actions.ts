@@ -65,6 +65,7 @@ export class PageActions {
   #refused: Refusal | null = null;
   #arranged: Arranged = null;
   #due = 0;
+  #asked = 0;
   #cancelTimeout: (() => void) | null = null;
 
   constructor(deps: Deps) {
@@ -73,6 +74,11 @@ export class PageActions {
 
   get pending(): readonly FromPage[] {
     return this.#pending;
+  }
+
+  /** How many actions have been asked for, so that a page can tell that another one was. */
+  get asked(): number {
+    return this.#asked;
   }
 
   get unanswered(): readonly FromPage["type"][] {
@@ -222,6 +228,7 @@ export class PageActions {
     const isAcceptable = parseMessage(FromPage, JSON.stringify(message)) !== null;
     this.#refused = isAcceptable ? null : refusal(message, otherwise);
     this.#arranged = null;
+    this.#asked += 1;
     if (!isAcceptable) return null;
     this.#pending = [...this.#pending, message];
     return message;

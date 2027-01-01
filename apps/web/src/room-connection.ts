@@ -28,6 +28,8 @@ export type RoomState = {
   readonly arranged: Arranged;
   readonly cloudAheadMs: number; // how far the cloud's clock is ahead of this computer's
   readonly unanswered: readonly FromPage["type"][];
+  readonly asked: number; // how many actions this page has asked for
+  readonly who: string | null; // whose name the connection is in
 };
 
 /** One page's connection to its room. It reconnects by itself until the room is gone for it. */
@@ -57,10 +59,13 @@ export class RoomConnection {
   }
 
   get state(): RoomState {
-    const { lookup, refused, arranged, unanswered } = this.#actions;
+    const { lookup, refused, arranged, unanswered, asked } = this.#actions;
     const cloudAheadMs = this.#cloudAheadMs;
     const status = this.#status;
-    return { status, view: this.#view, lookup, refused, arranged, cloudAheadMs, unanswered };
+    const view = this.#view;
+    const who = this.#who;
+    const heard = { lookup, refused, arranged, unanswered, asked };
+    return { status, view, who, cloudAheadMs, ...heard };
   }
 
   onChange(listener: () => void): () => void {

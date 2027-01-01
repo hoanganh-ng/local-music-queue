@@ -3,20 +3,27 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import type { RoomConnection } from "./room-connection.ts";
 import { SongPicture } from "./song-picture.tsx";
 
-type Props = { connection: RoomConnection; view: RoomView; chosen: string };
+type Props = {
+  connection: RoomConnection;
+  view: RoomView;
+  chosen: string;
+  /** Whether results lie over it. */
+  isCovered: boolean;
+};
 
 // The record's width, which the style sheet has too.
 const width = 60;
 
 /**
- * The record that lies on the open tab. It turns while music plays. It stands beside the tabs, in
+ * The record that lies on the open tab. It turns while music plays and it can be seen. It stands beside the tabs, in
  * the same row, and rolls along it.
  */
-export function TabRecord({ connection, view, chosen }: Props) {
+export function TabRecord({ connection, view, chosen, isCovered }: Props) {
   const disc = useRef<HTMLSpanElement>(null);
   useRoll(disc, chosen);
   const { current } = view;
   const isPlaying =
+    !isCovered &&
     current !== null &&
     !current.isStarting &&
     view.pausedBecause === null &&

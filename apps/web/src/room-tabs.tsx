@@ -6,7 +6,13 @@ import type { RoomConnection } from "./room-connection.ts";
 import { TabRecord } from "./tab-record.tsx";
 import { useTabFocus } from "./use-tab-focus.ts";
 
-type Props = { connection: RoomConnection; view: RoomView; isNarrow: boolean };
+type Props = {
+  connection: RoomConnection;
+  view: RoomView;
+  isNarrow: boolean;
+  /** Whether results lie over the tabs and their panels. */
+  isCovered: boolean;
+};
 
 const tabs = [
   { id: "queue", icon: "queue", words: "Queue" },
@@ -19,7 +25,7 @@ type TabId = (typeof tabs)[number]["id"];
  * The queue and the activity behind two tabs. A phone shows the queue alone. The queue stays the
  * same elements at both widths, and behind the other tab it keeps its size, so also its place.
  */
-export function RoomTabs({ connection, view, isNarrow }: Props) {
+export function RoomTabs({ connection, view, isNarrow, isCovered }: Props) {
   // Kept while the window is narrow, so that turning a tablet back finds the same tab.
   const [chosen, setChosen] = useState<TabId>("queue");
   const bar = useRef<HTMLDivElement>(null);
@@ -42,7 +48,7 @@ export function RoomTabs({ connection, view, isNarrow }: Props) {
       {!isNarrow && (
         <div class="tabs" ref={bar}>
           <TabList chosen={chosen} choose={setChosen} queueTab={queueTab} />
-          <TabRecord connection={connection} view={view} chosen={chosen} />
+          <TabRecord connection={connection} view={view} chosen={chosen} isCovered={isCovered} />
           {chosen === "queue" && <WaitingCount {...view.ownWaiting} />}
         </div>
       )}
@@ -51,7 +57,7 @@ export function RoomTabs({ connection, view, isNarrow }: Props) {
           connection={connection}
           view={view}
           hasHeading={isNarrow}
-          isShown={isNarrow || chosen === "queue"}
+          isShown={!isCovered && (isNarrow || chosen === "queue")}
           lastResort={queueTab}
         />
       </div>

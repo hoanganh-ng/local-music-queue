@@ -2385,18 +2385,189 @@ test("a change of width keeps the chosen tab, the queue and the focus", async ()
   await until(() => document.activeElement === queueTab(page));
 });
 
-test("news of a hidden queue waits until the queue is shown", async () => {
-  const { page, socket } = await room({ ...arranging, waiting: three });
+/** An owner who can arrange the queue and also pause, which is an action of another kind. */
+const working = {
+  ...arranging,
+  actions: [...arranging.actions, "control-playback"],
+  current: play(),
+  waiting: three,
+};
+const withoutAlpha = { ...working, waiting: [beta, gamma] };
+const replies = [
+  ["a removal", null, "Removed Alpha."],
+  ["a refusal", "not-waiting", wordsFor("not-waiting")],
+] as const;
+
+async function openTab(page: Tab, name: "queue" | "activity") {
+  (name === "queue" ? queueTab : activityTab)(page).click();
+  await until(() => shownTabs(page).open[0] === name);
+}
+/** What the queue's status comes to hold, each time it changes, and whether it could be heard. */
+function listen(page: Tab) {
+  const status = queueStatus(page) as HTMLElement;
+  const heard: [text: string, isHeard: boolean][] = [];
+  const observer = new MutationObserver(() => {
+    const isHeard = status.closest("[inert]") === null;
+    heard.push([status.textContent ?? "", isHeard]);
+  });
+  observer.observe(status, { childList: true, subtree: true, characterData: true });
+  return heard;
+}
+
+test.each(replies)(
+  "%s that reaches a hidden queue is given once, whatever is done meanwhile",
+  async (_, refused, words) => {
+    const { page, socket } = await room(working);
+    const heard = listen(page);
+    const command = await press(page, socket, "Remove Alpha");
+    await openTab(page, "activity");
+    if (refused === null) show(socket, withoutAlpha);
+    reply(socket, command, refused);
+    await settle();
+    named(page, "Pause")?.click();
+    await settle();
+    expect(said(page)).toBe("");
+    await openTab(page, "queue");
+    await until(() => said(page) === words);
+    await openTab(page, "activity");
+    await openTab(page, "queue");
+    await settle();
+    expect(heard).toEqual([[words, true]]);
+    // Once given, the next action takes it away, as always.
+    reply(socket, socket.actions.at(-1)?.command ?? "");
+    await settle();
+    named(page, "Pause")?.click();
+    await until(() => said(page) === "");
+  },
+);
+
+test.each(replies)(
+  "%s that arrives under results is given after them",
+  async (_, refused, words) => {
+    const { page, socket } = await room(working);
+    const heard = listen(page);
+    const command = await press(page, socket, "Remove Alpha");
+    await found(page, socket);
+    if (refused === null) show(socket, withoutAlpha);
+    reply(socket, command, refused);
+    await settle();
+    expect(said(page)).toBe("");
+    await page.click("Close");
+    await until(() => said(page) === words);
+    await settle();
+    expect(heard).toEqual([[words, true]]);
+  },
+);
+
+test("news under results stays held when the width changes", async () => {
+  const { page, socket } = await room(working);
   const command = await press(page, socket, "Remove Alpha");
-  activityTab(page).click();
-  await until(() => shownTabs(page).open[0] === "activity");
+  await openTab(page, "activity");
+  await found(page, socket);
   reply(socket, command, "not-waiting");
-  show(socket, { ...arranging, waiting: [beta] });
-  await until(() => queue(page).length === 1);
+  resize(390);
+  await until(() => header(page) !== null);
+  await settle();
   expect(said(page)).toBe("");
-  queueTab(page).click();
+  await page.click("Close");
+  await until(() => said(page) === wordsFor("not-waiting"));
+});
+
+test("a move answered before its view is told although something else was done", async () => {
+  const { page, socket } = await room(working);
+  const command = await press(page, socket, "Move Gamma up");
+  reply(socket, command);
+  await settle();
+  named(page, "Pause")?.click();
+  await settle();
+  show(socket, { ...working, waiting: [alpha, gamma, beta] });
+  await until(() => said(page) === "Gamma, now 2nd in line.");
+});
+
+test("a confirmation does not take the place of a refusal that waits", async () => {
+  const { page, socket } = await room(working);
+  const first = await press(page, socket, "Remove Alpha");
+  const second = await press(page, socket, "Remove Beta");
+  await openTab(page, "activity");
+  reply(socket, first, "forbidden");
+  await settle();
+  show(socket, { ...working, waiting: [alpha, gamma] });
+  reply(socket, second);
+  await settle();
+  await openTab(page, "queue");
   await until(() => said(page) !== "");
-  expect(said(page)).toBe(wordsFor("not-waiting"));
+  await settle();
+  expect(said(page)).toBe(wordsFor("forbidden"));
+});
+
+test("a newer refusal takes the place of news that waits", async () => {
+  const { page, socket } = await room(working);
+  const first = await press(page, socket, "Remove Alpha");
+  const second = await press(page, socket, "Remove Beta");
+  await openTab(page, "activity");
+  show(socket, withoutAlpha);
+  reply(socket, first);
+  await settle();
+  reply(socket, second, "forbidden");
+  await settle();
+  await openTab(page, "queue");
+  await until(() => said(page) !== "");
+  await settle();
+  expect(said(page)).toBe(wordsFor("forbidden"));
+});
+
+test("news that waits is dropped when the connection is in another name", async () => {
+  const { page, socket } = await room(working);
+  const command = await press(page, socket, "Remove Alpha");
+  await openTab(page, "activity");
+  reply(socket, command, "not-waiting");
+  await settle();
+  socket.drop();
+  page.clock.advance(1_000);
+  const again = await page.socket(2);
+  again.accept("person-2", roomView(working));
+  await settle();
+  await openTab(page, "queue");
+  await settle();
+  expect(said(page)).toBe("");
+});
+
+test("the record rests while results lie over it", async () => {
+  const { page, socket } = await room({ current: play() });
+  expect(isTurning(page)).toBe(true);
+  await found(page, socket);
+  await until(() => isTurning(page) === false);
+  await page.click("Close");
+  await until(() => isTurning(page) === true);
+});
+
+test.each([
+  ["the keyboard's focus is brought into view", true],
+  ["a pointer's user is not scrolled", false],
+])("after a change of width %s", async (_, isRinged) => {
+  const { page } = await room(working);
+  const seen: (string | null)[] = [];
+  vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    seen.push(this.getAttribute("aria-label") ?? this.textContent);
+  });
+  const matches = Element.prototype.matches;
+  vi.spyOn(HTMLElement.prototype, "matches").mockImplementation(function (
+    this: HTMLElement,
+    selector: string,
+  ) {
+    return selector === ":focus-visible" ? isRinged : matches.call(this, selector);
+  });
+  named(page, "Move Beta down")?.focus();
+  resize(800);
+  await until(() => header(page) !== null);
+  await settle();
+  expect(seen).toEqual(isRinged ? ["Move Beta down"] : []);
+  resize(1024);
+  await until(() => header(page) === null);
+  await settle();
+  expect(seen).toEqual(isRinged ? ["Move Beta down", "Move Beta down"] : []);
 });
 
 test("the record stays upright where motion is reduced", async () => {
