@@ -1,5 +1,5 @@
 // Types are checked by tsconfig.page.json, which has the DOM library.
-import { SoundPage } from "./sound-page-rules.js";
+import { PageLife, SoundPage } from "./sound-page-rules.js";
 
 /**
  * @typedef {{
@@ -42,6 +42,8 @@ function send(event) {
   }).catch(() => undefined);
 }
 
+const life = new PageLife({ later }, send, () => location.reload());
+
 function ready() {
   const api = /** @type {{ YT?: YoutubeApi }} */ (globalThis).YT;
   if (api === undefined) return;
@@ -51,6 +53,7 @@ function ready() {
     playerVars: { autoplay: 1, origin: location.origin },
     events: {
       onReady: () => {
+        life.ready();
         page = new SoundPage(player, { later }, send);
         for (const call of pending.splice(0)) page.obey(/** @type {never} */ (call));
       },
@@ -66,9 +69,6 @@ function ready() {
 // Added here, because it must not be ready before the line above, and may fail to load.
 const youtube = document.createElement("script");
 youtube.src = "https://www.youtube.com/iframe_api";
-youtube.onerror = () => {
-  later(5_000, () => location.reload());
-};
 document.head.append(youtube);
 
 const stream = new EventSource(`${folder()}events`);
@@ -77,6 +77,7 @@ let cancelGone = null;
 stream.onopen = () => {
   cancelGone?.();
   cancelGone = null;
+  life.connected();
 };
 // The player program has died. Nobody else could stop the music, or close this window.
 stream.onerror = () => {
@@ -89,6 +90,7 @@ stream.onmessage = (message) => {
     return;
   }
   if (call.call === "leave") {
+    life.left();
     stream.close();
     call = { call: "stop" };
   }

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { SoundPage } from "../src/sound-page-rules.js";
+import { PageLife, SoundPage } from "../src/sound-page-rules.js";
 import { Clock } from "./clock.ts";
 
 type Call = [string, ...unknown[]];
@@ -235,4 +235,73 @@ test("a song that starts where it should is not moved", () => {
   setTime(237.4);
   page.stateChanged(1);
   expect(calls.some(([name]) => name === "seek")).toBe(false);
+});
+
+function lifeStandIn() {
+  const clock = new Clock();
+  const reports: unknown[] = [];
+  let reloads = 0;
+  const life = new PageLife(
+    clock,
+    (event) => {
+      reports.push(event);
+    },
+    () => {
+      reloads += 1;
+    },
+  );
+  return {
+    clock,
+    reports,
+    life,
+    reloads: () => reloads,
+  };
+}
+
+test("a page says it is alive at once and every 5 seconds", () => {
+  const { life, clock, reports } = lifeStandIn();
+  life.connected();
+  expect(reports).toEqual([{ type: "alive", isReady: false }]);
+  clock.advance(5_000);
+  expect(reports).toEqual([
+    { type: "alive", isReady: false },
+    { type: "alive", isReady: false },
+  ]);
+  clock.advance(5_000);
+  expect(reports).toHaveLength(3);
+});
+
+test("it says it is ready once YouTube's player is", () => {
+  const { life, reports } = lifeStandIn();
+  life.connected();
+  expect(reports.at(-1)).toEqual({ type: "alive", isReady: false });
+  life.ready();
+  expect(reports.at(-1)).toEqual({ type: "alive", isReady: true });
+});
+
+test("without YouTube's player it loads again after 30 seconds", () => {
+  const { life, clock, reloads } = lifeStandIn();
+  life.connected();
+  clock.advance(29_999);
+  expect(reloads()).toBe(0);
+  clock.advance(1);
+  expect(reloads()).toBe(1);
+});
+
+test("once ready it never loads again", () => {
+  const { life, clock, reloads } = lifeStandIn();
+  life.connected();
+  life.ready();
+  clock.advance(30_000);
+  expect(reloads()).toBe(0);
+});
+
+test("a page that was told to leave is silent", () => {
+  const { life, clock, reports, reloads } = lifeStandIn();
+  life.connected();
+  reports.length = 0;
+  life.left();
+  clock.advance(30_000);
+  expect(reports).toEqual([]);
+  expect(reloads()).toBe(0);
 });

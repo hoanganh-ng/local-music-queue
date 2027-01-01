@@ -25,6 +25,9 @@ export type PlayerHandle = {
   stop(): void;
 };
 
+export type CloudState =
+  { type: "connecting" } | { type: "pairing"; code: string } | { type: "paired" };
+
 export function connect(deps: {
   address: string;
   secret: string;
@@ -37,7 +40,7 @@ export function connect(deps: {
   random: () => number;
   print: (text: string) => void;
   exit: (message: string) => void;
-  onReady?: () => void;
+  onState?: (state: CloudState) => void;
 }): PlayerHandle {
   const player = new CloudConnection(deps);
   player.start();
@@ -58,7 +61,7 @@ class CloudConnection {
   #cancelPing: (() => void) | null = null;
   #cancelLost: (() => void) | null = null;
   #cancelCode: (() => void) | null = null;
-  #announcedReady = false;
+  #heardAnswer = false;
   #saidUnreachable = false;
   readonly #mixes = new NewestOnly();
 
@@ -94,6 +97,7 @@ class CloudConnection {
 
   #open(): void {
     if (this.#stopped) return;
+    this.#deps.onState?.({ type: "connecting" });
     const generation = ++this.#generation;
     const socket = new WebSocket(socketUrl(this.#deps.address), {
       headers: {
@@ -131,7 +135,7 @@ class CloudConnection {
     if (message.type === "pairing-code") this.#pairing(message.code);
     else if (message.type === "waiting") {
       this.#leaveRoom();
-      this.#announceReady();
+      this.#paired();
     } else if (message.type === "reconnect") this.#reconnectNow();
     else if (message.type === "in-room") this.#enterRoom(message.room);
     else if (message.type === "playback") this.#playback(message);
@@ -150,13 +154,13 @@ class CloudConnection {
     this.#cancelCode = this.#deps.later(PAIRING_CODE_LIFETIME_MS, () =>
       this.#send({ type: "new-code" }),
     );
-    this.#announceReady();
+    this.#heardAnswer = true;
+    this.#deps.onState?.({ type: "pairing", code });
   }
 
-  #announceReady(): void {
-    if (this.#announcedReady) return;
-    this.#announcedReady = true;
-    this.#deps.onReady?.();
+  #paired(): void {
+    this.#heardAnswer = true;
+    this.#deps.onState?.({ type: "paired" });
   }
 
   #leaveRoom(): void {
@@ -175,7 +179,7 @@ class CloudConnection {
     this.#speaker.reconnected();
     this.#send({ type: "hello", held: helloHeld(this.#speaker.held) });
     this.#outbox.resend();
-    this.#announceReady();
+    this.#paired();
   }
 
   #playback(message: Extract<ToPlayer, { type: "playback" }>): void {
@@ -234,7 +238,7 @@ class CloudConnection {
       this.#deps.exit("Update your player.");
       return;
     }
-    if (!this.#announcedReady && !this.#saidUnreachable) {
+    if (!this.#heardAnswer && !this.#saidUnreachable) {
       this.#saidUnreachable = true;
       this.#deps.print(`Cannot connect to ${this.#deps.address}. Trying again.`);
     }

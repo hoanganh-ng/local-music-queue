@@ -10,6 +10,8 @@ export async function writeStandInBrowser(
     readonly exitAtOnce?: boolean;
     readonly busyFile?: string;
     readonly openPage?: boolean;
+    readonly isReadyFile?: string;
+    readonly silentFile?: string;
   },
 ): Promise<string> {
   const path = join(folder, "stand-in-browser");
@@ -34,10 +36,25 @@ if (${options.writeProfile !== false ? "true" : "false"} && dir !== "") {
 }
 if (${options.openPage === true ? "true" : "false"}) {
   const address = args.at(-1) ?? "";
-  const events = address.endsWith("/") ? address + "events" : address + "/events";
+  const base = address.endsWith("/") ? address : address + "/";
+  const events = base + "events";
+  const report = base + "report";
+  const isReadyFile = ${JSON.stringify(options.isReadyFile ?? "")};
+  const silentFile = ${JSON.stringify(options.silentFile ?? "")};
+  const postAlive = () => {
+    if (silentFile !== "" && existsSync(silentFile)) return;
+    const isReady = isReadyFile === "" || existsSync(isReadyFile);
+    void fetch(report, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "alive", isReady }),
+    }).catch(() => undefined);
+  };
   fetch(events).then(async (response) => {
     const reader = response.body?.getReader();
     if (reader === undefined) return;
+    postAlive();
+    const alive = setInterval(postAlive, 100);
     try {
       for (;;) {
         const chunk = await reader.read();
@@ -45,6 +62,7 @@ if (${options.openPage === true ? "true" : "false"}) {
         if (Buffer.from(chunk.value).toString().includes('"call":"close"')) process.exit(0);
       }
     } catch {}
+    clearInterval(alive);
   }).catch(() => undefined);
 }
 setInterval(() => {}, 1000);

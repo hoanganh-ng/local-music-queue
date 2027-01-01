@@ -1,0 +1,136 @@
+import { mkdir } from "node:fs/promises";
+import {
+  chooseProfile,
+  endBrowser,
+  findBrowser,
+  hasExited,
+  type OpenedBrowser,
+  openWhenProfileFree,
+  startScreen,
+} from "./browser.ts";
+import type { PlayerHandle } from "./cloud-connection.ts";
+import type { startSoundServer } from "./sound-server.ts";
+
+const PAGE_CHECK_MS = 100;
+export const DEFAULT_LIMITS = {
+  profileMs: 30_000,
+  pageMs: 30_000,
+  earlyExitMs: 5_000,
+  retryForMs: 15_000,
+  closeMs: 5_000,
+};
+
+export type PlayerLimits = typeof DEFAULT_LIMITS;
+
+export type SessionOptions = {
+  home: string;
+  print: (text: string) => void;
+  finish: (code: number) => void;
+  limits: PlayerLimits;
+  browser: string | undefined;
+  address: string;
+  server: Awaited<ReturnType<typeof startSoundServer>>;
+  onPageReady: () => void;
+  onPage?: (isReady: boolean) => void;
+};
+
+export class Session {
+  readonly #options: SessionOptions;
+  #player: PlayerHandle | null = null;
+  #browser: OpenedBrowser | null = null;
+  #ending: Promise<void> | null = null;
+  #askedCloud = false;
+  #pageReady = false;
+
+  constructor(options: SessionOptions) {
+    this.#options = options;
+  }
+
+  attach(player: PlayerHandle): void {
+    this.#player = player;
+  }
+
+  browserPid(): number | null {
+    return this.#browser?.child.pid ?? null;
+  }
+
+  async open(): Promise<void> {
+    try {
+      await this.#openBrowser();
+      await this.#watchPage();
+    } catch (error) {
+      await this.fail(error instanceof Error ? error.message : "The browser could not start.");
+    }
+  }
+
+  async fail(message: string): Promise<void> {
+    if (this.#ending !== null) return;
+    this.#options.print(message);
+    await this.stop();
+    this.#options.finish(1);
+  }
+
+  stop(): Promise<void> {
+    this.#ending ??= this.#end();
+    return this.#ending;
+  }
+
+  async #openBrowser(): Promise<void> {
+    const found = findBrowser(this.#options.browser, process.env.PATH ?? "");
+    if (found === null) {
+      throw new Error("No usable browser was found. Install Brave, or set MUSIC_QUEUE_BROWSER.");
+    }
+    const profile = chooseProfile(found.isSnap, this.#options.home);
+    await mkdir(profile, { recursive: true, mode: 0o700 });
+    if (this.#ending !== null) return;
+    const { child } = await openWhenProfileFree({
+      program: found.program,
+      profile,
+      address: this.#options.address,
+      openScreen: () => startScreen(),
+      ...this.#options.limits,
+      onOpen: (opened) => {
+        this.#browser = opened;
+      },
+      isEnding: () => this.#ending !== null,
+    });
+    const stopped = () => void this.fail("The browser stopped.");
+    if (hasExited(child)) stopped();
+    else child.once("exit", stopped);
+  }
+
+  /** The browser can go on running after its page has crashed or been closed. */
+  async #watchPage(): Promise<void> {
+    // performance.now() stands still while the machine sleeps, so sleep is not silence.
+    const started = performance.now();
+    while (this.#ending === null) {
+      const page = this.#options.server.page();
+      const aliveAt = page.aliveAt ?? started;
+      if (performance.now() - aliveAt >= this.#options.limits.pageMs) {
+        throw new Error("The player's page in the browser stopped answering.");
+      }
+      this.#noteReady(page.isReady);
+      await new Promise((resolve) => setTimeout(resolve, PAGE_CHECK_MS));
+    }
+  }
+
+  #noteReady(isReady: boolean): void {
+    if (isReady !== this.#pageReady) {
+      this.#pageReady = isReady;
+      this.#options.onPage?.(isReady);
+    }
+    if (!isReady || this.#askedCloud || this.#ending !== null) return;
+    this.#askedCloud = true;
+    this.#options.onPageReady();
+  }
+
+  async #end(): Promise<void> {
+    this.#player?.stop();
+    const { server, limits } = this.#options;
+    if (this.#browser !== null) {
+      await endBrowser(this.#browser, () => server.closePage(), limits.closeMs);
+    }
+    this.#browser = null;
+    server.close();
+  }
+}

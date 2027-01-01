@@ -178,9 +178,9 @@ test("commands sent before the page connects arrive once it does", async () => {
   const { server } = await started();
   server.sound.setVolume(40);
   server.sound.play(PLAY, VIDEO, 12, false);
-  expect(server.isPageOpen()).toBe(false);
+  expect(server.page().aliveAt).toBeNull();
   const reading = readCalls(server.address, 2);
-  await until(() => server.isPageOpen());
+  await until(() => server.page().aliveAt !== null);
   const { calls } = await reading;
   expect(calls).toEqual([
     { call: "setVolume", percent: 40 },
@@ -197,7 +197,7 @@ test("commands sent before the page connects arrive once it does", async () => {
 test("a page that connects again is given the state wanted now, not old songs", async () => {
   const { server } = await started();
   const first = readCalls(server.address, 1);
-  await until(() => server.isPageOpen());
+  await until(() => server.page().aliveAt !== null);
   server.sound.play(PLAY, VIDEO, 0, false);
   server.sound.play(playId("play-2"), VIDEO, 3, true);
   server.sound.setVolume(25);
@@ -261,6 +261,57 @@ test("a request that breaks off halfway does not end the player", async () => {
   await new Promise((resolve) => setTimeout(resolve, 100));
   expect((await get(server.address, `/${token}/`)).status).toBe(200);
   expect(events).toEqual([]);
+});
+
+async function postAlive(address: string, isReady: boolean) {
+  const { origin, token } = parts(address);
+  return fetch(`${origin}/${token}/report`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ type: "alive", isReady }),
+  });
+}
+
+test("a page that connects is alive and not ready", async () => {
+  const nowMs = 1_000;
+  const events: SoundEvent[] = [];
+  const server = await startSoundServer(
+    (event) => {
+      events.push(event);
+    },
+    () => nowMs,
+  );
+  close = () => server.close();
+  expect(server.page()).toEqual({ aliveAt: null, isReady: false });
+  const reading = openEvents(server.address);
+  await until(() => server.page().aliveAt !== null);
+  expect(server.page()).toEqual({ aliveAt: 1_000, isReady: false });
+  expect(events).toEqual([]);
+  (await reading).close();
+});
+
+test("an alive report moves the time and says whether it is ready", async () => {
+  let nowMs = 1_000;
+  const events: SoundEvent[] = [];
+  const server = await startSoundServer(
+    (event) => {
+      events.push(event);
+    },
+    () => nowMs,
+  );
+  close = () => server.close();
+  const reading = openEvents(server.address);
+  await until(() => server.page().aliveAt !== null);
+  nowMs = 2_500;
+  const ready = await postAlive(server.address, true);
+  expect(ready.ok).toBe(true);
+  expect(server.page()).toEqual({ aliveAt: 2_500, isReady: true });
+  nowMs = 4_000;
+  const again = await postAlive(server.address, false);
+  expect(again.ok).toBe(true);
+  expect(server.page()).toEqual({ aliveAt: 4_000, isReady: false });
+  expect(events).toEqual([]);
+  (await reading).close();
 });
 
 test("closing the page also reaches one that connects later", async () => {

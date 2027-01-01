@@ -4,10 +4,15 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseVideoId } from "@lmq/core/domain/song.ts";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { startPlayer } from "../src/main.ts";
 import { writeStandInBrowser } from "./stand-in-browser.ts";
 import { type StandIn, startStandIn, until } from "./stand-in-server.ts";
+
+const parsedVideo = parseVideoId("A1b2C3d4E_5");
+if (parsedVideo === null) throw new Error("Bad fixture video");
+const VIDEO = parsedVideo;
 
 let server: StandIn | undefined;
 const stops: (() => Promise<void>)[] = [];
@@ -40,45 +45,110 @@ async function homeWithYtDlp(): Promise<string> {
 const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 const limits = { profileMs: 500, pageMs: 800, earlyExitMs: 80, retryForMs: 200, closeMs: 500 };
 
-test("the browser opens only after the first waiting, pairing-code or hello", async () => {
+test("the cloud is not asked before the page is ready", async () => {
   server = await startStandIn();
   const home = await homeWithYtDlp();
   const argsFile = join(home, "args.json");
-  const browser = await writeStandInBrowser(home, { argsFile, openPage: true });
+  const isReadyFile = join(home, "ready");
+  const browser = await writeStandInBrowser(home, { argsFile, openPage: true, isReadyFile });
+  const codes: number[] = [];
   const player = await startPlayer({
     home,
     address: server.address,
     browser,
     print: () => undefined,
-    exit: () => undefined,
+    exit: (code) => {
+      codes.push(code);
+    },
     limits,
   });
   stops.push(() => player.stop());
-  await until(() => (server?.sockets.length ?? 0) === 1);
-  expect(player.browserPid()).toBeNull();
-  expect(existsSync(argsFile)).toBe(false);
-  server.sockets[0]?.send(JSON.stringify({ type: "waiting" }));
   await until(() => player.browserPid() !== null && existsSync(argsFile));
+  const started = Date.now();
+  await until(() => Date.now() - started > limits.pageMs, 3_000);
+  expect(server.sockets).toHaveLength(0);
+  expect(codes).toEqual([]);
+  expect(player.browserPid()).not.toBeNull();
+  await writeFile(isReadyFile, "ready");
+  await until(() => (server?.sockets.length ?? 0) === 1);
+  expect(server.sockets).toHaveLength(1);
 });
 
-test("hello in a room also opens the browser", async () => {
+test("a page that falls silent before the connection ends the player with code 1", async () => {
   server = await startStandIn();
   const home = await homeWithYtDlp();
   const argsFile = join(home, "args.json");
-  const browser = await writeStandInBrowser(home, { argsFile, openPage: true });
+  const isReadyFile = join(home, "ready");
+  const silentFile = join(home, "silent");
+  const browser = await writeStandInBrowser(home, {
+    argsFile,
+    openPage: true,
+    isReadyFile,
+    silentFile,
+  });
+  const codes: number[] = [];
+  const printed: string[] = [];
   const player = await startPlayer({
     home,
     address: server.address,
     browser,
-    print: () => undefined,
-    exit: () => undefined,
+    print: (text) => {
+      printed.push(text);
+    },
+    exit: (code) => {
+      codes.push(code);
+    },
     limits,
   });
   stops.push(() => player.stop());
-  await until(() => (server?.sockets.length ?? 0) === 1);
-  expect(player.browserPid()).toBeNull();
-  server.sockets[0]?.send(JSON.stringify({ type: "in-room", room: "room-1" }));
+  await until(() => player.browserPid() !== null && existsSync(argsFile));
+  expect(server.sockets).toHaveLength(0);
+  await writeFile(silentFile, "silent");
+  await until(() => codes.length === 1, 4_000);
+  expect(codes).toEqual([1]);
+  expect(printed).toEqual(["The player's page in the browser stopped answering."]);
+  expect(server.sockets).toHaveLength(0);
+});
+
+test("a page that falls silent during a song ends the player with code 1", async () => {
+  server = await startStandIn();
+  const home = await homeWithYtDlp();
+  const argsFile = join(home, "args.json");
+  const silentFile = join(home, "silent");
+  const browser = await writeStandInBrowser(home, { argsFile, openPage: true, silentFile });
+  const codes: number[] = [];
+  const printed: string[] = [];
+  const player = await startPlayer({
+    home,
+    address: server.address,
+    browser,
+    print: (text) => {
+      printed.push(text);
+    },
+    exit: (code) => {
+      codes.push(code);
+    },
+    limits,
+  });
+  stops.push(() => player.stop());
   await until(() => player.browserPid() !== null);
+  await until(() => (server?.sockets.length ?? 0) === 1);
+  const socket = server.sockets[0];
+  if (socket === undefined) throw new Error("No socket");
+  socket.send(JSON.stringify({ type: "in-room", room: "room-1" }));
+  socket.send(
+    JSON.stringify({
+      type: "playback",
+      number: 1,
+      play: { id: "play-1", videoId: VIDEO, fromSeconds: 0 },
+      isPaused: false,
+      volume: 100,
+    }),
+  );
+  await writeFile(silentFile, "silent");
+  await until(() => codes.length === 1, 4_000);
+  expect(codes).toEqual([1]);
+  expect(printed).toEqual(["The player's page in the browser stopped answering."]);
 });
 
 test("a problem ends with code 1 after the browser has closed", async () => {
@@ -98,9 +168,9 @@ test("a problem ends with code 1 after the browser has closed", async () => {
     limits,
   });
   stops.push(() => player.stop());
+  await until(() => player.browserPid() !== null);
   await until(() => (server?.sockets.length ?? 0) === 1);
   server.sockets[0]?.send(JSON.stringify({ type: "waiting" }));
-  await until(() => player.browserPid() !== null);
   const pid = player.browserPid();
   server.sockets[0]?.close(4005, "outdated");
   await until(() => codes.length === 1);
@@ -126,9 +196,10 @@ test("the random part of the address appears in no output", async () => {
     limits,
   });
   stops.push(() => player.stop());
+  await until(() => player.pageAddress() !== null && player.browserPid() !== null);
   await until(() => (server?.sockets.length ?? 0) === 1);
   server.sockets[0]?.send(JSON.stringify({ type: "pairing-code", code: "ABC23467", expiresAt: 1 }));
-  await until(() => player.pageAddress() !== null && player.browserPid() !== null);
+  await until(() => printed.some((line) => line.includes("ABC23467")));
   const address = player.pageAddress();
   if (address === null) throw new Error("No page");
   const token = new URL(address).pathname.split("/").filter(Boolean)[0];
@@ -137,7 +208,7 @@ test("the random part of the address appears in no output", async () => {
   expect(printed.join("\n")).not.toContain(token);
 });
 
-test("SIGINT closes the browser", async () => {
+test("SIGINT closes the browser", { timeout: 15_000 }, async () => {
   server = await startStandIn();
   const home = await homeWithYtDlp();
   const argsFile = join(home, "args.json");
@@ -154,9 +225,10 @@ test("SIGINT closes the browser", async () => {
   stops.push(async () => {
     if (child.exitCode === null) child.kill("SIGKILL");
   });
-  await until(() => (server?.sockets.length ?? 0) === 1);
-  server.sockets[0]?.send(JSON.stringify({ type: "waiting" }));
   await until(() => existsSync(argsFile));
+  // Direct start uses the default early-exit wait, which is longer than until's usual limit.
+  await until(() => (server?.sockets.length ?? 0) === 1, 10_000);
+  server.sockets[0]?.send(JSON.stringify({ type: "waiting" }));
   const seen = JSON.parse(await readFile(argsFile, "utf8")) as { pid: number };
   child.kill("SIGINT");
   await until(() => child.exitCode !== null);
@@ -171,11 +243,17 @@ test("SIGINT closes the browser", async () => {
   });
 });
 
-async function openedPlayer(stand: { openPage?: boolean } = {}) {
+async function openedPlayer(stand: { openPage?: boolean; stayUnready?: boolean } = {}) {
   server = await startStandIn();
   const home = await homeWithYtDlp();
   const argsFile = join(home, "args.json");
-  const browser = await writeStandInBrowser(home, { argsFile, openPage: true, ...stand });
+  const isReadyFile = stand.stayUnready === true ? join(home, "ready") : undefined;
+  const browser = await writeStandInBrowser(home, {
+    argsFile,
+    openPage: true,
+    ...stand,
+    ...(isReadyFile === undefined ? {} : { isReadyFile }),
+  });
   const codes: number[] = [];
   const printed: string[] = [];
   const player = await startPlayer({
@@ -191,9 +269,11 @@ async function openedPlayer(stand: { openPage?: boolean } = {}) {
     limits: { ...limits, earlyExitMs: 300 },
   });
   stops.push(() => player.stop());
-  await until(() => (server?.sockets.length ?? 0) === 1);
-  server.sockets[0]?.send(JSON.stringify({ type: "waiting" }));
   await until(() => player.browserPid() !== null);
+  if (stand.openPage !== false && stand.stayUnready !== true) {
+    await until(() => (server?.sockets.length ?? 0) === 1);
+    server.sockets[0]?.send(JSON.stringify({ type: "waiting" }));
+  }
   const pid = player.browserPid();
   if (pid === null) throw new Error("No browser");
   return { player, pid, codes, printed };
@@ -209,12 +289,13 @@ function isRunning(pid: number): boolean {
 }
 
 test("stopping while the browser is still opening closes it, and is no failure", async () => {
-  const { player, pid, codes, printed } = await openedPlayer();
+  const { player, pid, codes, printed } = await openedPlayer({ stayUnready: true });
   await player.stop();
   expect(isRunning(pid)).toBe(false);
   await new Promise((resolve) => setTimeout(resolve, 600));
   expect(codes).toEqual([]);
   expect(printed).toEqual([]);
+  expect(server?.sockets).toHaveLength(0);
 });
 
 test("a browser that stops later ends the player with code 1", async () => {
@@ -231,6 +312,6 @@ test("a page that never connects ends the player with code 1", async () => {
   const { pid, codes, printed } = await openedPlayer({ openPage: false });
   await until(() => codes.length === 1, 4_000);
   expect(codes).toEqual([1]);
-  expect(printed).toEqual(["The player's page in the browser is not connected."]);
+  expect(printed).toEqual(["The player's page in the browser stopped answering."]);
   expect(isRunning(pid)).toBe(false);
 });

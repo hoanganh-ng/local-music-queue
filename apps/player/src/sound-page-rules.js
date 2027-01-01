@@ -5,6 +5,8 @@ const PLAYING = 1;
 const PAUSED = 2;
 const CUED = 5;
 const POSITION_MS = 5_000;
+const ALIVE_MS = 5_000;
+const READY_MS = 30_000;
 const START_SLACK_SECONDS = 2;
 
 /**
@@ -29,6 +31,67 @@ const START_SLACK_SECONDS = 2;
  *   | { call: "stop" }
  *   | { call: "setVolume"; percent: number }} SoundCall
  */
+
+/** Says the page is alive, and reloads it if YouTube's player never becomes ready. */
+export class PageLife {
+  #clock;
+  #report;
+  #reload;
+  #isReady = false;
+  #hasLeft = false;
+  /** @type {(() => void) | null} */
+  #cancelAlive = null;
+  /** @type {(() => void) | null} */
+  #cancelReload = null;
+
+  /**
+   * @param {Clock} clock
+   * @param {(event: Record<string, unknown>) => void} report
+   * @param {() => void} reload
+   */
+  constructor(clock, report, reload) {
+    this.#clock = clock;
+    this.#report = report;
+    this.#reload = reload;
+    // Counted from loading, so a missing YouTube script is covered too.
+    this.#cancelReload = clock.later(READY_MS, () => this.#reload());
+  }
+
+  connected() {
+    if (this.#hasLeft) return;
+    this.#sayAlive();
+    this.#scheduleAlive();
+  }
+
+  ready() {
+    if (this.#hasLeft) return;
+    this.#isReady = true;
+    this.#cancelReload?.();
+    this.#cancelReload = null;
+    this.#sayAlive();
+  }
+
+  left() {
+    this.#hasLeft = true;
+    this.#cancelAlive?.();
+    this.#cancelAlive = null;
+    this.#cancelReload?.();
+    this.#cancelReload = null;
+  }
+
+  #sayAlive() {
+    this.#report({ type: "alive", isReady: this.#isReady });
+  }
+
+  #scheduleAlive() {
+    this.#cancelAlive?.();
+    this.#cancelAlive = this.#clock.later(ALIVE_MS, () => {
+      if (this.#hasLeft) return;
+      this.#sayAlive();
+      this.#scheduleAlive();
+    });
+  }
+}
 
 export class SoundPage {
   #player;

@@ -382,9 +382,9 @@ test("a new pairing code is asked for after ten minutes, whatever this machine's
   expect(messages(socket)).toEqual([{ type: "new-code" }]);
 });
 
-test("the first waiting, pairing-code or hello is announced once", async () => {
+test("tells connecting, the pairing code and paired, and connecting again after a loss", async () => {
   server = await startStandIn();
-  const ready: string[] = [];
+  const states: unknown[] = [];
   const clock = new Clock();
   const player = connect({
     address: server.address,
@@ -398,19 +398,27 @@ test("the first waiting, pairing-code or hello is announced once", async () => {
     random: () => 0,
     print: () => undefined,
     exit: () => undefined,
-    onReady: () => {
-      ready.push("ready");
+    onState: (state) => {
+      states.push(state);
     },
   });
   stops.push(() => player.stop());
+  await until(() => states.length >= 1);
+  expect(states[0]).toEqual({ type: "connecting" });
   const socket = await connected();
-  expect(ready).toEqual([]);
-  send(socket, { type: "waiting" });
-  await until(() => ready.length === 1);
   send(socket, { type: "pairing-code", code: "ABC23467", expiresAt: 1 });
-  send(socket, { type: "in-room", room: "room-1" });
-  await until(() => messages(socket).some((message) => message.type === "hello"));
-  expect(ready).toEqual(["ready"]);
+  await until(() => states.some((state) => (state as { type: string }).type === "pairing"));
+  expect(states).toContainEqual({ type: "pairing", code: "ABC23467" });
+  send(socket, { type: "waiting" });
+  await until(() => states.some((state) => (state as { type: string }).type === "paired"));
+  expect(states).toContainEqual({ type: "paired" });
+  socket.drop();
+  await until(() => clock.nextIn === 1_000);
+  clock.advance(1_000);
+  await until(
+    () => states.filter((state) => (state as { type: string }).type === "connecting").length >= 2,
+  );
+  expect(states.at(-1)).toEqual({ type: "connecting" });
 });
 
 test("a lookup is answered with what was found, or with nothing when it breaks", async () => {
