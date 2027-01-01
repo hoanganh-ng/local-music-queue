@@ -409,6 +409,7 @@ test("a view shows the songs, whose they are and what the reader may remove", as
     pausedBecause: null,
     volume: 100,
     isAutoQueueOn: true,
+    afterQueue: "similar-songs",
     isSpeakerOnline: true,
     ownWaiting: { count: 1, limit: 5 },
   });

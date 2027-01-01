@@ -14,6 +14,7 @@ import { resumeRoom } from "@lmq/core/usecases/resume-room.ts";
 import { searchSongs } from "@lmq/core/usecases/search-songs.ts";
 import { setVolume } from "@lmq/core/usecases/set-volume.ts";
 import { skipSong } from "@lmq/core/usecases/skip-song.ts";
+import { switchAutoQueue } from "@lmq/core/usecases/switch-auto-queue.ts";
 import { CLOSED, parseMessage } from "@lmq/protocol/connection.ts";
 import { FromPage } from "@lmq/protocol/from-page.ts";
 import type { PageIdentity } from "./player-identity.ts";
@@ -128,6 +129,8 @@ async function queueMessage(
       from.command,
       await moveSong(deps, from, entryId(message.entry), message.toIndex),
     );
+  } else if (message.type === "switch-auto-queue") {
+    answer(sockets, socket, from.command, await switchAutoQueue(deps, from, message.isOn));
   } else await end(sockets, socket, from, deps);
 }
 

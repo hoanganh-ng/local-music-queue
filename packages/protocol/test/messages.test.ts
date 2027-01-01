@@ -78,6 +78,17 @@ test.each([
   expect(parseMessage(FromPage, JSON.stringify(message))).toEqual(message);
 });
 
+test('accepts switch-auto-queue; refuses a missing isOn and "on"', () => {
+  const off = { type: "switch-auto-queue" as const, command, isOn: false };
+  const on = { type: "switch-auto-queue" as const, command, isOn: true };
+  expect(parseMessage(FromPage, JSON.stringify(off))).toEqual(off);
+  expect(parseMessage(FromPage, JSON.stringify(on))).toEqual(on);
+  expect(parseMessage(FromPage, JSON.stringify({ type: "switch-auto-queue", command }))).toBeNull();
+  expect(
+    parseMessage(FromPage, JSON.stringify({ type: "switch-auto-queue", command, isOn: "on" })),
+  ).toBeNull();
+});
+
 test("accepts remove-song and move-song", () => {
   const remove = { type: "remove-song" as const, command, entry };
   const move = { type: "move-song" as const, command, entry, toIndex: 2 };
@@ -151,6 +162,7 @@ test.each([
       pausedBecause: "failures",
       volume: 80,
       isAutoQueueOn: true,
+      afterQueue: "similar-songs",
       isSpeakerOnline: false,
       ownWaiting: { count: 1, limit: 5 },
     },

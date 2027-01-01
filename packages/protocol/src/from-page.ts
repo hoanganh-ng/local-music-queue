@@ -19,6 +19,7 @@ export const FromPage = v.variant("type", [
   v.object({ type: v.literal("set-volume"), command: id, percent: volume }),
   v.object({ type: v.literal("open-vote"), command: id, play: id }),
   v.object({ type: v.literal("cast-vote"), command: id, play: id, choice }),
+  v.object({ type: v.literal("switch-auto-queue"), command: id, isOn: v.boolean() }),
 ]);
 
 export type FromPage = v.InferOutput<typeof FromPage>;

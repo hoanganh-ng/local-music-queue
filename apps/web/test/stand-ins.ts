@@ -109,6 +109,7 @@ export function roomView(changes: Record<string, unknown> = {}): RoomView {
     pausedBecause: null,
     volume: 100,
     isAutoQueueOn: true,
+    afterQueue: "needs-a-song",
     isSpeakerOnline: true,
     ownWaiting: { count: 0, limit: 5 },
     ...changes,

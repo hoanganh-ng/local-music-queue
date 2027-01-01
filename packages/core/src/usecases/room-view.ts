@@ -45,6 +45,7 @@ export type RoomView = {
   readonly pausedBecause: PauseReason | null;
   readonly volume: number;
   readonly isAutoQueueOn: boolean;
+  readonly afterQueue: "similar-songs" | "needs-a-song" | "nothing-found" | "resting" | "stops";
   readonly isSpeakerOnline: boolean;
   readonly ownWaiting: { readonly count: number; readonly limit: number };
 };
@@ -79,6 +80,7 @@ export function roomView(record: RoomRecord, person: PersonId, now: EpochMs): Ro
     pausedBecause: playback.pausedBecause,
     volume,
     isAutoQueueOn: autoQueue.isEnabled,
+    afterQueue: afterQueueOf(record),
     isSpeakerOnline: record.player !== null,
     ownWaiting: {
       count: playback.queue.entries.filter((entry) => entry.addedBy === person).length,
@@ -142,6 +144,34 @@ function voteView({ closesAt, totals, skipsNeeded }: SkipVote): VoteView {
 function keptOf({ playback, voting }: RoomSnapshot): VoteTotals | null {
   const play = playback.current;
   return play === null ? null : Voting.restore(voting).keptTotals(play.id);
+}
+
+/** Pages hold no rules: the room says what comes after the queue. */
+function afterQueueOf(record: RoomRecord): RoomView["afterQueue"] {
+  const { autoQueue, playback } = record.room;
+  if (!autoQueue.isEnabled) return "stops";
+  if (autoQueue.isResting) return "resting";
+  const failed = pickingFailed(record);
+  if (hasPersonSong(playback) && !failed) return "similar-songs";
+  if (playback.history.seeds.length === 0) return "needs-a-song";
+  if (failed && !hasPersonWaiting(playback)) return "nothing-found";
+  return "similar-songs";
+}
+
+/** Failed once the room still names a pick and no lookup for it is left. */
+function pickingFailed({ room, lookups }: RoomRecord): boolean {
+  const asked = room.autoQueue.askedPick;
+  if (asked === null) return false;
+  return !lookups.some((lookup) => lookup.kind === "mix" && lookup.id === asked);
+}
+
+function hasPersonSong(playback: RoomSnapshot["playback"]): boolean {
+  const current = playback.current;
+  return (current !== null && current.entry.addedBy !== "auto") || hasPersonWaiting(playback);
+}
+
+function hasPersonWaiting({ queue }: RoomSnapshot["playback"]): boolean {
+  return queue.entries.some((entry) => entry.addedBy !== "auto");
 }
 
 /**

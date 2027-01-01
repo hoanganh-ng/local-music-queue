@@ -6,13 +6,17 @@ import {
   LOOKUP_TIMEOUT_MS,
 } from "../../src/domain/limits.ts";
 import type { FoundVideo } from "../../src/domain/song.ts";
+import { connectMember } from "../../src/usecases/connect-member.ts";
 import { disconnectPlayer } from "../../src/usecases/disconnect-player.ts";
 import { moveSong } from "../../src/usecases/move-song.ts";
+import { pauseRoom } from "../../src/usecases/pause-room.ts";
 import { receiveLookup } from "../../src/usecases/receive-lookup.ts";
 import { removeSong } from "../../src/usecases/remove-song.ts";
 import { reportEnded } from "../../src/usecases/report-ended.ts";
 import { reportPosition } from "../../src/usecases/report-position.ts";
 import { reportStarted } from "../../src/usecases/report-started.ts";
+import { resumeRoom } from "../../src/usecases/resume-room.ts";
+import type { RoomView } from "../../src/usecases/room-view.ts";
 import { runRoomEvent } from "../../src/usecases/run-room-event.ts";
 import { setVolume } from "../../src/usecases/set-volume.ts";
 import { switchAutoQueue } from "../../src/usecases/switch-auto-queue.ts";
@@ -145,7 +149,7 @@ test("a closing room asks for no mix", async () => {
   });
   expect(mixesOf(p)).toEqual([]);
 });
-test("an overdue mix is dropped by the wake-up alone, without a message", async () => {
+test("an overdue mix is dropped by the wake-up alone, without a message to the player", async () => {
   const p = await asked();
   const w = p.world;
   w.sent.length = 0;
@@ -153,9 +157,13 @@ test("an overdue mix is dropped by the wake-up alone, without a message", async 
   expect(lookupsOf(p)).toHaveLength(1);
   await w.advance(1);
   expect(lookupsOf(p)).toEqual([]);
-  expect(w.sent).toEqual([]);
+  // The drop itself is silent; pages hear only that picking failed.
+  expect(w.sent.filter(({ to }) => to !== PLAYER).map(({ message }) => message.type)).toEqual([
+    "room",
+  ]);
+  expect(w.to(PLAYER)).toEqual([]);
 });
-test("a mix is nobody's: no page is told and no one's lookups are used", async () => {
+test("a mix is nobody's: no page is told its ID and no one's lookups are used", async () => {
   const p = await party();
   const w = p.world;
   await p.add(owner.id, "one");
@@ -165,7 +173,8 @@ test("a mix is nobody's: no page is told and no one's lookups are used", async (
   const id = newestMix(p);
   await answer(p, id, null);
   const toPages = w.sent.filter(({ to }) => to !== PLAYER);
-  expect(toPages.map(({ message }) => message.type)).toEqual(["room", "log"]); // the start only
+  // A failed mix changes what comes after the queue, so pages get a new view, never the mix's ID.
+  expect(toPages.map(({ message }) => message.type)).toEqual(["room", "log", "room"]);
   expect(JSON.stringify(toPages)).not.toContain(`"${id}"`);
   expect(w.record(p.room)).toMatchObject({ askedAt, lookupCount });
 });
@@ -401,6 +410,102 @@ test("at 3 idle hours the waiting pick is dropped and nothing is asked until som
   await setVolume(w.deps, p.from(owner.id), 50);
   expect(mixesOf(p)).toHaveLength(2);
 });
+async function viewOf(p: Party): Promise<RoomView> {
+  const connected = await connectMember(p.world.copy().deps, {
+    room: p.room,
+    profile: owner,
+    isDeliberate: false,
+  });
+  if (!connected.ok) throw new Error(connected.reason);
+  return connected.view;
+}
+
+function lastView(p: Party, person: typeof owner): RoomView {
+  const rooms = p.world
+    .to(connectionId(`tab-${person.id}`))
+    .filter((message) => message.type === "room");
+  const last = rooms.at(-1);
+  if (last?.type !== "room") throw new Error("No room view");
+  return last.view;
+}
+
+test("the view says what comes after the queue", async () => {
+  const p = await party();
+  expect((await viewOf(p)).afterQueue).toBe("needs-a-song");
+  expect((await viewOf(p)).isAutoQueueOn).toBe(true);
+
+  await pauseRoom(p.world.deps, p.from(owner.id), null);
+  await p.add(owner.id, "one");
+  expect(p.waiting).toEqual(["one"]);
+  expect((await viewOf(p)).afterQueue).toBe("similar-songs");
+
+  await resumeRoom(p.world.deps, p.from(owner.id), null);
+  expect(p.current?.hasStarted).toBe(false);
+  expect((await viewOf(p)).afterQueue).toBe("similar-songs");
+
+  await start(p);
+  expect(mixesOf(p)).toHaveLength(1);
+  expect((await viewOf(p)).afterQueue).toBe("similar-songs");
+
+  await answer(p, newestMix(p), [video("auto")]);
+  expect(p.waiting).toEqual(["auto"]);
+  expect((await viewOf(p)).afterQueue).toBe("similar-songs");
+
+  await end(p);
+  expect(titleNow(p)).toBe("auto");
+  expect((await viewOf(p)).afterQueue).toBe("similar-songs");
+});
+
+test("a failed mix is told to every page, and a new song takes it back", async () => {
+  const failed: readonly (readonly [string, (p: Party, mix: EntryId) => Promise<unknown>])[] = [
+    ["null", (p, mix) => answer(p, mix, null)],
+    ["empty", (p, mix) => answer(p, mix, [])],
+    ["unsuitable", (p, mix) => answer(p, mix, unsuitable)],
+    ["timeout", (p) => p.world.advance(LOOKUP_TIMEOUT_MS)],
+  ];
+  for (const [, fail] of failed) {
+    const p = await asked();
+    await p.join(ann);
+    const mix = newestMix(p);
+    p.world.sent.length = 0;
+    await fail(p, mix);
+    expect((await viewOf(p)).afterQueue).toBe("nothing-found");
+    expect(lastView(p, owner).afterQueue).toBe("nothing-found");
+    expect(lastView(p, ann).afterQueue).toBe("nothing-found");
+    await p.add(owner.id, "two");
+    expect((await viewOf(p)).afterQueue).toBe("similar-songs");
+    expect(lastView(p, owner).afterQueue).toBe("similar-songs");
+    expect(lastView(p, ann).afterQueue).toBe("similar-songs");
+  }
+});
+
+test("off, resting and awake again are told", async () => {
+  const p = await picked();
+  await p.join(ann);
+  await turn(p, false);
+  expect((await viewOf(p)).afterQueue).toBe("stops");
+  expect((await viewOf(p)).isAutoQueueOn).toBe(false);
+  expect(lastView(p, owner).afterQueue).toBe("stops");
+  expect(lastView(p, ann).afterQueue).toBe("stops");
+
+  await turn(p, true);
+  expect((await viewOf(p)).afterQueue).toBe("similar-songs");
+  expect(lastView(p, owner).afterQueue).toBe("similar-songs");
+  expect(lastView(p, ann).afterQueue).toBe("similar-songs");
+  await answer(p, newestMix(p), [video("auto")]);
+  expect(p.waiting).toEqual(["auto"]);
+
+  await p.world.advance(AUTO_QUEUE_IDLE_MS);
+  expect((await viewOf(p)).afterQueue).toBe("resting");
+  expect(lastView(p, owner).afterQueue).toBe("resting");
+  expect(lastView(p, ann).afterQueue).toBe("resting");
+
+  await setVolume(p.world.deps, p.from(owner.id), 50);
+  expect((await viewOf(p)).afterQueue).toBe("similar-songs");
+  expect(lastView(p, owner).afterQueue).toBe("similar-songs");
+  expect(lastView(p, ann).afterQueue).toBe("similar-songs");
+});
+
 test("one person's song keeps the music going for 55 songs", async () => {
   const p = await party();
   await p.add(owner.id, "one");

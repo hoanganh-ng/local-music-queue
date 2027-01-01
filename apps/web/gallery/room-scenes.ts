@@ -56,6 +56,7 @@ const guest = {
   pausedBecause: null as string | null,
   volume: 70,
   isAutoQueueOn: true,
+  afterQueue: "similar-songs",
   isSpeakerOnline: true,
   ownWaiting: { count: 1, limit: 5 },
 };
@@ -73,7 +74,12 @@ const owner = {
   ],
   waiting: waiting.map(mayGo),
 };
-const quiet = { current: null, waiting: [], ownWaiting: { count: 0, limit: 5 } };
+const quiet = {
+  current: null,
+  waiting: [],
+  ownWaiting: { count: 0, limit: 5 },
+  afterQueue: "needs-a-song",
+};
 
 const long =
   "Những bản nhạc Việt Nam hay nhất mọi thời đại 🎵 tuyển chọn đặc biệt cho buổi chiều làm việc ở văn phòng, nghe mãi không chán, chất lượng cao, không quảng cáo, cập nhật liên tục mỗi tuần cho cả phòng cùng nghe";
