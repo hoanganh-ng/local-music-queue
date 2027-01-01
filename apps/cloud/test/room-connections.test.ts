@@ -682,15 +682,19 @@ test("a page gets the newest 50 lines when it opens, and older ones on request",
   const oldest = opened.activity.lines.at(-1)?.cursor;
   if (oldest === undefined) throw new Error("No oldest line");
   const before = (await savedRoom(live.id)).record;
+  expect(await page.next()).toMatchObject({ type: "results" }); // the end of the opening
   page.socket.send(JSON.stringify({ type: "read-activity", command: "older-1", before: oldest }));
-  const older = await untilPage(page, "activity");
+  // A second read ends what the first was told. Nothing may stand before, between or after them.
+  page.socket.send(JSON.stringify({ type: "read-activity", command: "older-2", before: 1 }));
+  const older = await page.next();
+  expect(await page.next()).toMatchObject({ type: "activity", before: 1, lines: [] });
   expect(older).toMatchObject({ type: "activity", before: oldest, hasOlder: false });
   if (older?.type !== "activity") throw new Error("No older activity");
   expect(older.lines.length).toBeGreaterThan(0);
   expect(older.lines.every((line) => line.cursor < oldest)).toBe(true);
   expect(await savedRoom(live.id)).toMatchObject({ record: before });
-  live.page.socket.send(JSON.stringify({ type: "set-volume", command: "older-1", percent: 40 }));
-  expect(await answerOf(live.page, "older-1")).toEqual({
+  page.socket.send(JSON.stringify({ type: "set-volume", command: "older-1", percent: 40 }));
+  expect(await answerOf(page, "older-1")).toEqual({
     type: "answer",
     command: "older-1",
     refused: null,

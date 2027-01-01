@@ -659,7 +659,7 @@ test("every kind of log line shows names and titles, but not who opened a vote",
     { type: "resumed", by: "Olga", isMine: false },
     { type: "vote-opened" },
     { type: "vote-closed", result: "skip", totals: { skip: 2, keep: 0 } },
-    { type: "song-skipped", ...song("One"), by: "vote", isMine: false },
+    { type: "song-skipped", ...song("One"), by: null, isMine: false },
     { type: "song-skipped", ...song("Two"), by: "Olga", isMine: false },
     { type: "song-added", ...song("Four"), by: "Ben", isMine: true },
     { type: "song-started", ...song("Four") },
@@ -816,6 +816,38 @@ test("a line is marked as the reader's own, live and read back, and for nobody e
   const asBen = await readActivity(w.deps, { room: p.room, person: ben.id, before: null });
   expect(asAnn.ok && asAnn.lines[0]).toEqual(line(true).lines[0]);
   expect(asBen.ok && asBen.lines[0]).toEqual(line(false).lines[0]);
+});
+test("a skip by the vote is nobody's, also when the owner is called vote", async () => {
+  const p = await party();
+  const w = p.world;
+  await p.join(ann);
+  await connectMember(w.deps, {
+    room: p.room,
+    profile: { ...owner, name: "vote" },
+    isDeliberate: true,
+  });
+  w.sent.length = 0;
+  const entry = { id: entryId("e1"), song: aSong("One"), addedBy: ann.id };
+  await log(
+    p,
+    { type: "song-skipped", entry, by: owner.id },
+    { type: "song-skipped", entry, by: "vote" },
+  );
+  for (const [person, isMine] of [
+    [owner.id, true],
+    [ann.id, false],
+  ] as const) {
+    const skips = [
+      { by: "vote", isMine },
+      { by: null, isMine: false },
+    ];
+    const live = w.to(connectionId(`tab-${person}`)).filter(({ type }) => type === "log");
+    const lines = live.flatMap((message) => (message.type === "log" ? message.lines : []));
+    expect(lines.map(({ event }) => event)).toMatchObject(skips);
+    const page = await readActivity(w.deps, { room: p.room, person, before: null });
+    const read = page.ok ? page.lines.slice(0, 2).reverse() : [];
+    expect(read.map(({ event }) => event)).toMatchObject(skips);
+  }
 });
 test("the line for an opened vote does not say it is the reader's own", async () => {
   const p = await party();

@@ -17,7 +17,7 @@ const event = v.variant("type", [
   v.object({
     type: v.literal("song-skipped"),
     entry: song,
-    by: v.union([name, v.literal("vote")]),
+    by: v.nullable(name), // null when a vote did it
     ...mine,
   }),
   v.object({ type: v.literal("song-failed"), entry: song, why: title }),

@@ -8,11 +8,14 @@ import { nameOf } from "./room-view.ts";
 
 type SongTitle = { readonly title: string; readonly videoId: VideoId };
 
-/** The event with display names for people and only the titles of songs. */
+/**
+ * The event with display names for people and only the titles of songs. What a vote did is by
+ * null, because "vote" can also be someone's name.
+ */
 type Shown<Event> = Event extends unknown
   ? {
       readonly [Key in keyof Event]: Key extends "person" | "by"
-        ? string
+        ? string | ("vote" extends Event[Key] ? null : never)
         : Key extends "entry"
           ? SongTitle
           : Key extends "type"
@@ -42,7 +45,7 @@ export function toLogLine(entry: LogEntry, members: MembersSnapshot, reader: Per
 // Every kind is listed, so that a new one cannot be shown before someone decides how.
 function shown(event: RoomEvent, members: MembersSnapshot, reader: PersonId): LogLine["event"] {
   const name = (person: PersonId) => nameOf(members, person);
-  const own = (person: PersonId | "vote") => person === reader;
+  const own = (person: PersonId) => person === reader;
   switch (event.type) {
     case "joined":
       return { type: event.type, person: name(event.person), isMine: own(event.person) };
@@ -59,8 +62,11 @@ function shown(event: RoomEvent, members: MembersSnapshot, reader: PersonId): Lo
     case "song-started":
       return { type: event.type, entry: songOf(event.entry) };
     case "song-skipped": {
-      const by = event.by === "vote" ? "vote" : name(event.by);
-      return { type: event.type, entry: songOf(event.entry), by, isMine: own(event.by) };
+      const who =
+        event.by === "vote"
+          ? { by: null, isMine: false }
+          : { by: name(event.by), isMine: own(event.by) };
+      return { type: event.type, entry: songOf(event.entry), ...who };
     }
     case "song-failed":
       return { type: event.type, entry: songOf(event.entry), why: event.why };

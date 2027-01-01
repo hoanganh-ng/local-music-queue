@@ -129,7 +129,7 @@ const everyKind: LogLine[] = [
   {
     cursor: 7,
     at: expiresAt,
-    event: { type: "song-skipped", entry: songLine, by: "vote", isMine: false },
+    event: { type: "song-skipped", entry: songLine, by: null, isMine: false },
   },
   {
     cursor: 8,
