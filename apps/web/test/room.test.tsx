@@ -2516,6 +2516,42 @@ test("a newer refusal takes the place of news that waits", async () => {
   expect(said(page)).toBe(wordsFor("forbidden"));
 });
 
+/** The browser shuts off the page behind a modal dialog without marking it, so any change counts. */
+test("news stays held while Invite is open as the window narrows", async () => {
+  const { page, socket } = await room(working);
+  const command = await press(page, socket, "Remove Alpha");
+  await openTab(page, "activity");
+  show(socket, withoutAlpha);
+  reply(socket, command);
+  await settle();
+  const heard = listen(page);
+  await page.click("Invite");
+  await until(() => dialogHeading(page) === "Invite people");
+  resize(800);
+  await until(() => header(page) !== null);
+  await settle();
+  expect(heard).toEqual([]);
+  await page.click("Close");
+  await until(() => said(page) === "Removed Alpha.");
+  await settle();
+  expect(heard).toEqual([["Removed Alpha.", true]]);
+});
+
+test("a refusal that arrives while End room is open is given after it", async () => {
+  const { page, socket } = await room(working);
+  const command = await press(page, socket, "Remove Alpha");
+  const heard = listen(page);
+  await page.click("End room");
+  await until(() => dialogHeading(page) === "End this room?");
+  reply(socket, command, "not-waiting");
+  await settle();
+  expect(heard).toEqual([]);
+  await page.click("Keep the room");
+  await until(() => said(page) === wordsFor("not-waiting"));
+  await settle();
+  expect(heard).toEqual([[wordsFor("not-waiting"), true]]);
+});
+
 test("news that waits is dropped when the connection is in another name", async () => {
   const { page, socket } = await room(working);
   const command = await press(page, socket, "Remove Alpha");

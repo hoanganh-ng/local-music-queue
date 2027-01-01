@@ -12,6 +12,8 @@ type Props = {
   isNarrow: boolean;
   /** Whether results lie over the tabs and their panels. */
   isCovered: boolean;
+  /** Whether a modal dialog is open over the page. */
+  isBehindDialog: boolean;
 };
 
 const tabs = [
@@ -25,7 +27,8 @@ type TabId = (typeof tabs)[number]["id"];
  * The queue and the activity behind two tabs. A phone shows the queue alone. The queue stays the
  * same elements at both widths, and behind the other tab it keeps its size, so also its place.
  */
-export function RoomTabs({ connection, view, isNarrow, isCovered }: Props) {
+export function RoomTabs(props: Props) {
+  const { connection, view, isNarrow, isCovered } = props;
   // Kept while the window is narrow, so that turning a tablet back finds the same tab.
   const [chosen, setChosen] = useState<TabId>("queue");
   const bar = useRef<HTMLDivElement>(null);
@@ -57,7 +60,7 @@ export function RoomTabs({ connection, view, isNarrow, isCovered }: Props) {
           connection={connection}
           view={view}
           hasHeading={isNarrow}
-          isShown={!isCovered && (isNarrow || chosen === "queue")}
+          isShown={!isCovered && !props.isBehindDialog && (isNarrow || chosen === "queue")}
           lastResort={queueTab}
         />
       </div>

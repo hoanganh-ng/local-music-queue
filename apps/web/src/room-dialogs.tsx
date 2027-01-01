@@ -13,6 +13,17 @@ export const DialogOpener = createContext<(dialog: Dialog, from: HTMLElement | n
   () => {},
 );
 
+/**
+ * Which dialog of the room is open. This is the one place that says so: while one is, the page
+ * behind it can be neither used nor heard. A new modal dialog opens through here too.
+ */
+export function useOpenDialog(view: RoomView) {
+  const [asked, show] = useState<Dialog | null>(null);
+  // Only the one who may end the room has that dialog.
+  const shown = asked === "end" && !view.actions.includes("end-room") ? null : asked;
+  return { shown, show };
+}
+
 export type BarProps = {
   connection: RoomConnection;
   view: RoomView;
@@ -27,11 +38,14 @@ export function RoomDialogs({
   connection,
   view,
   copy,
+  dialog: { shown, show },
   children,
-}: BarProps & { children: preact.ComponentChildren }) {
-  const [shown, setShown] = useState<Dialog | null>(null);
-  const { open, opener } = useOpener(setShown);
-  const close = useCallback(() => setShown(null), []);
+}: BarProps & {
+  dialog: ReturnType<typeof useOpenDialog>;
+  children: preact.ComponentChildren;
+}) {
+  const { open, opener } = useOpener(show);
+  const close = useCallback(() => show(null), [show]);
   return (
     <>
       <DialogOpener.Provider value={open}>{children}</DialogOpener.Provider>

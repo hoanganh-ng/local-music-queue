@@ -7,7 +7,7 @@ import type { Environment } from "./environment.ts";
 import { isPanelOpen } from "./panel-words.ts";
 import { PhoneHeader } from "./phone-header.tsx";
 import type { RoomConnection } from "./room-connection.ts";
-import { RoomDialogs } from "./room-dialogs.tsx";
+import { RoomDialogs, useOpenDialog } from "./room-dialogs.tsx";
 import { RoomTabs } from "./room-tabs.tsx";
 import { RoomWarnings } from "./room-warnings.tsx";
 import { RunningVote } from "./skip-vote.tsx";
@@ -30,12 +30,13 @@ export function RoomContents({ connection, view, environment }: Props) {
   const voting = useRef<HTMLDivElement>(null);
   useVoteFocus(isNarrow, isCovered, field);
   useFocusInView(isNarrow);
+  const dialog = useOpenDialog(view);
   const bar = { connection, view, copy: environment.copy };
   return (
     <div class={isFinding ? "room is-finding" : "room"}>
       {/* Only the dock or the header changes with the width. The rest stays the same elements,
           so that nothing typed or open is lost. The style sheets do the arranging. */}
-      <RoomDialogs {...bar}>
+      <RoomDialogs {...bar} dialog={dialog}>
         <div class="frame" ref={frame}>
           {isNarrow ? <PhoneHeader {...bar} /> : <Dock {...bar} />}
         </div>
@@ -64,6 +65,7 @@ export function RoomContents({ connection, view, environment }: Props) {
               view={view}
               isNarrow={isNarrow}
               isCovered={isFinding}
+              isBehindDialog={dialog.shown !== null}
             />
           </div>
         </div>

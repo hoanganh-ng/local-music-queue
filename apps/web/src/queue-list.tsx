@@ -12,7 +12,7 @@ type Props = {
   view: RoomView;
   /** On a phone. Elsewhere the tabs name the queue and count what waits. */
   hasHeading: boolean;
-  /** Whether it is neither behind the other tab nor under the results. */
+  /** Whether nothing hides it: the other tab, the results or a dialog. */
   isShown: boolean;
   /** Takes the focus where there is no heading and the last row that had it is gone. */
   lastResort: preact.RefObject<HTMLElement | null>;
