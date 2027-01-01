@@ -82,6 +82,15 @@
   --sleeve-second: light-dark(oklch(0.86 0.09 75), oklch(0.86 0.09 75));
   --sleeve-third: light-dark(oklch(0.86 0.09 20), oklch(0.86 0.09 20));
 
+  /* The steps that gaps, margins and padding come from. */
+  --gap-4: 4px;
+  --gap-8: 8px;
+  --gap-12: 12px;
+  --gap-16: 16px;
+  --gap-24: 24px;
+  --gap-32: 32px;
+  --gap-48: 48px;
+
   --spring: cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 

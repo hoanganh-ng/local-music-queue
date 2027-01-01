@@ -1,4 +1,5 @@
 import type { FromPage } from "@lmq/protocol/from-page.ts";
+import { frameScenes } from "./frame-scenes.ts";
 import type { Scene } from "./scenes.ts";
 
 /** The moment every Room scene is looked at, so that two pictures of one scene look the same. */
@@ -314,10 +315,7 @@ export const roomScenes: readonly Scene[] = [
   scene("room-failed", "Room, three failures", failed),
   scene("room-failed-owner", "Room, three failures, owner", failedOwner),
   scene("room-long", "Room, long titles", longView),
-  scene("room-ending", "Room, ending", owner, { press: "End room" }),
-  scene("room-invite", "Room, invite", guest, { press: "Invite" }),
-  scene("room-invite-open", "Room, Invite in focus", guest, { focus: "Invite" }),
-  scene("room-end-open", "Room, End room in focus", owner, { focus: "End room" }),
+  ...frameScenes({ scene, guest, owner, controlling }),
   ...voteScenes,
   ...endingScenes,
 ];

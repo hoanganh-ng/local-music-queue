@@ -1,0 +1,132 @@
+/* Room: as high as the window, so that only what must scroll does. */
+body:has(.room) {
+  /* Else the page could scroll under a phone's address bar. */
+  min-height: 0;
+}
+
+.room {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.page {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Only a holder, which can be set aside. */
+.frame {
+  display: contents;
+}
+
+.strip .icon {
+  width: 48px;
+  height: 48px;
+  /* Centres the drawing in its round. */
+  padding: 11px;
+  border-radius: 24px;
+  background: var(--ink);
+  color: var(--bg);
+}
+
+/* A wide window: warnings above both halves, the song on the left, and the field above the queue,
+   which alone scrolls. The dock lies over the room's left edge. */
+@media (min-width: 861px) {
+  .room {
+    /* The dock's width, with a step on each side of it. */
+    padding-left: calc(64px + 2 * var(--gap-12));
+  }
+
+  .page {
+    display: grid;
+    grid-template-columns: minmax(340px, 43%) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
+  .halves {
+    display: contents;
+  }
+
+  .strip {
+    grid-column: 1 / -1;
+  }
+
+  .strip .notice {
+    margin: var(--gap-12) var(--gap-24) 0 0;
+  }
+
+  .now {
+    grid-area: 2 / 1 / 4 / 2;
+    margin-block: var(--gap-12);
+  }
+
+  .adding {
+    grid-area: 2 / 2;
+    z-index: 12;
+    min-width: 0;
+    padding: var(--gap-12) var(--gap-24) 0 var(--gap-16);
+  }
+
+  /* The scrollbar's room is taken from the padding, so that the rows stay as wide as the field. */
+  .list {
+    grid-area: 3 / 2;
+    margin-top: var(--gap-8);
+    overflow: auto;
+    padding: var(--gap-8) var(--gap-12) var(--gap-24) var(--gap-16);
+    scrollbar-gutter: stable;
+  }
+
+  .list::-webkit-scrollbar {
+    width: 12px;
+  }
+
+  .list::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 6px;
+    background: var(--edge) padding-box;
+  }
+
+  /* Without those rules a scrollbar's width is not known, so no room is kept for it. */
+  @supports not selector(::-webkit-scrollbar) {
+    .list {
+      padding-right: var(--gap-24);
+      scrollbar-gutter: auto;
+      scrollbar-width: thin;
+    }
+  }
+}
+
+/* A narrow window is one column: header, what scrolls, then the field. */
+@media (max-width: 860px) {
+  .page {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .halves {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  /* In the page and not fixed to the window: iOS lets fixed bars drift after the keyboard. */
+  .adding {
+    position: relative;
+    z-index: 17;
+    order: 1;
+    padding: var(--gap-8) var(--gap-8) calc(var(--gap-8) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .strip .notice {
+    margin: 0 var(--gap-8) var(--gap-8);
+  }
+
+  /* What is hidden for the eye is measured from here, and cannot stretch the page. */
+  .list {
+    position: relative;
+  }
+}

@@ -37,7 +37,7 @@ export function SkipVote({ connection, view, environment }: Props) {
     if (!isAway) connection.openVote(current.play);
   });
   return (
-    <div class="controls">
+    <div class="controls is-only">
       <OpeningButton icon="against" words="Vote to skip" isOff={isAway} {...open} />
     </div>
   );

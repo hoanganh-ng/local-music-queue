@@ -5,15 +5,21 @@ import { OwnerControls } from "./owner-controls.tsx";
 import { pictureAddress } from "./picture-address.ts";
 import { PlaybackLine } from "./playback-line.tsx";
 import type { RoomConnection } from "./room-connection.ts";
+import { RoomName } from "./room-name.tsx";
 import { KeptLine, SkipVote, VoteNews } from "./skip-vote.tsx";
 import { Sleeves } from "./sleeves.tsx";
 import { SongPicture } from "./song-picture.tsx";
 import { SongProgress } from "./song-progress.tsx";
 import { useMusicFocus } from "./use-kept-focus.ts";
 
-type Props = { connection: RoomConnection; view: RoomView; environment: Environment };
+type Props = {
+  connection: RoomConnection;
+  view: RoomView;
+  environment: Environment;
+  isNarrow: boolean;
+};
 
-export function CurrentSong({ connection, view, environment }: Props) {
+export function CurrentSong({ connection, view, environment, isNarrow }: Props) {
   const { current } = view;
   const isStill = current !== null && view.pausedBecause !== null;
   const side = useMusicFocus();
@@ -22,13 +28,18 @@ export function CurrentSong({ connection, view, environment }: Props) {
   return (
     <section class={look} aria-label="Now playing" ref={side}>
       {/* Each part keeps its place here, so that the controls are never drawn anew. */}
+      {/* A phone has the code in its header. */}
+      {!isNarrow && <RoomName view={view} />}
       {current !== null && <Haze current={current} />}
       {current === null ? (
         <NothingPlaying view={view} isConnected={connection.state.status === "open"} />
       ) : (
         <div class="playing">
           <div class="song-top">
-            <SongPicture videoId={current.song.videoId} size="large" />
+            {/* Its room is what the words and controls leave; the picture keeps its shape. */}
+            <div class="pic">
+              <SongPicture videoId={current.song.videoId} size="large" />
+            </div>
             <div class="what">
               {/* Takes the focus when the control that had it is gone. */}
               <h1 tabIndex={-1}>{current.song.title}</h1>

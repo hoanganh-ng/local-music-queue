@@ -35,8 +35,7 @@
   border-radius: 17px;
   background: none;
   cursor: pointer;
-  /* The bar at the top stays put, and must not cover the switch when it takes the focus. */
-  scroll-margin: 160px 0 16px;
+  scroll-margin-block: var(--gap-16);
 }
 
 .switch[aria-disabled="true"] {

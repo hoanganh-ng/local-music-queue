@@ -1,13 +1,16 @@
 import type { RoomView } from "@lmq/core/usecases/room-view.ts";
 import { useLayoutEffect, useRef } from "preact/hooks";
+import { AddSong } from "./add-song.tsx";
 import { CurrentSong } from "./current-song.tsx";
-import { EndRoom } from "./end-room.tsx";
+import { Dock } from "./dock.tsx";
 import type { Environment } from "./environment.ts";
 import { isPanelOpen } from "./panel-words.ts";
+import { PhoneHeader } from "./phone-header.tsx";
 import { QueueList } from "./queue-list.tsx";
 import type { RoomConnection } from "./room-connection.ts";
+import { RoomDialogs } from "./room-dialogs.tsx";
 import { RoomWarnings } from "./room-warnings.tsx";
-import { TopBar } from "./top-bar.tsx";
+import { useIsNarrow } from "./use-is-narrow.ts";
 import { useSongColour } from "./use-song-colour.ts";
 
 type Props = { connection: RoomConnection; view: RoomView; environment: Environment };
@@ -15,31 +18,61 @@ type Props = { connection: RoomConnection; view: RoomView; environment: Environm
 export function RoomContents({ connection, view, environment }: Props) {
   useSongColour(environment, view.current?.song.videoId ?? null);
   const field = useRef<HTMLInputElement>(null);
+  const isNarrow = useIsNarrow();
   const isFinding = isPanelOpen(connection.state);
+  // On a phone the header steps back with the queue, and a running vote is away.
+  const isCovered = isFinding && isNarrow;
   const list = useSetAside(isFinding, field);
+  const frame = useSetAside(isCovered, field);
+  useOutOfVote(isCovered, field);
+  const bar = { connection, view, copy: environment.copy };
   return (
     <div class={isFinding ? "room is-finding" : "room"}>
-      <TopBar connection={connection} view={view} copy={environment.copy} field={field} />
-      <RoomWarnings status={connection.state.status} view={view} />
+      {/* Only the dock or the header changes with the width. The rest stays the same elements,
+          so that nothing typed or open is lost. The style sheets do the arranging. */}
+      <RoomDialogs {...bar}>
+        <div class="frame" ref={frame}>
+          {isNarrow ? <PhoneHeader {...bar} /> : <Dock {...bar} />}
+        </div>
+      </RoomDialogs>
       <main class="page">
-        <CurrentSong connection={connection} view={view} environment={environment} />
-        <div class="list" ref={list}>
-          <QueueList connection={connection} view={view} />
-          {view.actions.includes("end-room") && <EndRoom connection={connection} />}
+        <div class="adding">
+          {view.actions.includes("search") && (
+            <AddSong connection={connection} view={view} field={field} />
+          )}
+        </div>
+        <div class="halves">
+          <RoomWarnings status={connection.state.status} view={view} />
+          <CurrentSong
+            connection={connection}
+            view={view}
+            environment={environment}
+            isNarrow={isNarrow}
+          />
+          <div class="list" ref={list}>
+            <QueueList connection={connection} view={view} />
+          </div>
         </div>
       </main>
     </div>
   );
 }
 
-/** While results are open the queue cannot be used. A focus inside it would be lost. */
+/** While results are open, what they cover cannot be used. A focus inside it would be lost. */
 function useSetAside(isAside: boolean, instead: preact.RefObject<HTMLInputElement | null>) {
-  const list = useRef<HTMLDivElement>(null);
+  const area = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const element = list.current;
+    const element = area.current;
     if (element === null) return;
     if (isAside && element.contains(document.activeElement)) instead.current?.focus();
     element.inert = isAside;
   }, [isAside, instead]);
-  return list;
+  return area;
+}
+
+/** The same for a vote that goes out of sight. It is part of the song, which stays in use. */
+function useOutOfVote(isAway: boolean, instead: preact.RefObject<HTMLInputElement | null>) {
+  useLayoutEffect(() => {
+    if (isAway && document.activeElement?.closest(".vote")) instead.current?.focus();
+  }, [isAway, instead]);
 }

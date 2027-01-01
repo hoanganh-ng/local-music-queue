@@ -1,10 +1,35 @@
 /* The owner's controls and what the room refuses them, on the dark side of the Room page. */
+/* Pause in the middle, the sound before it and skip after it. Three columns, so that nothing
+   moves when either opens. */
 .controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--gap-16);
   align-items: center;
-  margin-top: 18px;
+  margin-top: var(--gap-16);
+}
+
+.controls > * {
+  grid-row: 1;
+}
+
+.controls > .sound {
+  grid-column: 1;
+}
+
+.controls > .btn.big,
+.controls.is-only > .btn {
+  grid-column: 2;
+}
+
+.controls > .opening {
+  grid-column: 3;
+  justify-self: start;
+}
+
+.controls.is-only > .opening {
+  grid-column: 2;
+  justify-self: center;
 }
 
 .controls .btn {
@@ -55,69 +80,6 @@
   outline-color: var(--white-field-focus);
 }
 
-/* Narrows before it would wrap, also while the button beside it is open. */
-.volume {
-  display: flex;
-  flex: 1 1 108px;
-  gap: 8px;
-  align-items: center;
-  max-width: 164px;
-  margin-left: auto;
-}
-
-.volume input {
-  flex: 1;
-  width: 100%;
-  min-width: 0;
-  height: 44px;
-  margin: 0;
-  border-radius: 8px;
-  appearance: none;
-  background: transparent;
-  cursor: pointer;
-}
-
-.volume input[aria-disabled="true"] {
-  cursor: not-allowed;
-}
-
-.volume:has([aria-disabled="true"]) {
-  opacity: 0.45;
-}
-
-/* Each engine has its own names, and drops a whole rule that holds a name it does not know. */
-.volume input::-webkit-slider-runnable-track {
-  height: 16px;
-  border-radius: 8px;
-  background: linear-gradient(90deg, var(--white-field) var(--at), var(--slider-rest) var(--at));
-}
-
-.volume input::-webkit-slider-thumb {
-  width: 8px;
-  height: 34px;
-  margin-top: -9px;
-  border: 0;
-  border-radius: 4px;
-  appearance: none;
-  background: var(--white-field);
-  box-shadow: 0 0 0 4px var(--side);
-}
-
-.volume input::-moz-range-track {
-  height: 16px;
-  border-radius: 8px;
-  background: linear-gradient(90deg, var(--white-field) var(--at), var(--slider-rest) var(--at));
-}
-
-.volume input::-moz-range-thumb {
-  width: 8px;
-  height: 34px;
-  border: 0;
-  border-radius: 4px;
-  background: var(--white-field);
-  box-shadow: 0 0 0 4px var(--side);
-}
-
 /* The page's red for a refusal cannot be read on the dark side. */
 .now .refused {
   margin-top: 10px;
@@ -127,28 +89,29 @@
 
 @media (max-width: 860px) {
   .controls {
-    gap: 10px;
-    margin-top: 14px;
+    gap: var(--gap-24);
+    margin-top: var(--gap-12);
   }
 
   .controls .btn {
-    min-width: 52px;
-    min-height: 52px;
+    min-width: 56px;
+    min-height: 56px;
   }
 
   .controls .btn.big {
-    width: 64px;
-    height: 64px;
+    width: 72px;
+    height: 72px;
   }
 
   .controls .opening .icon {
-    margin-inline: 15px;
+    /* Centres the icon in the round of 56. */
+    margin-inline: 17px;
   }
 }
 
 /* A short laptop screen, as in room.css. */
 @media (min-width: 861px) and (max-height: 860px) {
   .controls {
-    margin-top: 10px;
+    margin-top: var(--gap-8);
   }
 }

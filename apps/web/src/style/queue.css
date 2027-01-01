@@ -1,7 +1,6 @@
-/* The queue, the way out of the room, and what its dialogs hold. */
+/* The queue, and what the room's dialogs hold. */
 .list {
   min-width: 0;
-  padding: 4px 24px 40px 20px;
   transition: opacity 0.2s;
 }
 
@@ -80,17 +79,13 @@
 /* Narrower than a round button elsewhere, to leave the title its room. */
 .queue .btn.round {
   width: 44px;
-  /* The bar at the top stays put, and must not cover a button that takes the focus. */
-  scroll-margin: 160px 0 16px;
+  /* Room around a button that takes the focus. */
+  scroll-margin-block: var(--gap-16);
 }
 
 /* Apart from the arrows, so that it is not pressed by mistake. */
 .queue .btn[data-kind="down"] + .btn {
   margin-left: 20px;
-}
-
-.head h2:focus {
-  scroll-margin-top: 160px;
 }
 
 .words {
@@ -128,16 +123,6 @@
   color: var(--ink);
 }
 
-.leave {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  margin-top: 56px;
-  padding-top: 16px;
-  border-top: 2px solid var(--card);
-  color: var(--soft);
-}
-
 .room-code {
   margin: 16px 0;
   font-family: "Bricolage Grotesque Variable", "Nunito Sans Variable", system-ui, sans-serif;
@@ -167,7 +152,7 @@ dialog .copy-link {
 
 @media (max-width: 860px) {
   .list {
-    padding: 8px 8px 32px;
+    padding: var(--gap-8) var(--gap-8) var(--gap-32);
   }
 
   .head,
@@ -213,10 +198,5 @@ dialog .copy-link {
   /* So that both of a dialog's choices fit on one line. */
   dialog {
     padding: 22px;
-  }
-
-  .leave {
-    margin-top: 32px;
-    padding-inline: 8px;
   }
 }

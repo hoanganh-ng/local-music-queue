@@ -8,6 +8,7 @@ const joined: Record<string, Answer> = { "POST /api/join": [200, { room: "room-1
 const link = "https://youtu.be/A1b2C3d4E_5";
 
 afterEach(() => {
+  resize(1024);
   document.documentElement.removeAttribute("style");
   vi.restoreAllMocks();
 });
@@ -374,7 +375,7 @@ test("a queue that had the focus hands it to the field", async () => {
   await found(page, socket);
   await page.click("Add");
   await page.click("Close");
-  page.button("End room")?.focus();
+  one(page, ".list h2")?.focus();
   answerAdd(socket, "live-stream");
   await until(() => list(page)?.inert === true);
   expect(document.activeElement).toBe(field(page));
@@ -427,7 +428,7 @@ test("a late refusal opens the panel and the field takes the focus while adding 
   await page.click("Close");
   show(socket, { ...owner, isSpeakerOnline: false });
   await until(() => field(page)?.placeholder === "Not available right now");
-  page.button("End room")?.focus();
+  one(page, ".list h2")?.focus();
   answerAdd(socket, "player-offline");
   await until(() => list(page)?.inert === true);
   expect(document.activeElement).toBe(field(page));
@@ -1307,14 +1308,15 @@ test("playback cannot be controlled while the connection is lost", async () => {
     volume: 80,
     isSpeakerOnline: false,
   });
-  const names = ["Pause", "Skip", "Volume"];
-  const offNow = () => controlNames(page).map((name) => off(page, name ?? ""));
+  // The sound's button, then its slider, stand before pause.
+  const names = ["Volume", "Volume", "Pause", "Skip"];
+  const offNow = () => ["Pause", "Skip"].map((name) => off(page, name));
   const volumeOff = () => slider(page)?.getAttribute("aria-disabled");
-  expect([...offNow().slice(0, 2), volumeOff()]).toEqual([null, null, null]);
+  expect([...offNow(), volumeOff()]).toEqual([null, null, null]);
   socket.drop();
   await until(() => volumeOff() === "true");
   expect(controlNames(page)).toEqual(names);
-  expect(offNow().slice(0, 2)).toEqual(["true", "true"]);
+  expect(offNow()).toEqual(["true", "true"]);
   named(page, "Pause")?.click();
   named(page, "Skip")?.click();
   slide(page, 10);
@@ -1898,4 +1900,202 @@ test("the switch cannot be used while the connection is lost", async () => {
   again.accept("person-1", roomView(followed));
   await until(() => switcher(page)?.getAttribute("aria-disabled") === null);
   expect(again.actions).toEqual([]);
+});
+
+/** The tests' window starts as wide as a laptop's. */
+function resize(width: number) {
+  const { happyDOM } = window as unknown as {
+    happyDOM: { setViewport: (size: { width: number; height: number }) => void };
+  };
+  happyDOM.setViewport({ width, height: 768 });
+}
+
+const hosting = {
+  role: "owner",
+  actions: ["search", "add-song", "skip-directly", "control-playback", "end-room"],
+};
+const dock = (page: Tab) => one(page, "nav.dock");
+const header = (page: Tab) => one(page, "header.phone");
+const menu = (page: Tab) => one(page, ".menu");
+const namesIn = (inside: HTMLElement | null) =>
+  [...(inside?.querySelectorAll("a, button") ?? [])].map(
+    (each) =>
+      each.getAttribute("aria-label") ??
+      each.querySelector("[aria-label]")?.getAttribute("aria-label") ??
+      each.textContent,
+  );
+const dots = (page: Tab) => named(page, "More") as HTMLButtonElement;
+const dialogHeading = (page: Tab) => one(page, "dialog[open] h2")?.textContent;
+
+async function openMenu(page: Tab) {
+  dots(page).focus();
+  dots(page).click();
+  await until(() => menu(page) !== null && menu(page)?.contains(document.activeElement) === true);
+}
+
+test("a laptop has the dock with Home, Invite and, for the owner, End room", async () => {
+  const { page, socket } = await room(hosting);
+  expect(header(page)).toBeNull();
+  expect(namesIn(dock(page))).toEqual(["Mueue", "Invite", "End room"]);
+  expect(dock(page)?.querySelector("a")?.getAttribute("href")).toBe("/");
+  await page.click("End room");
+  await until(() => dialogHeading(page) === "End this room?");
+  await page.click("Keep the room", "dialog");
+  await page.click("Invite");
+  await until(() => dialogHeading(page) === "Invite people");
+  await page.click("Close");
+  show(socket, {});
+  await until(() => named(page, "End room") === undefined);
+  expect(namesIn(dock(page))).toEqual(["Mueue", "Invite"]);
+});
+
+test("a phone has the same in the menu, and a guest no End room", async () => {
+  resize(390);
+  const { page, socket } = await room(hosting);
+  expect(dock(page)).toBeNull();
+  expect(header(page)?.querySelector("a")?.getAttribute("href")).toBe("/");
+  expect(menu(page)).toBeNull();
+  expect(named(page, "Invite people")).toBeUndefined();
+  expect(dots(page).getAttribute("aria-expanded")).toBe("false");
+  await openMenu(page);
+  expect(dots(page).getAttribute("aria-expanded")).toBe("true");
+  expect(namesIn(menu(page))).toEqual(["Invite people", "End room"]);
+  expect(document.activeElement).toBe(named(page, "Invite people"));
+  await page.click("End room");
+  await until(() => dialogHeading(page) === "End this room?" && menu(page) === null);
+  await page.click("Keep the room", "dialog");
+  await until(() => dialogHeading(page) === undefined);
+  expect(document.activeElement).toBe(dots(page));
+  show(socket, {});
+  await until(() => page.root.querySelector(".controls") === null);
+  await openMenu(page);
+  expect(namesIn(menu(page))).toEqual(["Invite people"]);
+});
+
+test("the menu closes with Escape, a press outside and a choice, and the focus is kept", async () => {
+  resize(390);
+  const { page } = await room(hosting);
+  await openMenu(page);
+  pressEscape();
+  await until(() => menu(page) === null);
+  expect(document.activeElement).toBe(dots(page));
+
+  await openMenu(page);
+  one(page, "h1, .first")?.click();
+  await until(() => menu(page) === null);
+  expect(document.activeElement).toBe(dots(page));
+
+  await openMenu(page);
+  const elsewhere = field(page);
+  elsewhere?.focus();
+  elsewhere?.click();
+  await until(() => menu(page) === null);
+  expect(document.activeElement).toBe(elsewhere);
+
+  await openMenu(page);
+  await page.click("Invite people");
+  await until(() => dialogHeading(page) === "Invite people" && menu(page) === null);
+  await page.click("Close");
+  await until(() => dialogHeading(page) === undefined);
+  expect(document.activeElement).toBe(dots(page));
+});
+
+test("on a phone the header is set aside while results are open", async () => {
+  resize(390);
+  const { page, socket } = await room();
+  await found(page, socket);
+  expect(header(page)?.closest<HTMLElement>(".frame")?.inert).toBe(true);
+  await page.click("Close");
+  await until(() => header(page)?.closest<HTMLElement>(".frame")?.inert === false);
+});
+
+test.each([390, 1366])("the room is named once on the page, at %i wide", async (width) => {
+  resize(width);
+  const { page, socket } = await room();
+  const times = () => page.text().split("ABCDEF").length - 1;
+  expect(times()).toBe(1);
+  show(socket, { current: play() });
+  await until(() => heading(page) === "Now Song");
+  expect(times()).toBe(1);
+  expect(one(page, ".room-name")?.textContent).toBe(width > 860 ? "Room ABCDEF" : undefined);
+});
+
+const volumeBox = (page: Tab) => one(page, ".sound-box");
+const opener = (page: Tab) => named(page, "Volume") as HTMLButtonElement;
+const isLoud = (page: Tab) => volumeBox(page)?.classList.contains("is-open") === true;
+
+test("the sound opens with a press where there is little room, sends the volume once, and closes", async () => {
+  resize(1000);
+  const { page, socket } = await room({ ...hosting, current: play(), volume: 80 });
+  expect(opener(page).getAttribute("aria-expanded")).toBe("false");
+  opener(page).click();
+  await until(() => isLoud(page) && document.activeElement === slider(page));
+  expect(opener(page).getAttribute("aria-expanded")).toBe("true");
+  slide(page, 60);
+  slide(page, 50);
+  page.clock.advance(1_000);
+  expect(socket.actions).toMatchObject([{ type: "set-volume", percent: 50 }]);
+  pressEscape();
+  await until(() => !isLoud(page));
+  expect(document.activeElement).toBe(opener(page));
+
+  opener(page).click();
+  await until(() => isLoud(page));
+  one(page, "h1")?.click();
+  await until(() => !isLoud(page));
+  expect(document.activeElement).toBe(opener(page));
+
+  opener(page).click();
+  await until(() => isLoud(page));
+  field(page)?.focus();
+  await until(() => !isLoud(page));
+  expect(document.activeElement).toBe(field(page));
+  expect(socket.actions).toHaveLength(1);
+});
+
+test("a dragged slider stays held until it is let go, wherever that is", async () => {
+  const { page } = await room({ ...hosting, current: play() });
+  const held = () => volumeBox(page)?.classList.contains("is-held");
+  slider(page)?.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  await until(() => held() === true);
+  window.dispatchEvent(new Event("pointerup"));
+  await until(() => held() === false);
+});
+
+test("on a laptop the slider can be reached and changed with the keyboard alone", async () => {
+  const { page, socket } = await room({ ...hosting, current: play(), volume: 80 });
+  expect(controlNames(page)).toEqual(["Volume", "Volume", "Pause", "Skip"]);
+  expect(slider(page)?.tabIndex).toBeGreaterThanOrEqual(0);
+  slider(page)?.focus();
+  slide(page, 75);
+  page.clock.advance(300);
+  expect(socket.actions).toMatchObject([{ type: "set-volume", percent: 75 }]);
+});
+
+test("turning a tablet changes the parts and keeps the text in the field", async () => {
+  const { page } = await room(hosting);
+  const input = field(page);
+  if (input == null) throw new Error("No field");
+  input.value = "half a title";
+  input.focus();
+  const song = one(page, ".now");
+  resize(800);
+  await until(() => header(page) !== null && dock(page) === null);
+  expect([field(page), one(page, ".now")]).toEqual([input, song]);
+  expect(input.value).toBe("half a title");
+  expect(document.activeElement).toBe(input);
+
+  await openMenu(page);
+  await page.click("Invite people");
+  await until(() => dialogHeading(page) === "Invite people");
+  const dialog = one(page, "dialog[open]");
+  resize(1000);
+  await until(() => dock(page) !== null && header(page) === null);
+  expect(one(page, "dialog[open]")).toBe(dialog);
+  expect(field(page)).toBe(input);
+  expect(input.value).toBe("half a title");
+  await page.click("Close");
+  await until(() => dialogHeading(page) === undefined);
+  // The button that opened it went with the header.
+  expect(document.activeElement).toBe(named(page, "Invite"));
 });

@@ -33,6 +33,15 @@ export function OwnerControls({ connection, view, environment }: Props) {
   });
   return (
     <div class="controls">
+      {/* First, as it stands on the left. */}
+      {canPause && current !== null && (
+        <Volume
+          connection={connection}
+          volume={view.volume}
+          isAway={isAway}
+          later={environment.later}
+        />
+      )}
       {canPause && (
         <button
           type="button"
@@ -52,14 +61,6 @@ export function OwnerControls({ connection, view, environment }: Props) {
           words={view.vote === null ? "Skip" : "Skip now"}
           isOff={isAway}
           {...skip}
-        />
-      )}
-      {canPause && current !== null && (
-        <Volume
-          connection={connection}
-          volume={view.volume}
-          isAway={isAway}
-          later={environment.later}
         />
       )}
     </div>

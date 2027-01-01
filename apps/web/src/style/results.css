@@ -37,8 +37,9 @@
   top: calc(100% + 8px);
   right: 0;
   left: 0;
-  /* `--seen` is what a phone's keyboard leaves of the screen. */
-  max-height: calc(var(--seen, 100vh) - 110px);
+  /* `--seen` is what a phone's keyboard leaves of the screen. The page does not scroll, so the
+     panel must end inside it. */
+  max-height: calc(var(--seen, 100dvh) - 110px);
   padding: 0 16px 16px;
   overflow: auto;
   /* At the end of the results, the page behind stays where it is. */
@@ -47,6 +48,11 @@
   border-radius: 32px;
   background: var(--raised);
   box-shadow: 0 24px 70px var(--lift);
+}
+
+/* A warning above the field takes of the height too. */
+.room:has(.notice) .results {
+  max-height: calc(var(--seen, 100dvh) - 220px);
 }
 
 /* A mouse's scrollbar would cut across the rounded corners, so it stops short of them. */
@@ -145,9 +151,13 @@
     font-size: 16px;
   }
 
-  .results {
-    max-height: calc(var(--seen, 100vh) - 170px);
-    padding: 0 8px 12px;
+  /* Upwards from the field at the bottom, no higher than what can be seen above it. */
+  .results,
+  .room:has(.notice) .results {
+    top: auto;
+    bottom: calc(100% + 8px);
+    max-height: min(var(--seen, 100dvh) - 110px, 100dvh - 170px);
+    padding: 0 var(--gap-8) var(--gap-12);
   }
 
   .results .head {
