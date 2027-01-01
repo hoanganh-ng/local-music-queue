@@ -65,13 +65,16 @@ export function useButtonStrip(
   };
 }
 
-/** Scrolls up until the first line that was whole is below the chat's top. */
+/**
+ * Scrolls up until the first thing to read that was whole is below the chat's top. A time, a name
+ * and a message each count by itself: one of them may be in view while the one above it is not.
+ */
 function bringOut(chat: HTMLElement): void {
   const { top } = chat.getBoundingClientRect();
-  // A line at the very edge may be a fraction of a pixel out, as a browser rounds.
-  const edge = topOf(chat) - 1;
-  const whole = [...chat.querySelectorAll("li")].find(
-    (line) => line.getBoundingClientRect().top >= edge,
+  // One at the very edge may be a fraction of a pixel out, as a browser rounds.
+  const edge = topOf(chat) - 0.5;
+  const whole = [...chat.querySelectorAll("time, .who, [data-cursor]")].find(
+    (read) => read.getBoundingClientRect().top >= edge,
   );
   const hidden = whole === undefined ? 0 : top - whole.getBoundingClientRect().top;
   if (hidden > 0) chat.scrollTop -= hidden;

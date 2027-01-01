@@ -2900,6 +2900,7 @@ const box = (top: number, left: number, height: number) =>
 
 const linePx = 50;
 const stripPx = 64;
+const headPx = 20;
 const chatPx = 200;
 
 /**
@@ -2927,9 +2928,12 @@ function layOut(page: Tab) {
     // With the keyboard on Show older, the button's strip stands above the scrolling area.
     const isPinned = chat.querySelector(".older :focus-visible") !== null;
     if (this === chat) return box(isPinned ? stripPx : 0, 0, isPinned ? chatPx - stripPx : chatPx);
-    const marked = this.matches("li") ? this.querySelector("[data-cursor]") : this;
+    // A time, a name and the whole item start above the item's message.
+    const isHead = this.matches("li, time, .who");
+    const marked = isHead ? this.closest("li")?.querySelector("[data-cursor]") : this;
     const at = cursorsNow().indexOf(marked as HTMLElement);
-    return box(at < 0 ? 0 : at * linePx - chat.scrollTop, 0, linePx);
+    const top = at < 0 ? 0 : at * linePx - chat.scrollTop;
+    return isHead ? box(top - headPx, 0, headPx) : box(top, 0, linePx);
   });
   const topOf = (cursor: number) =>
     chat.querySelector(`[data-cursor="${cursor}"]`)?.getBoundingClientRect().top;
@@ -3073,6 +3077,31 @@ test("the keyboard's focus on Show older moves a line out from under its strip, 
   expect(chat.topOf(100)).toBe(stripPx + 20);
   showOlder(page)?.blur();
   expect(chat.topOf(100)).toBe(stripPx + 20);
+});
+
+test("a message, a name and a time each count by itself under the strip", async () => {
+  const lines = run(81, 129).map((line) =>
+    line.cursor === 100 ? added(100, { by: "Mai", isMine: false }) : line,
+  );
+  const { page, socket } = await chatWith(lines, true);
+  await openTab(page, "activity");
+  const chat = layOut(page);
+  tellLive(socket, added(130));
+  await until(() => chatLines(page).length === 50);
+  const name = () =>
+    chat.chat.querySelector('[data-cursor="100"]')?.closest("li")?.querySelector(".who");
+
+  // The name is partly scrolled away, and its message is wholly in view.
+  chat.scrollByReader(19 * linePx - 10);
+  expect(name()?.getBoundingClientRect().top).toBe(-10);
+  showOlder(page)?.focus();
+  expect(chat.topOf(100)).toBe(stripPx);
+
+  showOlder(page)?.blur();
+  // The name is wholly in view too, so it is the one brought out.
+  chat.scrollByReader(19 * linePx - 25);
+  showOlder(page)?.focus();
+  expect(name()?.getBoundingClientRect().top).toBe(stripPx);
 });
 
 test("a reader at the newest line stays there when Show older takes the focus", async () => {
