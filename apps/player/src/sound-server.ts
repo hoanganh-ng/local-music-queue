@@ -115,6 +115,8 @@ class SoundState {
   }
 
   heardAlive(isReady: boolean): void {
+    // Without the command stream the page cannot play, so a report changes nothing.
+    if (this.#page === null) return;
     this.#aliveAt = this.#now();
     this.#isReady = isReady;
   }
@@ -137,7 +139,10 @@ class SoundState {
     if (this.#current === null) this.#send({ call: "stop" });
     else this.#send({ call: "play", ...this.#current });
     page.on("close", () => {
-      if (this.#page === page) this.#page = null;
+      if (this.#page !== page) return;
+      this.#page = null;
+      // The last alive time stays, so a short break is not yet silence.
+      this.#isReady = false;
     });
   }
 

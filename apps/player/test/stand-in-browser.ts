@@ -12,11 +12,13 @@ export async function writeStandInBrowser(
     readonly openPage?: boolean;
     readonly isReadyFile?: string;
     readonly silentFile?: string;
+    readonly aliveFile?: string;
+    readonly breakFile?: string;
   },
 ): Promise<string> {
   const path = join(folder, "stand-in-browser");
   const source = `#!/usr/bin/env node
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 const args = process.argv.slice(2);
 writeFileSync(${JSON.stringify(options.argsFile)}, JSON.stringify({
   argv: args,
@@ -41,29 +43,60 @@ if (${options.openPage === true ? "true" : "false"}) {
   const report = base + "report";
   const isReadyFile = ${JSON.stringify(options.isReadyFile ?? "")};
   const silentFile = ${JSON.stringify(options.silentFile ?? "")};
-  const postAlive = () => {
-    if (silentFile !== "" && existsSync(silentFile)) return;
-    const isReady = isReadyFile === "" || existsSync(isReadyFile);
+  const aliveFile = ${JSON.stringify(options.aliveFile ?? "")};
+  const breakFile = ${JSON.stringify(options.breakFile ?? "")};
+  const post = (body) => {
     void fetch(report, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "alive", isReady }),
+      body: JSON.stringify(body),
     }).catch(() => undefined);
   };
-  fetch(events).then(async (response) => {
+  const postAlive = () => {
+    if (silentFile !== "" && existsSync(silentFile)) return;
+    const isReady = isReadyFile === "" || existsSync(isReadyFile);
+    post({ type: "alive", isReady });
+    if (aliveFile !== "") writeFileSync(aliveFile, JSON.stringify({ isReady }));
+  };
+  let pending = "";
+  const obey = (text) => {
+    pending += text;
+    const pieces = pending.split("\\n\\n");
+    pending = pieces.pop() ?? "";
+    for (const piece of pieces) {
+      const line = piece.split("\\n").find((entry) => entry.startsWith("data:"));
+      if (line === undefined) continue;
+      const call = JSON.parse(line.slice(5).trim());
+      if (call.call === "close") process.exit(0);
+      if (call.call === "play") post({ type: "started", play: call.play });
+    }
+  };
+  const openStream = async () => {
+    const hold = new AbortController();
+    let broke = false;
+    const response = await fetch(events, { signal: hold.signal });
     const reader = response.body?.getReader();
     if (reader === undefined) return;
     postAlive();
     const alive = setInterval(postAlive, 100);
+    const watchBreak = breakFile === "" ? null : setInterval(() => {
+      if (!existsSync(breakFile)) return;
+      unlinkSync(breakFile);
+      broke = true;
+      hold.abort();
+    }, 20);
     try {
       for (;;) {
         const chunk = await reader.read();
         if (chunk.done) break;
-        if (Buffer.from(chunk.value).toString().includes('"call":"close"')) process.exit(0);
+        obey(Buffer.from(chunk.value).toString());
       }
     } catch {}
     clearInterval(alive);
-  }).catch(() => undefined);
+    if (watchBreak !== null) clearInterval(watchBreak);
+    if (broke) await openStream();
+  };
+  openStream().catch(() => undefined);
 }
 setInterval(() => {}, 1000);
 `;

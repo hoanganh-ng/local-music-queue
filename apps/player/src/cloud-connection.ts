@@ -43,7 +43,6 @@ export function connect(deps: {
   onState?: (state: CloudState) => void;
 }): PlayerHandle {
   const player = new CloudConnection(deps);
-  player.start();
   return { hear: (event) => player.hear(event), stop: () => player.stop() };
 }
 
@@ -63,6 +62,7 @@ class CloudConnection {
   #cancelCode: (() => void) | null = null;
   #heardAnswer = false;
   #saidUnreachable = false;
+  #said: CloudState | null = null;
   readonly #mixes = new NewestOnly();
 
   constructor(deps: Parameters<typeof connect>[0]) {
@@ -77,9 +77,6 @@ class CloudConnection {
       send: (message) => this.#send(message),
       later: deps.later,
     });
-  }
-
-  start(): void {
     this.#open();
   }
 
@@ -97,7 +94,7 @@ class CloudConnection {
 
   #open(): void {
     if (this.#stopped) return;
-    this.#deps.onState?.({ type: "connecting" });
+    this.#tell({ type: "connecting" });
     const generation = ++this.#generation;
     const socket = new WebSocket(socketUrl(this.#deps.address), {
       headers: {
@@ -155,12 +152,12 @@ class CloudConnection {
       this.#send({ type: "new-code" }),
     );
     this.#heardAnswer = true;
-    this.#deps.onState?.({ type: "pairing", code });
+    this.#tell({ type: "pairing", code });
   }
 
   #paired(): void {
     this.#heardAnswer = true;
-    this.#deps.onState?.({ type: "paired" });
+    this.#tell({ type: "paired" });
   }
 
   #leaveRoom(): void {
@@ -251,6 +248,7 @@ class CloudConnection {
   }
 
   #retry(): void {
+    this.#tell({ type: "connecting" });
     const delay = reconnectDelay(this.#attempt, this.#deps.random());
     this.#attempt += 1;
     this.#cancelWait?.();
@@ -300,10 +298,16 @@ class CloudConnection {
     else socket?.close();
   }
 
+  #tell(state: CloudState): void {
+    if (JSON.stringify(this.#said) === JSON.stringify(state)) return;
+    this.#said = state;
+    this.#deps.onState?.(state);
+  }
+
   #clearAlive(): void {
     this.#cancelPing?.();
-    this.#cancelLost?.();
     this.#cancelPing = null;
+    this.#cancelLost?.();
     this.#cancelLost = null;
   }
 }

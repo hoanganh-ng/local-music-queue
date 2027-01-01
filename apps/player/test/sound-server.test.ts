@@ -290,6 +290,47 @@ test("a page that connects is alive and not ready", async () => {
   (await reading).close();
 });
 
+test("a page without a stream is not ready", async () => {
+  const nowMs = 1_000;
+  const events: SoundEvent[] = [];
+  const server = await startSoundServer(
+    (event) => {
+      events.push(event);
+    },
+    () => nowMs,
+  );
+  close = () => server.close();
+  const answer = await postAlive(server.address, true);
+  expect(answer.status).toBe(204);
+  expect(server.page()).toEqual({ aliveAt: null, isReady: false });
+  expect(events).toEqual([]);
+});
+
+test("closing the stream makes the page not ready and keeps when it was last alive", async () => {
+  let nowMs = 1_000;
+  const events: SoundEvent[] = [];
+  const server = await startSoundServer(
+    (event) => {
+      events.push(event);
+    },
+    () => nowMs,
+  );
+  close = () => server.close();
+  const reading = await openEvents(server.address);
+  await until(() => server.page().aliveAt !== null);
+  nowMs = 2_500;
+  expect((await postAlive(server.address, true)).status).toBe(204);
+  expect(server.page()).toEqual({ aliveAt: 2_500, isReady: true });
+  reading.close();
+  await until(() => server.page().isReady === false);
+  expect(server.page()).toEqual({ aliveAt: 2_500, isReady: false });
+  nowMs = 4_000;
+  const late = await postAlive(server.address, true);
+  expect(late.status).toBe(204);
+  expect(server.page()).toEqual({ aliveAt: 2_500, isReady: false });
+  expect(events).toEqual([]);
+});
+
 test("an alive report moves the time and says whether it is ready", async () => {
   let nowMs = 1_000;
   const events: SoundEvent[] = [];

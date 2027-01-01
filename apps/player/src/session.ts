@@ -32,6 +32,7 @@ export type SessionOptions = {
   server: Awaited<ReturnType<typeof startSoundServer>>;
   onPageReady: () => void;
   onPage?: (isReady: boolean) => void;
+  onEnding?: () => void;
 };
 
 export class Session {
@@ -41,6 +42,7 @@ export class Session {
   #ending: Promise<void> | null = null;
   #askedCloud = false;
   #pageReady = false;
+  #notReadySince: number | null = null;
 
   constructor(options: SessionOptions) {
     this.#options = options;
@@ -106,7 +108,18 @@ export class Session {
     while (this.#ending === null) {
       const page = this.#options.server.page();
       const aliveAt = page.aliveAt ?? started;
-      if (performance.now() - aliveAt >= this.#options.limits.pageMs) {
+      const now = performance.now();
+      if (now - aliveAt >= this.#options.limits.pageMs) {
+        throw new Error("The player's page in the browser stopped answering.");
+      }
+      if (page.isReady) this.#notReadySince = null;
+      else this.#notReadySince ??= now;
+      // After the cloud has been asked, an unready page is silence even while it stays alive.
+      if (
+        this.#askedCloud &&
+        this.#notReadySince !== null &&
+        now - this.#notReadySince >= this.#options.limits.pageMs
+      ) {
         throw new Error("The player's page in the browser stopped answering.");
       }
       this.#noteReady(page.isReady);
@@ -125,6 +138,7 @@ export class Session {
   }
 
   async #end(): Promise<void> {
+    this.#options.onEnding?.();
     this.#player?.stop();
     const { server, limits } = this.#options;
     if (this.#browser !== null) {

@@ -413,12 +413,27 @@ test("tells connecting, the pairing code and paired, and connecting again after 
   await until(() => states.some((state) => (state as { type: string }).type === "paired"));
   expect(states).toContainEqual({ type: "paired" });
   socket.drop();
+  await until(() => (states.at(-1) as { type?: string } | undefined)?.type === "connecting");
+  expect(states.at(-1)).toEqual({ type: "connecting" });
+  const connectingAfterLoss = states.filter(
+    (state) => (state as { type: string }).type === "connecting",
+  ).length;
   await until(() => clock.nextIn === 1_000);
   clock.advance(1_000);
-  await until(
-    () => states.filter((state) => (state as { type: string }).type === "connecting").length >= 2,
+  const again = await connected(2);
+  expect(states.filter((state) => (state as { type: string }).type === "connecting").length).toBe(
+    connectingAfterLoss,
   );
+  send(again, { type: "waiting" });
+  await until(() => states.some((state) => (state as { type: string }).type === "paired"));
+  server.isSilent = true;
+  await until(() => clock.nextIn === 60_000);
+  clock.advance(60_000);
+  await until(() => again.received.includes("ping"));
+  clock.advance(10_000);
+  await until(() => (states.at(-1) as { type?: string } | undefined)?.type === "connecting");
   expect(states.at(-1)).toEqual({ type: "connecting" });
+  expect(clock.nextIn).toBe(1_000);
 });
 
 test("a lookup is answered with what was found, or with nothing when it breaks", async () => {

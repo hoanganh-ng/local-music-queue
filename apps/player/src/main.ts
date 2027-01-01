@@ -39,9 +39,9 @@ export async function startPlayer(
   const ytDlp = await installYtDlp(folder, fetch);
   let hear: (event: SoundEvent) => void = () => undefined;
   const server = await startSoundServer((event) => hear(event));
-  let pageReady = false;
   let cloud: CloudState = { type: "connecting" };
   const tell = () => {
+    const pageReady = server.page().isReady;
     options.onState?.({
       isReady: pageReady && (cloud.type === "pairing" || cloud.type === "paired"),
       cloud,
@@ -55,9 +55,11 @@ export async function startPlayer(
     browser: options.browser || process.env.MUSIC_QUEUE_BROWSER,
     address: server.address,
     server,
-    onPage: (isReady) => {
-      pageReady = isReady;
+    onPage: () => {
       tell();
+    },
+    onEnding: () => {
+      options.onState?.({ isReady: false, cloud });
     },
     onPageReady: () => {
       const player = connectCloud({
@@ -75,6 +77,7 @@ export async function startPlayer(
       hear = (event) => player.hear(event);
     },
   });
+  tell();
   void session.open();
   return {
     stop: () => session.stop(),

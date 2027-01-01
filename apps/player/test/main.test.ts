@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -80,11 +80,13 @@ test("a page that falls silent before the connection ends the player with code 1
   const argsFile = join(home, "args.json");
   const isReadyFile = join(home, "ready");
   const silentFile = join(home, "silent");
+  const aliveFile = join(home, "alive.json");
   const browser = await writeStandInBrowser(home, {
     argsFile,
     openPage: true,
     isReadyFile,
     silentFile,
+    aliveFile,
   });
   const codes: number[] = [];
   const printed: string[] = [];
@@ -103,6 +105,8 @@ test("a page that falls silent before the connection ends the player with code 1
   stops.push(() => player.stop());
   await until(() => player.browserPid() !== null && existsSync(argsFile));
   expect(server.sockets).toHaveLength(0);
+  await until(() => existsSync(aliveFile));
+  expect(JSON.parse(await readFile(aliveFile, "utf8"))).toEqual({ isReady: false });
   await writeFile(silentFile, "silent");
   await until(() => codes.length === 1, 4_000);
   expect(codes).toEqual([1]);
@@ -145,6 +149,7 @@ test("a page that falls silent during a song ends the player with code 1", async
       volume: 100,
     }),
   );
+  await until(() => socket.received.some((text) => text.includes('"type":"started"')));
   await writeFile(silentFile, "silent");
   await until(() => codes.length === 1, 4_000);
   expect(codes).toEqual([1]);
@@ -306,6 +311,137 @@ test("a browser that stops later ends the player with code 1", async () => {
   await until(() => codes.length === 1);
   expect(codes).toEqual([1]);
   expect(printed).toEqual(["The browser stopped."]);
+});
+
+test("an unready page after the cloud was asked ends the player with code 1", async () => {
+  server = await startStandIn();
+  const home = await homeWithYtDlp();
+  const argsFile = join(home, "args.json");
+  const isReadyFile = join(home, "ready");
+  const aliveFile = join(home, "alive.json");
+  await writeFile(isReadyFile, "ready");
+  const browser = await writeStandInBrowser(home, {
+    argsFile,
+    openPage: true,
+    isReadyFile,
+    aliveFile,
+  });
+  const codes: number[] = [];
+  const printed: string[] = [];
+  const player = await startPlayer({
+    home,
+    address: server.address,
+    browser,
+    print: (text) => {
+      printed.push(text);
+    },
+    exit: (code) => {
+      codes.push(code);
+    },
+    limits,
+  });
+  stops.push(() => player.stop());
+  await until(() => (server?.sockets.length ?? 0) === 1);
+  server.sockets[0]?.send(JSON.stringify({ type: "waiting" }));
+  await unlink(isReadyFile);
+  await until(() => {
+    if (!existsSync(aliveFile)) return false;
+    return (JSON.parse(readFileSync(aliveFile, "utf8")) as { isReady: boolean }).isReady === false;
+  });
+  await until(() => codes.length === 1, 4_000);
+  expect(codes).toEqual([1]);
+  expect(printed).toEqual(["The player's page in the browser stopped answering."]);
+});
+
+test("a short break of the stream that recovers does not end the player", async () => {
+  server = await startStandIn();
+  const home = await homeWithYtDlp();
+  const argsFile = join(home, "args.json");
+  const breakFile = join(home, "break");
+  const aliveFile = join(home, "alive.json");
+  const browser = await writeStandInBrowser(home, {
+    argsFile,
+    openPage: true,
+    breakFile,
+    aliveFile,
+  });
+  const codes: number[] = [];
+  const player = await startPlayer({
+    home,
+    address: server.address,
+    browser,
+    print: () => undefined,
+    exit: (code) => {
+      codes.push(code);
+    },
+    limits,
+  });
+  stops.push(() => player.stop());
+  await until(() => (server?.sockets.length ?? 0) === 1);
+  server.sockets[0]?.send(JSON.stringify({ type: "waiting" }));
+  await writeFile(breakFile, "break");
+  await until(() => !existsSync(breakFile));
+  await until(() => existsSync(aliveFile));
+  const started = Date.now();
+  await until(() => Date.now() - started > limits.pageMs, 3_000);
+  expect(codes).toEqual([]);
+  expect(player.browserPid()).not.toBeNull();
+  expect(server.sockets.length).toBeGreaterThanOrEqual(1);
+});
+
+test("onState is told at the start, from the page now, and not ready before the browser closes", async () => {
+  server = await startStandIn();
+  const home = await homeWithYtDlp();
+  const argsFile = join(home, "args.json");
+  const isReadyFile = join(home, "ready");
+  const silentFile = join(home, "silent");
+  await writeFile(isReadyFile, "ready");
+  const browser = await writeStandInBrowser(home, {
+    argsFile,
+    openPage: true,
+    isReadyFile,
+    silentFile,
+  });
+  const states: { isReady: boolean; cloud: { type: string } }[] = [];
+  let browserUpWhenEnded = false;
+  let browserPid: () => number | null = () => null;
+  const player = await startPlayer({
+    home,
+    address: server.address,
+    browser,
+    print: () => undefined,
+    exit: () => undefined,
+    limits,
+    onState: (state) => {
+      states.push(state);
+      if (!state.isReady && browserPid() !== null && states.length > 1) {
+        browserUpWhenEnded = true;
+      }
+    },
+  });
+  browserPid = () => player.browserPid();
+  stops.push(() => player.stop());
+  expect(states[0]).toEqual({ isReady: false, cloud: { type: "connecting" } });
+  await until(() => (server?.sockets.length ?? 0) === 1);
+  const socket = server.sockets[0];
+  if (socket === undefined) throw new Error("No socket");
+  socket.send(JSON.stringify({ type: "waiting" }));
+  await until(() => states.some((state) => state.isReady && state.cloud.type === "paired"));
+  await writeFile(silentFile, "silent");
+  const address = player.pageAddress();
+  if (address === null) throw new Error("No page");
+  const replacement = await fetch(`${address}events`);
+  expect(replacement.ok).toBe(true);
+  socket.send(JSON.stringify({ type: "pairing-code", code: "ABC23467", expiresAt: 1 }));
+  await until(() => states.some((state) => state.cloud.type === "pairing"));
+  expect(states.filter((state) => state.cloud.type === "pairing").at(-1)).toEqual({
+    isReady: false,
+    cloud: { type: "pairing", code: "ABC23467" },
+  });
+  await replacement.body?.cancel();
+  await player.stop();
+  expect(states.at(-1)?.isReady).toBe(false);
+  expect(browserUpWhenEnded).toBe(true);
 });
 
 test("a page that never connects ends the player with code 1", async () => {
