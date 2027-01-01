@@ -401,6 +401,28 @@ test("at 3 idle hours the waiting pick is dropped and nothing is asked until som
   await setVolume(w.deps, p.from(owner.id), 50);
   expect(mixesOf(p)).toHaveLength(2);
 });
+test("one person's song keeps the music going for 55 songs", async () => {
+  const p = await party();
+  await p.add(owner.id, "one");
+  await start(p);
+  const mix = [video("one"), ...Array.from({ length: 59 }, (_, i) => video(`mix-${i}`))];
+  expect(new Set(mix.map((song) => song.videoId)).size).toBe(60);
+  const played = ["one"];
+  for (let n = 0; n < 55; n++) {
+    await answer(p, newestMix(p), mix);
+    expect(p.waiting).toHaveLength(1);
+    await end(p);
+    const title = titleNow(p);
+    if (title === undefined) throw new Error("Expected an auto song");
+    played.push(title);
+    await start(p);
+  }
+  expect(played).toHaveLength(56);
+  for (let i = 0; i + 50 <= played.length; i++) {
+    const window = played.slice(i, i + 50);
+    expect(new Set(window).size).toBe(window.length);
+  }
+});
 test("waking the auto queue does not bring back an expired mix", async () => {
   const p = await asked();
   const w = p.world;

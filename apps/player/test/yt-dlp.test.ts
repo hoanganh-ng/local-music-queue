@@ -5,7 +5,7 @@ import { parseVideoId, type VideoId } from "@lmq/core/domain/song.ts";
 import { parseMessage } from "@lmq/protocol/connection.ts";
 import { FromPlayer } from "@lmq/protocol/from-player.ts";
 import { expect, test, vi } from "vitest";
-import { lookUpVideo, type RunProgram, runProgram, searchVideos } from "../src/yt-dlp.ts";
+import { findMix, lookUpVideo, type RunProgram, runProgram, searchVideos } from "../src/yt-dlp.ts";
 
 const video = (id: string): VideoId => {
   const parsed = parseVideoId(id);
@@ -303,4 +303,81 @@ test("a link lookup without any live status is still refused", async () => {
   delete body.live_status;
   delete body.is_live;
   expect(await lookUpVideo(answering(JSON.stringify(body)), VIDEO)).toBeNull();
+});
+
+function mixId(index: number): string {
+  return `Mix${String(index).padStart(8, "0")}`;
+}
+
+function mixDump(id: string, fields: Record<string, unknown> = {}) {
+  return searchDump(id, fields);
+}
+
+function mixSong(id: string, fields: Record<string, unknown> = {}) {
+  const parsed = parseVideoId(id);
+  if (parsed === null) throw new Error("Bad fixture video");
+  return {
+    videoId: parsed,
+    title: "A song",
+    channel: "A channel",
+    durationSeconds: 12,
+    isLive: false,
+    ...fields,
+  };
+}
+
+function utf8Bytes(value: unknown): number {
+  return new TextEncoder().encode(JSON.stringify(value)).length;
+}
+
+test("asks for the mix of one song, with these arguments", async () => {
+  let seen: readonly string[] = [];
+  await findMix(async (args) => {
+    seen = args;
+    return { code: 1, stdout: "" };
+  }, VIDEO);
+  expect(seen).toEqual([
+    "--ignore-config",
+    "--flat-playlist",
+    "--skip-download",
+    "--playlist-items",
+    "1:100",
+    "--dump-json",
+    "--",
+    "https://www.youtube.com/watch?v=A1b2C3d4E_5&list=RDA1b2C3d4E_5",
+  ]);
+});
+
+test("gives each song of a mix once, and at most 60", async () => {
+  const unique = Array.from({ length: 70 }, (_, i) => mixId(i));
+  const repeated = unique.slice(0, 30);
+  const stdout = [...unique, ...repeated].map((id) => mixDump(id)).join("\n");
+  const found = await findMix(answering(stdout), VIDEO);
+  expect(found).toEqual(unique.slice(0, 60).map((id) => mixSong(id)));
+});
+
+test("leaves out the last songs of a mix that would be too big to send", async () => {
+  const title = "ế".repeat(300);
+  const stdout = Array.from({ length: 60 }, (_, i) => mixDump(mixId(i), { title })).join("\n");
+  const found = await findMix(answering(stdout), VIDEO);
+  if (found === null) throw new Error("Expected a mix");
+  const songs = Array.from({ length: 60 }, (_, i) => mixSong(mixId(i), { title }));
+  const kept: typeof songs = [];
+  for (const song of songs) {
+    const next = [...kept, song];
+    if (utf8Bytes(next) > 24_000) break;
+    kept.push(song);
+  }
+  expect(kept.length).toBeGreaterThan(0);
+  expect(kept.length).toBeLessThan(60);
+  expect(found).toEqual(kept);
+  expect(utf8Bytes(found)).toBeLessThanOrEqual(24_000);
+  const message = { type: "found" as const, lookup: "lookup-1", videos: found };
+  expect(utf8Bytes(message)).toBeLessThan(32 * 1024);
+  expect(parseMessage(FromPlayer, JSON.stringify(message))).toEqual(message);
+});
+
+test("a mix that cannot be read is null", async () => {
+  expect(await findMix(answering("", 1), VIDEO)).toBeNull();
+  expect(await findMix(async () => Promise.reject(new Error("Broken")), VIDEO)).toBeNull();
 });

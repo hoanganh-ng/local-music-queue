@@ -19,6 +19,6 @@ const foundVideo = v.object({ ...songFields, isLive: v.boolean() });
 
 export const foundVideos = v.pipe(v.array(foundVideo), v.maxLength(10), v.readonly());
 
-export const playerFoundVideos = v.pipe(v.array(foundVideo), v.maxLength(15), v.readonly());
+export const playerFoundVideos = v.pipe(v.array(foundVideo), v.maxLength(60), v.readonly());
 
 export const roomEnded = v.object({ type: v.literal("room-ended") });

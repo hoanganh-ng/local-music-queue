@@ -1,5 +1,5 @@
 import { playId } from "@lmq/core/domain/ids.ts";
-import { type FoundVideo, parseVideoId } from "@lmq/core/domain/song.ts";
+import { type FoundVideo, parseVideoId, type VideoId } from "@lmq/core/domain/song.ts";
 import { parseMessage } from "@lmq/protocol/connection.ts";
 import { FromPlayer } from "@lmq/protocol/from-player.ts";
 import type { ToPlayer } from "@lmq/protocol/to-player.ts";
@@ -51,6 +51,7 @@ function startPlayer(options: {
   secret?: string;
   lookUp?: LookUp;
   search?: (text: string) => Promise<FoundVideo[] | null>;
+  findMix?: (seed: VideoId) => Promise<readonly FoundVideo[] | null>;
 }) {
   const clock = options.clock ?? new Clock();
   if (server === undefined) throw new Error("No server");
@@ -60,6 +61,7 @@ function startPlayer(options: {
     sound: options.sound,
     lookUp: options.lookUp ?? (async () => null),
     search: options.search ?? (async () => null),
+    findMix: options.findMix ?? (async () => null),
     now: clock.now,
     later: clock.later,
     random: () => 0,
@@ -390,6 +392,7 @@ test("the first waiting, pairing-code or hello is announced once", async () => {
     sound: soundStandIn().sound,
     lookUp: async () => null,
     search: async () => null,
+    findMix: async () => null,
     now: clock.now,
     later: clock.later,
     random: () => 0,
@@ -500,14 +503,75 @@ test("a search that finishes after the room has changed is not sent anywhere", a
   expect(messages(second)).toEqual([]);
 });
 
-test("a mix is still answered with nothing", async () => {
+test("a mix is answered with what was found", async () => {
   server = await startStandIn();
-  startPlayer({ sound: soundStandIn().sound, printed: [], exited: [] });
+  const found = { videoId: VIDEO, title: "A", channel: "B", durationSeconds: 9, isLive: false };
+  let asked: VideoId | undefined;
+  startPlayer({
+    sound: soundStandIn().sound,
+    printed: [],
+    exited: [],
+    findMix: async (seed) => {
+      asked = seed;
+      return [found];
+    },
+  });
   const socket = await connected();
   await openRoom(socket);
   send(socket, { type: "find-mix", lookup: "mix-1", seed: VIDEO });
   await until(() => messages(socket).length === 2);
+  expect(asked).toBe(VIDEO);
+  expect(messages(socket).slice(1)).toEqual([{ type: "found", lookup: "mix-1", videos: [found] }]);
+});
+
+test("a mix that fails is answered with null", async () => {
+  server = await startStandIn();
+  let asked = false;
+  startPlayer({
+    sound: soundStandIn().sound,
+    printed: [],
+    exited: [],
+    findMix: async () => {
+      asked = true;
+      return null;
+    },
+  });
+  const socket = await connected();
+  await openRoom(socket);
+  send(socket, { type: "find-mix", lookup: "mix-1", seed: VIDEO });
+  await until(() => messages(socket).length === 2);
+  expect(asked).toBe(true);
   expect(messages(socket).slice(1)).toEqual([{ type: "found", lookup: "mix-1", videos: null }]);
+});
+
+test("a mix for a room that was left is not sent", async () => {
+  server = await startStandIn();
+  let finish: (videos: FoundVideo[] | null) => void = () => undefined;
+  let started = false;
+  startPlayer({
+    sound: soundStandIn().sound,
+    printed: [],
+    exited: [],
+    findMix: () => {
+      started = true;
+      return new Promise((resolve) => (finish = resolve));
+    },
+  });
+  await until(() => (server?.sockets.length ?? 0) === 1);
+  const first = server.sockets[0];
+  if (first === undefined) throw new Error("No socket");
+  await openRoom(first);
+  send(first, { type: "find-mix", lookup: "mix-1", seed: VIDEO });
+  await until(() => started);
+  send(first, { type: "room-ended" });
+  await until(() => (server?.sockets.length ?? 0) === 2);
+  const second = server.sockets[1];
+  if (second === undefined) throw new Error("No second socket");
+  send(second, { type: "waiting" });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  finish([]);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(messages(second)).toEqual([]);
 });
 
 test("a lookup that finishes after the room has ended is not sent anywhere", async () => {

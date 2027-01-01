@@ -282,13 +282,19 @@ test("the player may send fifteen videos, and a page still at most ten", () => {
   const fifteen = Array.from({ length: RESULTS_FROM_PLAYER }, () => video);
   const found = { type: "found" as const, lookup, videos: fifteen };
   expect(parseMessage(FromPlayer, JSON.stringify(found))).toEqual(found);
-  expect(
-    parseMessage(FromPlayer, JSON.stringify({ ...found, videos: [...fifteen, video] })),
-  ).toBeNull();
   const ten = fifteen.slice(0, 10);
   const results = { type: "results" as const, lookup, videos: ten };
   expect(parseMessage(ToPage, JSON.stringify(results))).toEqual(results);
   expect(parseMessage(ToPage, JSON.stringify({ ...results, videos: [...ten, video] }))).toBeNull();
+});
+
+test("an answer may hold 60 songs, and not 61", () => {
+  const sixty = Array.from({ length: 60 }, () => video);
+  const found = { type: "found" as const, lookup, videos: sixty };
+  expect(parseMessage(FromPlayer, JSON.stringify(found))).toEqual(found);
+  expect(
+    parseMessage(FromPlayer, JSON.stringify({ ...found, videos: [...sixty, video] })),
+  ).toBeNull();
 });
 
 test("drops unknown fields, including claimed identity and nested fields", () => {
@@ -314,7 +320,7 @@ test.each([
   { type: "hello", held: { play, state: "paused" } },
   { type: "hello", held: { play, state: "sounding", atSeconds: -1 } },
   { type: "hello", held: { play, state: "failed", hadStarted: true, why: "raw error" } },
-  { type: "found", lookup, videos: Array.from({ length: 16 }, () => video) },
+  { type: "found", lookup, videos: Array.from({ length: 61 }, () => video) },
   { type: "found", lookup, videos: [{ ...video, durationSeconds: -1 }] },
   { type: "found", lookup, videos: [{ ...video, title: "x".repeat(301) }] },
   { type: "found", lookup, videos: [{ ...video, channel: "x".repeat(301) }] },
