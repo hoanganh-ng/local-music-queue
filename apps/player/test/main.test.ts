@@ -156,7 +156,7 @@ test("a page that falls silent during a song ends the player with code 1", async
   expect(printed).toEqual(["The player's page in the browser stopped answering."]);
 });
 
-test("a problem ends with code 1 after the browser has closed", async () => {
+test("a problem ends with code 20 after the browser has closed", async () => {
   server = await startStandIn();
   const home = await homeWithYtDlp();
   const argsFile = join(home, "args.json");
@@ -179,7 +179,7 @@ test("a problem ends with code 1 after the browser has closed", async () => {
   const pid = player.browserPid();
   server.sockets[0]?.close(4005, "outdated");
   await until(() => codes.length === 1);
-  expect(codes).toEqual([1]);
+  expect(codes).toEqual([20]);
   expect(player.browserPid()).toBeNull();
   if (pid !== null) expect(() => process.kill(pid, 0)).toThrow();
 });
@@ -442,6 +442,136 @@ test("onState is told at the start, from the page now, and not ready before the 
   await player.stop();
   expect(states.at(-1)?.isReady).toBe(false);
   expect(browserUpWhenEnded).toBe(true);
+});
+
+test("each reason ends with its own code", { timeout: 20_000 }, async () => {
+  server = await startStandIn();
+  const home = await homeWithYtDlp();
+  const browser = await writeStandInBrowser(home, {
+    argsFile: join(home, "args.json"),
+    openPage: true,
+  });
+  const outdated: number[] = [];
+  const first = await startPlayer({
+    home,
+    address: server.address,
+    browser,
+    print: () => undefined,
+    exit: (code) => {
+      outdated.push(code);
+    },
+    limits,
+  });
+  stops.push(() => first.stop());
+  await until(() => (server?.sockets.length ?? 0) === 1);
+  server.sockets[0]?.send(JSON.stringify({ type: "waiting" }));
+  server.sockets[0]?.close(4005, "outdated");
+  await until(() => outdated.length === 1);
+  expect(outdated).toEqual([20]);
+  await first.stop();
+
+  const replacedHome = await homeWithYtDlp();
+  const replacedBrowser = await writeStandInBrowser(replacedHome, {
+    argsFile: join(replacedHome, "args.json"),
+    openPage: true,
+  });
+  const replaced: number[] = [];
+  const older = await startPlayer({
+    home: replacedHome,
+    address: server.address,
+    browser: replacedBrowser,
+    print: () => undefined,
+    exit: (code) => {
+      replaced.push(code);
+    },
+    limits,
+  });
+  stops.push(() => older.stop());
+  await until(() => (server?.sockets.length ?? 0) >= 1 && older.browserPid() !== null);
+  const olderSockets = server.sockets.length;
+  const newer = await startPlayer({
+    home: replacedHome,
+    address: server.address,
+    browser: replacedBrowser,
+    print: () => undefined,
+    exit: () => undefined,
+    limits,
+  });
+  stops.push(() => newer.stop());
+  await until(() => (server?.sockets.length ?? 0) > olderSockets);
+  await until(() => replaced.length === 1);
+  expect(replaced).toEqual([21]);
+  await older.stop();
+  await newer.stop();
+
+  const missingBrowser: number[] = [];
+  const printedBrowser: string[] = [];
+  const noBrowser = await startPlayer({
+    home: await homeWithYtDlp(),
+    address: server.address,
+    browser: "/nowhere/brave",
+    print: (text) => {
+      printedBrowser.push(text);
+    },
+    exit: (code) => {
+      missingBrowser.push(code);
+    },
+    limits,
+  });
+  stops.push(() => noBrowser.stop());
+  await until(() => missingBrowser.length === 1);
+  expect(missingBrowser).toEqual([22]);
+  expect(printedBrowser).toEqual([
+    "No usable browser was found. Install Brave, or set MUSIC_QUEUE_BROWSER.",
+  ]);
+
+  const emptyPath = await mkdtemp(join(tmpdir(), "lmq-path-"));
+  vi.stubEnv("PATH", emptyPath);
+  const missingScreen: number[] = [];
+  const printedScreen: string[] = [];
+  const screenHome = await homeWithYtDlp();
+  const screenBrowser = await writeStandInBrowser(screenHome, {
+    argsFile: join(screenHome, "args.json"),
+  });
+  const noScreen = await startPlayer({
+    home: screenHome,
+    address: server.address,
+    browser: screenBrowser,
+    print: (text) => {
+      printedScreen.push(text);
+    },
+    exit: (code) => {
+      missingScreen.push(code);
+    },
+    limits,
+  });
+  stops.push(() => noScreen.stop());
+  await until(() => missingScreen.length === 1);
+  expect(missingScreen).toEqual([23]);
+  expect(printedScreen).toEqual(["Xvfb is missing. Install the package xvfb."]);
+});
+
+test("an Xvfb that fails to start ends with code 1", async () => {
+  server = await startStandIn();
+  const path = await mkdtemp(join(tmpdir(), "lmq-xvfb-"));
+  await writeFile(join(path, "Xvfb"), "#!/usr/bin/env node\nprocess.exit(1);\n", { mode: 0o755 });
+  vi.stubEnv("PATH", path);
+  const home = await homeWithYtDlp();
+  const browser = await writeStandInBrowser(home, { argsFile: join(home, "args.json") });
+  const codes: number[] = [];
+  const player = await startPlayer({
+    home,
+    address: server.address,
+    browser,
+    print: () => undefined,
+    exit: (code) => {
+      codes.push(code);
+    },
+    limits,
+  });
+  stops.push(() => player.stop());
+  await until(() => codes.length === 1);
+  expect(codes).toEqual([1]);
 });
 
 test("a page that never connects ends the player with code 1", async () => {

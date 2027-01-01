@@ -18,13 +18,13 @@ import {
   endBrowser,
   findBrowser,
   hasExited,
-  isProfileInUse,
   openBrowser,
   openWhenProfileFree,
   type Screen,
   startScreen,
   waitForProfile,
 } from "../src/browser.ts";
+import { isProfileInUse } from "../src/profile-holder.ts";
 import { writeStandInBrowser } from "./stand-in-browser.ts";
 import { until } from "./stand-in-server.ts";
 
@@ -274,7 +274,7 @@ test("a browser that does not close when asked loses its screen, then is killed"
     screen,
   });
   expect(hasExited(browser.child)).toBe(false);
-  await endBrowser(browser, () => done.push("asked"), 200);
+  await endBrowser(browser, () => done.push("asked"), 200, "/unused");
   expect(done).toEqual(["asked", "screen"]);
   expect(browser.child.signalCode).toBe("SIGKILL");
 });
@@ -287,7 +287,7 @@ test("a browser that cannot be started counts as stopped", async () => {
     screen: SCREEN,
   });
   expect(hasExited(browser.child)).toBe(true);
-  await endBrowser(browser, () => undefined, 200);
+  await endBrowser(browser, () => undefined, 200, "/unused");
 });
 
 test("the browser is told to use the screen in memory and no other", async () => {
@@ -329,6 +329,13 @@ test("startScreen gives the number Xvfb chose, and closes it", async () => {
   });
 });
 
+test("an Xvfb that is there but may not run is not called missing", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "lmq-screen-"));
+  const program = join(folder, "Xvfb");
+  await writeFile(program, "", { mode: 0o600 });
+  await expect(startScreen(program)).rejects.toThrow("Xvfb did not start.");
+});
+
 test("without Xvfb the message says what to install", async () => {
   await expect(startScreen("/nowhere/Xvfb")).rejects.toThrow(/Install the package xvfb/);
   await expect(startScreen(await script(await folder(), "process.exit(1)"))).rejects.toThrow(
@@ -345,7 +352,12 @@ test("a profile is in use only while the process that holds it runs with it", as
   await symlink(`machine-${process.pid}`, lock);
   expect(isProfileInUse(profile)).toBe(false);
   await unlink(lock);
-  const holder = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)", profile]);
+  const holder = spawn(process.execPath, [
+    "-e",
+    "setInterval(() => {}, 1000)",
+    "--",
+    `--user-data-dir=${profile}`,
+  ]);
   children.push({ close: () => holder.kill("SIGKILL") });
   await symlink(`machine-${holder.pid}`, lock);
   await until(() => isProfileInUse(profile));
@@ -359,7 +371,12 @@ test("no browser is opened while an older copy holds the profile", async () => {
   const program = await writeStandInBrowser(dir, { argsFile });
   const profile = join(dir, "profile");
   await mkdir(profile);
-  const holder = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)", profile]);
+  const holder = spawn(process.execPath, [
+    "-e",
+    "setInterval(() => {}, 1000)",
+    "--",
+    `--user-data-dir=${profile}`,
+  ]);
   children.push({ close: () => holder.kill("SIGKILL") });
   await symlink(`machine-${holder.pid}`, join(profile, "SingletonLock"));
   await until(() => isProfileInUse(profile));
@@ -383,6 +400,49 @@ test("no browser is opened while an older copy holds the profile", async () => {
   holder.kill("SIGKILL");
   await opening;
   expect(opened).toBe(1);
+});
+
+test("a frozen older copy is ended before the new one opens", async () => {
+  const dir = await folder();
+  const argsFile = join(dir, "args.json");
+  const program = await writeStandInBrowser(dir, { argsFile });
+  const profile = join(dir, "profile");
+  await mkdir(profile);
+  const holder = spawn(process.execPath, [
+    "-e",
+    "setInterval(() => {}, 1000)",
+    "--",
+    `--user-data-dir=${profile}`,
+  ]);
+  children.push({ close: () => holder.kill("SIGKILL") });
+  const pid = holder.pid;
+  if (pid === undefined) throw new Error("No holder");
+  holder.kill("SIGSTOP");
+  await symlink(`machine-${pid}`, join(profile, "SingletonLock"));
+  await until(() => isProfileInUse(profile));
+  const browser = await openWhenProfileFree({
+    program,
+    profile,
+    address: "http://127.0.0.1:9/page/",
+    openScreen: async () => SCREEN,
+    earlyExitMs: 100,
+    retryForMs: 300,
+    profileMs: 1_000,
+    onOpen: ({ child }) => {
+      children.push({ close: () => child.kill("SIGKILL") });
+    },
+    isEnding: () => false,
+  });
+  expect(isProfileInUse(profile)).toBe(false);
+  await until(() => {
+    try {
+      process.kill(pid, 0);
+      return false;
+    } catch {
+      return true;
+    }
+  });
+  await waitForProfile(profile, browser.child, 1_000);
 });
 
 async function stubborn(): Promise<string> {

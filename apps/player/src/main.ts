@@ -7,6 +7,7 @@ import { loadSecret } from "./identity.ts";
 import { DEFAULT_LIMITS, type PlayerLimits, Session } from "./session.ts";
 import { startSoundServer } from "./sound-server.ts";
 import type { SoundEvent } from "./speaker.ts";
+import { STOP_CODES } from "./stop-reasons.ts";
 import { findMix, lookUpVideo, runProgram, searchVideos } from "./yt-dlp.ts";
 import { installYtDlp } from "./yt-dlp-install.ts";
 
@@ -109,8 +110,8 @@ function connectCloud(deps: {
     },
     random: () => Math.random(),
     print: deps.print,
-    exit: (message) => {
-      void deps.session.fail(message);
+    exit: (message, reason) => {
+      void deps.session.fail(message, STOP_CODES[reason]);
     },
     onState: deps.onState,
   });

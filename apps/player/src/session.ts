@@ -10,6 +10,7 @@ import {
 } from "./browser.ts";
 import type { PlayerHandle } from "./cloud-connection.ts";
 import type { startSoundServer } from "./sound-server.ts";
+import { CannotRun, STOP_CODES } from "./stop-reasons.ts";
 
 const PAGE_CHECK_MS = 100;
 export const DEFAULT_LIMITS = {
@@ -39,6 +40,7 @@ export class Session {
   readonly #options: SessionOptions;
   #player: PlayerHandle | null = null;
   #browser: OpenedBrowser | null = null;
+  #profile: string | null = null;
   #ending: Promise<void> | null = null;
   #askedCloud = false;
   #pageReady = false;
@@ -61,15 +63,17 @@ export class Session {
       await this.#openBrowser();
       await this.#watchPage();
     } catch (error) {
-      await this.fail(error instanceof Error ? error.message : "The browser could not start.");
+      const message = error instanceof Error ? error.message : "The browser could not start.";
+      const code = error instanceof CannotRun ? STOP_CODES[error.reason] : 1;
+      await this.fail(message, code);
     }
   }
 
-  async fail(message: string): Promise<void> {
+  async fail(message: string, code = 1): Promise<void> {
     if (this.#ending !== null) return;
     this.#options.print(message);
     await this.stop();
-    this.#options.finish(1);
+    this.#options.finish(code);
   }
 
   stop(): Promise<void> {
@@ -80,9 +84,13 @@ export class Session {
   async #openBrowser(): Promise<void> {
     const found = findBrowser(this.#options.browser, process.env.PATH ?? "");
     if (found === null) {
-      throw new Error("No usable browser was found. Install Brave, or set MUSIC_QUEUE_BROWSER.");
+      throw new CannotRun(
+        "No usable browser was found. Install Brave, or set MUSIC_QUEUE_BROWSER.",
+        "no-browser",
+      );
     }
     const profile = chooseProfile(found.isSnap, this.#options.home);
+    this.#profile = profile;
     await mkdir(profile, { recursive: true, mode: 0o700 });
     if (this.#ending !== null) return;
     const { child } = await openWhenProfileFree({
@@ -141,8 +149,8 @@ export class Session {
     this.#options.onEnding?.();
     this.#player?.stop();
     const { server, limits } = this.#options;
-    if (this.#browser !== null) {
-      await endBrowser(this.#browser, () => server.closePage(), limits.closeMs);
+    if (this.#browser !== null && this.#profile !== null) {
+      await endBrowser(this.#browser, () => server.closePage(), limits.closeMs, this.#profile);
     }
     this.#browser = null;
     server.close();

@@ -1,7 +1,9 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { accessSync, constants, lstatSync, readFileSync, readlinkSync } from "node:fs";
+import { accessSync, constants, lstatSync, readlinkSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { basename, delimiter, dirname, join, resolve } from "node:path";
+import { endHolder, isProfileInUse } from "./profile-holder.ts";
+import { CannotRun } from "./stop-reasons.ts";
 
 const REOPEN_MS = 250;
 const SCREEN_MS = 10_000;
@@ -47,18 +49,23 @@ export async function startScreen(program = "Xvfb"): Promise<Screen> {
     detached: true, // Ctrl+C in a terminal must reach this program only
     stdio: ["ignore", "ignore", "ignore", "pipe"],
   });
+  let missing = false;
   const number = await new Promise<string | null>((resolve) => {
     const limit = setTimeout(() => resolve(null), SCREEN_MS);
     const answer = (text: string | null) => {
       clearTimeout(limit);
       resolve(text);
     };
-    child.once("error", () => answer(null));
+    child.once("error", (error: NodeJS.ErrnoException) => {
+      missing = error.code === "ENOENT";
+      answer(null);
+    });
     child.once("exit", () => answer(null));
     child.stdio[3]?.once("data", (data) => answer(String(data).trim()));
   });
   if (number === null || !/^\d+$/.test(number)) {
     child.kill();
+    if (missing) throw new CannotRun("Xvfb is missing. Install the package xvfb.", "no-screen");
     throw new Error("Xvfb did not start. Install the package xvfb.");
   }
   return { display: `:${number}`, close: () => void child.kill() };
@@ -113,13 +120,18 @@ export async function endBrowser(
   { child, screen }: OpenedBrowser,
   closePage: () => void,
   limitMs: number,
+  profile: string,
 ): Promise<void> {
   closePage();
   const hasClosed = await waitForExit(child, limitMs);
   screen.close();
-  if (hasClosed || (await waitForExit(child, limitMs))) return;
-  child.kill("SIGKILL");
-  await waitForExit(child, limitMs);
+  if (!hasClosed && !(await waitForExit(child, limitMs))) {
+    child.kill("SIGKILL");
+    await waitForExit(child, limitMs);
+  }
+  // A snap ignores signals to its processes; ending the holder is what frees the profile.
+  // If even that fails, this program must still end: the next start tries again, and says so.
+  await endHolder(profile).catch(() => undefined);
 }
 
 export async function waitForProfile(
@@ -157,6 +169,7 @@ export async function openWhenProfileFree(options: {
       await delay(REOPEN_MS);
     }
     if (options.isEnding()) throw new Error("The player is stopping.");
+    await endHolder(options.profile);
     const screen = await options.openScreen();
     if (options.isEnding()) {
       screen.close();
@@ -172,17 +185,6 @@ export async function openWhenProfileFree(options: {
     screen.close();
     if (Date.now() >= deadline) throw new Error("The browser stopped as soon as it opened.");
     await delay(REOPEN_MS);
-  }
-}
-
-/** Brave names the process that holds a profile in this link. A crash leaves the link behind. */
-export function isProfileInUse(profile: string): boolean {
-  try {
-    const holder = /-(\d+)$/.exec(readlinkSync(join(profile, "SingletonLock")))?.[1];
-    if (holder === undefined) return false;
-    return readFileSync(`/proc/${holder}/cmdline`, "utf8").includes(profile);
-  } catch {
-    return false;
   }
 }
 

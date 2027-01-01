@@ -14,7 +14,9 @@ import type { FromPlayer } from "@lmq/protocol/from-player.ts";
 import { ToPlayer } from "@lmq/protocol/to-player.ts";
 import { NewestOnly } from "./newest-only.ts";
 import { ReportOutbox } from "./report-outbox.ts";
+import { socketUrl } from "./socket-url.ts";
 import { type PlayReport, type Sound, type SoundEvent, Speaker } from "./speaker.ts";
+import type { StopReason } from "./stop-reasons.ts";
 
 export type LookUp = (videoId: VideoId) => Promise<FoundVideo | null>;
 export type Search = (text: string) => Promise<FoundVideo[] | null>;
@@ -39,7 +41,7 @@ export function connect(deps: {
   later: (ms: number, run: () => void) => () => void;
   random: () => number;
   print: (text: string) => void;
-  exit: (message: string) => void;
+  exit: (message: string, reason: StopReason) => void;
   onState?: (state: CloudState) => void;
 }): PlayerHandle {
   const player = new CloudConnection(deps);
@@ -227,12 +229,12 @@ class CloudConnection {
     if (this.#stopped) return;
     if (code === CLOSED.replaced) {
       this.stop();
-      this.#deps.exit("Another copy of this player has taken over.");
+      this.#deps.exit("Another copy of this player has taken over.", "replaced");
       return;
     }
     if (code === CLOSED.outdated) {
       this.stop();
-      this.#deps.exit("Update your player.");
+      this.#deps.exit("Update your player.", "outdated");
       return;
     }
     if (!this.#heardAnswer && !this.#saidUnreachable) {
@@ -310,12 +312,6 @@ class CloudConnection {
     this.#cancelLost?.();
     this.#cancelLost = null;
   }
-}
-
-function socketUrl(address: string): string {
-  const url = new URL("/api/player", address);
-  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-  return url.href;
 }
 
 function helloHeld(held: Speaker["held"]): Extract<FromPlayer, { type: "hello" }>["held"] {
