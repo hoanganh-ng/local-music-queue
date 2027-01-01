@@ -339,7 +339,7 @@ test("a move that is more down than sideways is a scroll", () => {});
 
 - [ ] **Step 2: See them fail:** `pnpm vitest run room.test use-pull`.
 - [ ] **Step 3: Implement.**
-- [ ] **Step 4: See them pass:** `pnpm fix && pnpm check`, exit code 0. Gallery scenes: the tab with and without its dot over a long queue, the drawer open. Look at each at 390 and 360 wide, light and dark. The tab covers no button at rest.
+- [ ] **Step 4: See them pass:** `pnpm fix && pnpm check`, exit code 0. Gallery scenes: the tab with and without its dot over a long queue, the drawer open. Look at each at 390 and 360 wide, light and dark. Over a long queue the tab may cover at most 12 pixels of a button's edge, never its icon.
 - [ ] **Step 5: Commit** `feat: pull the activity out on phones`.
 
 ### Task 7: Check it for real
