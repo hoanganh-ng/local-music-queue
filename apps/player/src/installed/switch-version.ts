@@ -41,10 +41,11 @@ export async function beginSwitch(
   const from = await versionAt(places.current);
   if (from === null || from === to) throw new Error("Expected two different versions.");
   await pointTo(places.switcher, join("versions", from));
+  // A previous attempt may have had the same two versions.
+  await fs.rm(places.lastSwitch, { force: true });
   await save(places, { from, to, step: "trying" }, fs);
   await service.runSwitch();
 
-  // A previous attempt may have had the same two versions.
   const pending = await fs.stat(places.switchFile, { throwIfNoEntry: false });
   const last = await readRecord(places.lastSwitch);
   if (
@@ -67,18 +68,29 @@ export async function finishSwitch(deps: Dependencies): Promise<void> {
     return;
   }
   const { from, to } = record;
+  const spare = `${places.current}.old`;
   if (record.step === "trying") {
-    record.step = (await tryVersion(deps, to)) ? "switched" : "returning";
-    await save(places, record, files);
+    // A full disk must not stop us putting the old link back.
+    if ((await versionAt(spare)) !== from) await pointTo(spare, join("versions", from), files);
+    if ((await versionAt(places.current)) !== to)
+      await pointTo(places.current, join("versions", to), files);
+    record.step = (await restart(deps, to)) ? "switched" : "returning";
+    try {
+      await save(places, record, files);
+    } catch (error) {
+      // A failed save can wait until the old player has restarted.
+      if (record.step !== "returning") throw error;
+    }
   }
   if (record.step === "returning") {
-    record.step = (await tryVersion(deps, from)) ? "returned" : "neither";
+    if ((await versionAt(places.current)) !== from) await files.rename(spare, places.current);
+    record.step = (await restart(deps, from)) ? "returned" : "neither";
     await save(places, record, files);
   }
 
   // Once a decision is on disk, a later start only has to finish the cleanup.
   if (record.step === "switched") {
-    await pointTo(places.previous, join("versions", from), files);
+    if ((await versionAt(places.previous)) !== from) await files.rename(spare, places.previous);
     await keepOnly(places, [from, to], files);
   } else if ((await versionAt(places.previous)) !== to) {
     await files.rm(join(places.versions, to), { recursive: true, force: true });
@@ -86,19 +98,24 @@ export async function finishSwitch(deps: Dependencies): Promise<void> {
   await files.rename(places.switchFile, places.lastSwitch);
 }
 
-async function tryVersion(deps: Dependencies, version: Version): Promise<boolean> {
-  await pointTo(deps.places.current, join("versions", version), deps.files);
+async function restart(deps: Dependencies, version: Version): Promise<boolean> {
+  const { places, files = fs } = deps;
+  // If old state survives, still restart the player but don't trust its state.
+  const cleared = await files.rm(places.state, { force: true }).then(
+    () => true,
+    () => false,
+  );
   try {
     await deps.service.restart();
   } catch {
     return false;
   }
-  return deps.isReady(version, READY_MS);
+  return cleared && deps.isReady(version, READY_MS);
 }
 
 async function save(places: Places, record: SwitchRecord, files: SwitchFiles): Promise<void> {
   const part = `${places.switchFile}.part`;
-  await files.writeFile(part, JSON.stringify(record), { mode: 0o600 });
+  await files.writeFile(part, JSON.stringify(record), { mode: 0o600, flush: true });
   await files.rename(part, places.switchFile);
 }
 

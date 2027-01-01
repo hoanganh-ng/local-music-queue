@@ -5,7 +5,7 @@ import { chooseOutput } from "./choose-output.ts";
 import { install } from "./install.ts";
 import { type Places, placesIn } from "./places.ts";
 import { runPlayer } from "./run-player.ts";
-import type { Service } from "./service.ts";
+import { type Service, ServiceQueryError } from "./service.ts";
 import { showStatus } from "./show-status.ts";
 import { finishSwitch } from "./switch-version.ts";
 import { uninstall } from "./uninstall.ts";
@@ -97,9 +97,11 @@ export async function command(
       isReady: (version, limitMs) =>
         waitUntilReady({ path: places.state, version, limitMs, now, sleep }),
     });
-  } catch {
+  } catch (error) {
     // System errors can include a private address or the contents of a file.
-    print(`Could not finish ${chosen}. Try again.`);
+    if (error instanceof ServiceQueryError)
+      print("Could not ask systemd about the player. Try again in a minute.");
+    else print(`Could not finish ${chosen}. Try again.`);
     return 1;
   }
 }

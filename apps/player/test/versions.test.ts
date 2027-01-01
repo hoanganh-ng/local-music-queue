@@ -1,14 +1,21 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { existsSync, promises as fs } from "node:fs";
+import { mkdir, mkdtemp, open, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { placesIn } from "../src/installed/places.ts";
 import { addVersion, keepOnly, pointTo, versionAt } from "../src/installed/versions.ts";
 import { parseVersion, type Version } from "../src/version.ts";
 
 const roots: string[] = [];
 
+vi.mock(import("node:fs/promises"), async (original) => {
+  const fs = await original();
+  return { ...fs, open: vi.fn(fs.open) };
+});
+
 afterEach(async () => {
+  vi.mocked(open).mockReset();
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
 });
 
@@ -45,6 +52,37 @@ test("a copy that fails leaves neither a version nor a .part folder", async () =
   await mkdir(places.folder, { recursive: true });
   await expect(addVersion(places, join(root, "missing"), version("0.2.0"))).rejects.toThrow();
   expect(await readdir(places.versions).catch(() => [])).toEqual([]);
+});
+
+test("a new copy clears interrupted copies from other processes before it starts", async () => {
+  const { places, root } = await home();
+  const abandoned = join(places.versions, `.part-${process.pid + 1}`);
+  await mkdir(abandoned, { recursive: true });
+  await writeFile(join(abandoned, "node"), "unfinished");
+  await mkdir(join(places.versions, ".part-keep"));
+  await expect(addVersion(places, join(root, "missing"), version("0.2.0"))).rejects.toThrow();
+  expect(await readdir(places.versions)).toEqual([".part-keep"]);
+});
+
+test("each copied file is flushed before the version gets its name", async () => {
+  const { places, root } = await home();
+  const from = join(root, "download");
+  await mkdir(from);
+  for (const name of ["node", "program.js"]) await writeFile(join(from, name), name);
+  const flushed: string[] = [];
+  vi.mocked(open).mockImplementation(async (path, flags) => {
+    const file = await fs.open(path, flags);
+    const sync = file.sync.bind(file);
+    vi.spyOn(file, "sync").mockImplementation(async () => {
+      await sync();
+      expect(existsSync(join(places.versions, "0.2.0"))).toBe(false);
+      flushed.push(String(path));
+    });
+    return file;
+  });
+  await addVersion(places, from, version("0.2.0"));
+  const part = join(places.versions, `.part-${process.pid}`);
+  expect(flushed.sort()).toEqual([join(part, "node"), join(part, "program.js")]);
 });
 
 test("a version folder that already exists is left as it is", async () => {

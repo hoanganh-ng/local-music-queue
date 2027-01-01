@@ -17,10 +17,22 @@ export async function addVersion(places: Places, from: string, version: Version)
   await fs.mkdir(places.versions, { recursive: true, mode: 0o700 });
   if (await fs.stat(destination, { throwIfNoEntry: false })) return;
   const part = join(places.versions, `.part-${process.pid}`);
-  await fs.rm(part, { recursive: true, force: true });
+  for (const name of await fs.readdir(places.versions)) {
+    if (/^\.part-\d+$/.test(name))
+      await fs.rm(join(places.versions, name), { recursive: true, force: true });
+  }
   try {
     await fs.mkdir(part, { mode: 0o700 });
     await fs.cp(from, part, { recursive: true });
+    for (const entry of await fs.readdir(part, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      const file = await fs.open(join(entry.parentPath, entry.name), "r");
+      try {
+        await file.sync();
+      } finally {
+        await file.close();
+      }
+    }
     await fs.rename(part, destination);
   } catch (error) {
     await fs.rm(part, { recursive: true, force: true });

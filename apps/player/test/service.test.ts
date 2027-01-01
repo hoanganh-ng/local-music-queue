@@ -16,20 +16,20 @@ function recording(answers: Record<string, { code: number; stdout: string }>): {
 }
 
 const mueueShow = "--user show mueue --property=LoadState,ActiveState,UnitFileState,ExecMainStatus";
-const switchShow = "--user show mueue-switch --property=ActiveState";
+const switchShow = "--user show mueue-switch --property=LoadState,ActiveState";
+
+const player = "LoadState=loaded\nActiveState=active\nUnitFileState=enabled\nExecMainStatus=0\n";
+const switching = "LoadState=loaded\nActiveState=inactive\n";
 
 test("view asks each unit once for exactly the fields it reads", async () => {
   const { run, calls } = recording({
-    [mueueShow]: {
-      code: 0,
-      stdout: "LoadState=loaded\nActiveState=active\nUnitFileState=enabled\nExecMainStatus=0\n",
-    },
-    [switchShow]: { code: 0, stdout: "ActiveState=inactive\n" },
+    [mueueShow]: { code: 0, stdout: player },
+    [switchShow]: { code: 0, stdout: switching },
   });
   const view = await systemdService(run).view();
   expect(calls).toEqual([
     ["--user", "show", "mueue", "--property=LoadState,ActiveState,UnitFileState,ExecMainStatus"],
-    ["--user", "show", "mueue-switch", "--property=ActiveState"],
+    ["--user", "show", "mueue-switch", "--property=LoadState,ActiveState"],
   ]);
   expect(view).toEqual({
     isInstalled: true,
@@ -46,7 +46,7 @@ test("view never fails for a unit that does not exist", async () => {
       code: 0,
       stdout: "LoadState=not-found\nActiveState=inactive\nUnitFileState=\nExecMainStatus=0\n",
     },
-    [switchShow]: { code: 0, stdout: "ActiveState=inactive\n" },
+    [switchShow]: { code: 0, stdout: "LoadState=not-found\nActiveState=inactive\n" },
   });
   await expect(systemdService(run).view()).resolves.toEqual({
     isInstalled: false,
@@ -57,10 +57,23 @@ test("view never fails for a unit that does not exist", async () => {
   });
 });
 
-test("a missing systemctl still gives a view", async () => {
-  const view = await systemdService(async () => ({ code: 1, stdout: "" })).view();
-  expect(view.isInstalled).toBe(false);
-  expect(view.isSwitching).toBe(false);
+test("a missing systemctl cannot give a view", async () => {
+  await expect(systemdService(async () => ({ code: 1, stdout: "" })).view()).rejects.toThrow();
+});
+
+test.each([
+  [mueueShow, 1, player],
+  [switchShow, 1, switching],
+  [mueueShow, 0, "LoadState=loaded\nActiveState=active\n"],
+  [mueueShow, 0, player.replace("Status=0", "Status=bad")],
+  [switchShow, 0, "LoadState=loaded\n"],
+] as const)("a failed or incomplete query for %s throws", async (query, code, stdout) => {
+  const { run } = recording({
+    [mueueShow]: { code: 0, stdout: player },
+    [switchShow]: { code: 0, stdout: switching },
+    [query]: { code, stdout },
+  });
+  await expect(systemdService(run).view()).rejects.toThrow();
 });
 
 test("mueue-switch is switching while it is active or activating", async () => {
@@ -71,7 +84,7 @@ test("mueue-switch is switching while it is active or activating", async () => {
         stdout:
           "LoadState=loaded\nActiveState=inactive\nUnitFileState=enabled\nExecMainStatus=20\n",
       },
-      [switchShow]: { code: 0, stdout: `ActiveState=${state}\n` },
+      [switchShow]: { code: 0, stdout: `LoadState=loaded\nActiveState=${state}\n` },
     });
     const view = await systemdService(run).view();
     expect(view.isSwitching).toBe(true);
@@ -110,11 +123,8 @@ test("runSwitch starts mueue-switch", async () => {
 
 test("reload, restart, restartIfRunning and remove use the user manager", async () => {
   const { run, calls } = recording({
-    [mueueShow]: {
-      code: 0,
-      stdout: "LoadState=loaded\nActiveState=active\nUnitFileState=enabled\nExecMainStatus=0\n",
-    },
-    [switchShow]: { code: 0, stdout: "ActiveState=inactive\n" },
+    [mueueShow]: { code: 0, stdout: player },
+    [switchShow]: { code: 0, stdout: switching },
   });
   const service = systemdService(run);
   await service.reload();
@@ -125,7 +135,7 @@ test("reload, restart, restartIfRunning and remove use the user manager", async 
     ["--user", "daemon-reload"],
     ["--user", "restart", "mueue"],
     ["--user", "show", "mueue", "--property=LoadState,ActiveState,UnitFileState,ExecMainStatus"],
-    ["--user", "show", "mueue-switch", "--property=ActiveState"],
+    ["--user", "show", "mueue-switch", "--property=LoadState,ActiveState"],
     ["--user", "restart", "mueue"],
     ["--user", "disable", "--now", "mueue", "mueue-switch"],
   ]);
@@ -133,6 +143,7 @@ test("reload, restart, restartIfRunning and remove use the user manager", async 
 
 test("a stopped installation stays stopped when the sound changes", async () => {
   const { run, calls } = recording({
+    [switchShow]: { code: 0, stdout: switching },
     [mueueShow]: {
       code: 0,
       stdout: "ExecMainStatus=0\nUnitFileState=disabled\nActiveState=inactive\nLoadState=loaded\n",

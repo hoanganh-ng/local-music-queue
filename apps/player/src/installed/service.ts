@@ -1,5 +1,7 @@
 import type { RunProgram } from "../yt-dlp.ts";
 
+export class ServiceQueryError extends Error {}
+
 export type ServiceView = {
   isInstalled: boolean;
   isEnabled: boolean;
@@ -50,23 +52,29 @@ export function systemdService(run: RunProgram): Service {
 
 async function view(run: RunProgram): Promise<ServiceView> {
   const player = await show(run, "mueue", "LoadState,ActiveState,UnitFileState,ExecMainStatus");
-  const switching = await show(run, "mueue-switch", "ActiveState");
-  const status = Number(player.get("ExecMainStatus"));
+  const switching = await show(run, "mueue-switch", "LoadState,ActiveState");
+  const status = Number(player.get("ExecMainStatus") ?? 0);
+  if (!Number.isInteger(status)) throw new ServiceQueryError();
   return {
     isInstalled: player.get("LoadState") === "loaded",
     isEnabled: player.get("UnitFileState") === "enabled",
     isRunning: player.get("ActiveState") === "active",
-    exitStatus: Number.isInteger(status) ? status : 0,
+    exitStatus: status,
     isSwitching: ["active", "activating"].includes(switching.get("ActiveState") ?? ""),
   };
 }
 
 async function show(run: RunProgram, unit: string, properties: string) {
-  const { stdout } = await run(["--user", "show", unit, `--property=${properties}`], QUERY_MS);
+  const result = await run(["--user", "show", unit, `--property=${properties}`], QUERY_MS).catch(
+    () => null,
+  );
+  if (result?.code !== 0) throw new ServiceQueryError();
   const fields = new Map<string, string>();
-  for (const line of stdout.split("\n")) {
+  for (const line of result.stdout.split("\n")) {
     const [key, value] = line.split("=");
     if (key && value) fields.set(key, value);
   }
+  if (fields.get("LoadState") === "not-found") return new Map<string, string>();
+  if (properties.split(",").some((key) => !fields.has(key))) throw new ServiceQueryError();
   return fields;
 }

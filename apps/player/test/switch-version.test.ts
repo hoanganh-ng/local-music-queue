@@ -19,6 +19,11 @@ import { memoryService } from "./memory-service.ts";
 import { writeStandInBrowser } from "./stand-in-browser.ts";
 import { type StandIn, startStandIn, until } from "./stand-in-server.ts";
 
+vi.mock(import("node:fs/promises"), async (original) => {
+  const fs = await original();
+  return { ...fs, writeFile: vi.fn(fs.writeFile) };
+});
+
 const parsedVideo = parseVideoId("A1b2C3d4E_5");
 if (parsedVideo === null) throw new Error("Bad fixture video");
 const VIDEO = parsedVideo;
@@ -37,6 +42,7 @@ async function standInScreen() {
 }
 
 afterEach(async () => {
+  vi.mocked(writeFile).mockClear();
   vi.unstubAllEnvs();
   for (const stop of stops.splice(0)) await stop();
   await server?.close();
@@ -238,6 +244,120 @@ test("an earlier result cannot answer for an unfinished switch", async () => {
   expect(existsSync(places.switchFile)).toBe(true);
 });
 
+test("the earlier result is gone before asking for another switch of the same versions", async () => {
+  const { places } = await installed({ versions: ["0.1.0", "0.2.0"], current: "0.1.0" });
+  const service = memoryService(places);
+  const record = { from: "0.1.0", to: "0.2.0", step: "switched" };
+  await writeFile(places.lastSwitch, JSON.stringify(record));
+  let hadResult = true;
+  service.runSwitch = async () => {
+    hadResult = existsSync(places.lastSwitch);
+    await rm(places.switchFile);
+  };
+  await expect(beginSwitch(places, service, version(record.to))).rejects.toThrow("did not finish");
+  expect(hadResult).toBe(false);
+});
+
+test.each([
+  [["0.2.0"], ["trying", "switched"]],
+  [["0.1.0"], ["trying", "returning", "returned"]],
+  [[], ["trying", "returning", "neither"]],
+])("each switch record is flushed before it counts with %j ready", async (ready, steps) => {
+  const { places } = await installed({ versions: ["0.1.0", "0.2.0"], current: "0.1.0" });
+  const service = memoryService(places);
+  for (const name of ready) service.ready.add(name);
+  await beginSwitch(places, service, version("0.2.0"));
+  const records = vi
+    .mocked(writeFile)
+    .mock.calls.filter(([path]) => path === `${places.switchFile}.part`);
+  expect(records.map(([, body]) => JSON.parse(String(body)).step)).toEqual(steps);
+  for (const [, , options] of records) expect(options).toMatchObject({ flush: true });
+});
+
+test("a matching ready file is removed before each restart", async () => {
+  const { places } = await installed({ versions: ["0.1.0", "0.2.0"], current: "0.1.0" });
+  const service = memoryService(places);
+  const stale = (name: string) =>
+    writeState(places.state, { version: version(name), isReady: true, cloud: { type: "paired" } });
+  await mkdir(join(places.state, ".."), { recursive: true });
+  await stale("0.2.0");
+  const seen: boolean[] = [];
+  service.restart = async () => {
+    seen.push(existsSync(places.state));
+  };
+  service.runSwitch = () =>
+    finishSwitch({
+      places,
+      service,
+      async isReady(asked) {
+        const ready = await waitUntilReady({
+          path: places.state,
+          version: asked,
+          limitMs: 0,
+          now: () => 0,
+          sleep: async () => {},
+        });
+        if (asked === "0.2.0") await stale("0.1.0");
+        return ready;
+      },
+    });
+  expect((await beginSwitch(places, service, version("0.2.0"))).outcome).toBe("neither");
+  expect(seen).toEqual([false, false]);
+});
+
+test("a state file that cannot be cleared cannot prove readiness or prevent rollback", async () => {
+  const { places } = await installed({ versions: ["0.1.0", "0.2.0"], current: "0.1.0" });
+  await mkdir(places.state, { recursive: true });
+  const service = memoryService(places);
+  const starts: (Version | null)[] = [];
+  service.restart = async () => {
+    starts.push(await versionAt(places.current));
+  };
+  const isReady = vi.fn(async () => true);
+  service.runSwitch = () => finishSwitch({ places, service, isReady });
+  expect((await beginSwitch(places, service, version("0.2.0"))).outcome).toBe("neither");
+  expect(isReady).not.toHaveBeenCalled();
+  expect(starts.at(-1)).toBe("0.1.0");
+});
+
+test.each(["always", "until restarted", "links only"])(
+  "a full disk after trial startup cannot prevent the old player restarting (%s)",
+  async (failure) => {
+    const { places } = await installed({ versions: ["0.1.0", "0.2.0"], current: "0.1.0" });
+    const service = memoryService(places);
+    const starts: (Version | null)[] = [];
+    const writes: number[] = [];
+    const full = Object.assign(new Error("disk full"), { code: "ENOSPC" });
+    service.restart = async () => {
+      starts.push(await versionAt(places.current));
+    };
+    const files: SwitchFiles = {
+      ...fs,
+      async symlink(target, link) {
+        if (starts.length) throw full;
+        await fs.symlink(target, link);
+      },
+      async writeFile(path, body, options) {
+        writes.push(starts.length);
+        if (
+          starts.length &&
+          (failure === "always" || (failure === "until restarted" && starts.length === 1))
+        )
+          throw full;
+        await writeFile(path, body, options);
+      },
+    };
+    service.runSwitch = () =>
+      finishSwitch({ places, service, files, isReady: readyNow(new Set(["0.1.0"])) });
+    const result = beginSwitch(places, service, version("0.2.0"));
+    if (failure === "always") await expect(result).rejects.toBe(full);
+    else expect((await result).outcome).toBe("returned");
+    expect(starts).toEqual(["0.2.0", "0.1.0"]);
+    expect(await versionAt(places.current)).toBe("0.1.0");
+    expect(writes).toEqual([1, 2]);
+  },
+);
+
 test("two refused restarts never consult a ready state", async () => {
   const { places } = await installed({ versions: ["0.1.0", "0.2.0"], current: "0.1.0" });
   const service = memoryService(places);
@@ -278,6 +398,10 @@ test("a decision is not taken back when the new version is not ready later", asy
 
 function interruptAfter(service: Service, stop: () => boolean) {
   let interrupted = false;
+  function checkPower() {
+    // Even a recovery attempt must stop at the cut.
+    if (interrupted) throw new Error("cut");
+  }
   const changed = () => {
     if (stop()) {
       interrupted = true;
@@ -286,20 +410,22 @@ function interruptAfter(service: Service, stop: () => boolean) {
   };
   const files: SwitchFiles = {
     async writeFile(path, body, options) {
-      // A restart refusal is recoverable, but after a power cut even the next write fails.
-      if (interrupted) throw new Error("cut");
+      checkPower();
       await fs.writeFile(path, body, options);
       changed();
     },
     async rename(from, to) {
+      checkPower();
       await fs.rename(from, to);
       changed();
     },
     async symlink(target, link) {
+      checkPower();
       await fs.symlink(target, link);
       changed();
     },
     async rm(path, options) {
+      checkPower();
       const existed = lstatSync(path, { throwIfNoEntry: false });
       await fs.rm(path, options);
       if (existed) changed();
@@ -310,6 +436,7 @@ function interruptAfter(service: Service, stop: () => boolean) {
     service: {
       ...service,
       async restart() {
+        checkPower();
         await service.restart();
         changed();
       },
@@ -344,6 +471,12 @@ async function cutOff(kind: "switch" | "return" | "back" | "neither") {
     await writeFile(places.switchFile, JSON.stringify({ from, to, step: "trying" }));
     let changes = 0;
     const cut = interruptAfter(service, () => ++changes === n);
+    const rename = cut.files.rename;
+    cut.files.rename = async (source, target) => {
+      if (target === places.current && (await versionAt(places.current)) === from)
+        expect(await versionAt(`${places.current}.old`)).toBe(from);
+      await rename(source, target);
+    };
     let completed = false;
     try {
       await finishSwitch({ places, ...cut, isReady: ready });
@@ -361,6 +494,7 @@ async function cutOff(kind: "switch" | "return" | "back" | "neither") {
     expect(await versionAt(places.previous)).toBe(switched ? from : previous);
     expect(await leftover(places)).toEqual([from, switched ? to : previous].sort());
     expect(existsSync(places.switchFile)).toBe(false);
+    expect(await readdir(places.folder)).not.toContain("current.old");
     expect((await readdir(places.folder)).filter((name) => name.endsWith(".part"))).toEqual([]);
     if (completed) {
       expect(changes).toBeGreaterThan(0);

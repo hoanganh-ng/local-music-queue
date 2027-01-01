@@ -1,10 +1,21 @@
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { expect, test, vi } from "vitest";
+import { systemdService } from "../src/installed/service.ts";
 import { readSettings, writeSettings } from "../src/settings.ts";
 import { readState, writeState } from "../src/state-file.ts";
 import { commandHome, version } from "./command-home.ts";
 import { until } from "./stand-in-server.ts";
+
+test("a failed systemd query gives the owner one line and stops the command", async () => {
+  const { inputs, run, lines, loginctl } = await commandHome();
+  inputs.service = systemdService(async () => ({ code: 1, stdout: "" }));
+  for (const args of [["owner"], ["owner", "update"], ["install"]]) {
+    expect(await run(...args)).toBe(1);
+    expect(lines).toEqual(["Could not ask systemd about the player. Try again in a minute."]);
+  }
+  expect(loginctl).not.toHaveBeenCalled();
+});
 
 test("a stopped player is not updated, taken back or installed over", async () => {
   const { run, owner, request, lines, service } = await commandHome();
