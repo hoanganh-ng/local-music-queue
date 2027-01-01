@@ -5,9 +5,11 @@ import {
   nonnegativeInteger,
   roomEnded,
   seconds,
+  sequence,
   songFields,
   volume,
 } from "./fields.ts";
+import { LogLine } from "./log-line.ts";
 
 const action = v.picklist([
   "search",
@@ -76,6 +78,16 @@ export const ToPage = v.variant("type", [
     reason: v.picklist(["timed-out", "player-failed"]),
   }),
   v.object({ type: v.literal("answer"), command: id, refused: v.nullable(v.string()) }),
+  v.object({
+    type: v.literal("log"),
+    lines: v.pipe(v.array(LogLine), v.readonly()),
+  }),
+  v.object({
+    type: v.literal("activity"),
+    before: v.nullable(sequence),
+    lines: v.pipe(v.array(LogLine), v.maxLength(50), v.readonly()),
+    hasOlder: v.boolean(),
+  }),
   roomEnded,
 ]);
 

@@ -6,6 +6,7 @@ import {
 } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { pairingId, playerId, type RoomId } from "@lmq/core/domain/ids.ts";
+import { LOG_PAGE_SIZE } from "@lmq/core/domain/limits.ts";
 import { CLOSED, KEEP_ALIVE } from "@lmq/protocol/connection.ts";
 import { ToPage } from "@lmq/protocol/to-page.ts";
 import { ToPlayer } from "@lmq/protocol/to-player.ts";
@@ -666,6 +667,103 @@ test("a skip for the song before changes nothing", async () => {
   expect((await savedRoom(live.id)).record?.room.playback.current?.id).toBe(next);
 });
 
+test("a page gets the newest 50 lines when it opens, and older ones on request", async () => {
+  const live = await liveRoom();
+  await fillLog(live, LOG_PAGE_SIZE + 1);
+  const page = await openPage(live.id, owner);
+  expect(await page.next()).toMatchObject({ type: "welcome" });
+  const opened = await openingLog(page);
+  expect(opened.roomFirst).toBe(true);
+  expect(opened.activity).toMatchObject({ type: "activity", before: null, hasOlder: true });
+  expect(opened.activity.lines).toHaveLength(LOG_PAGE_SIZE);
+  expect(opened.activity.lines.map((line) => line.cursor)).toEqual(
+    opened.activity.lines.map((line) => line.cursor).toSorted((a, b) => b - a),
+  );
+  const oldest = opened.activity.lines.at(-1)?.cursor;
+  if (oldest === undefined) throw new Error("No oldest line");
+  const before = (await savedRoom(live.id)).record;
+  page.socket.send(JSON.stringify({ type: "read-activity", command: "older-1", before: oldest }));
+  const older = await untilPage(page, "activity");
+  expect(older).toMatchObject({ type: "activity", before: oldest, hasOlder: false });
+  if (older?.type !== "activity") throw new Error("No older activity");
+  expect(older.lines.length).toBeGreaterThan(0);
+  expect(older.lines.every((line) => line.cursor < oldest)).toBe(true);
+  expect(await savedRoom(live.id)).toMatchObject({ record: before });
+  live.page.socket.send(JSON.stringify({ type: "set-volume", command: "older-1", percent: 40 }));
+  expect(await answerOf(live.page, "older-1")).toEqual({
+    type: "answer",
+    command: "older-1",
+    refused: null,
+  });
+  expect((await savedRoom(live.id)).record?.room.volume).toBe(40);
+});
+
+test("a line is told live to every page, without account IDs", async () => {
+  const namedOwner = { ...owner, name: "Olga" };
+  const namedGuest = { ...guest, name: "Ann" };
+  const { player: waiting } = await pairSpeaker(namedOwner);
+  const id = await start(namedOwner);
+  expect(await waiting.next()).toEqual({ type: "reconnect" });
+  await waiting.close();
+  const player = await connect(secret(1));
+  expect(await player.next()).toEqual({ type: "in-room", room: id });
+  player.socket.send(JSON.stringify({ type: "hello", held: null }));
+  await join(namedGuest, (await savedRoom(id)).record?.room.code ?? "");
+  const page = await openPage(id, namedOwner);
+  await welcomeAndRoom(page);
+  const guestPage = await openPage(id, namedGuest);
+  await welcomeAndRoom(guestPage);
+  page.socket.send(JSON.stringify({ type: "switch-auto-queue", command: "live-2", isOn: false }));
+  const ownerLine = await untilPage(page, "log");
+  const guestLine = await untilPage(guestPage, "log");
+  expect(ownerLine).toMatchObject({
+    type: "log",
+    lines: [{ event: { type: "auto-queue-switched", enabled: false, by: "Olga", isMine: true } }],
+  });
+  expect(guestLine).toMatchObject({
+    type: "log",
+    lines: [{ event: { type: "auto-queue-switched", enabled: false, by: "Olga", isMine: false } }],
+  });
+  for (const account of [owner.id, guest.id]) {
+    expect(JSON.stringify([ownerLine, guestLine])).not.toContain(account);
+  }
+});
+
+test("a page that was away gets the newest lines again", async () => {
+  const live = await liveRoom();
+  if (live.guestPage === null) throw new Error("No guest page");
+  await live.guestPage.close();
+  live.page.socket.send(
+    JSON.stringify({ type: "switch-auto-queue", command: "away-1", isOn: false }),
+  );
+  expect(await answerOf(live.page, "away-1")).toMatchObject({ refused: null });
+  const again = await openPage(live.id, guest);
+  expect(await again.next()).toMatchObject({ type: "welcome" });
+  const opened = await openingLog(again);
+  expect(opened.activity.before).toBeNull();
+  expect(opened.activity.lines[0]?.event).toMatchObject({
+    type: "auto-queue-switched",
+    enabled: false,
+  });
+});
+
+test("who is not a member cannot read the log", async () => {
+  const live = await liveRoom();
+  const outsiderPage = await openPage(live.id, outsider);
+  expect(await outsiderPage.next()).toMatchObject({ type: "welcome" });
+  expect(await outsiderPage.closed).toBe(CLOSED.notAMember);
+  expect(outsiderPage.queued().join("")).not.toContain("activity");
+  expect(outsiderPage.queued().join("")).not.toContain('"log"');
+
+  const otherOwner = profile("other-owner");
+  await pairSpeaker(otherOwner, secret(2));
+  await start(otherOwner);
+  const otherMember = await openPage(live.id, otherOwner);
+  expect(await otherMember.next()).toMatchObject({ type: "welcome" });
+  expect(await otherMember.closed).toBe(CLOSED.notAMember);
+  expect(otherMember.queued().join("")).not.toContain("activity");
+});
+
 test("a refused link is answered without asking the player", async () => {
   const live = await liveRoom();
   live.page.socket.send(
@@ -752,6 +850,33 @@ async function welcomeAndRoom(page: Page) {
   const view = await untilPage(page, "room");
   if (view?.type !== "room") throw new Error("No room view");
   return view;
+}
+
+async function openingLog(page: Page) {
+  let roomFirst = false;
+  for (;;) {
+    const message = await page.next();
+    if (message?.type === "log") continue;
+    if (message?.type === "room") {
+      roomFirst = true;
+      continue;
+    }
+    if (message?.type === "activity") return { roomFirst, activity: message };
+    throw new Error(`Unexpected ${message?.type ?? "message"} while opening`);
+  }
+}
+
+async function fillLog(live: Live, least: number) {
+  await addSong(live, live.page, videoOf(0), "fill");
+  const play = await startSongPlay(live);
+  let n = 0;
+  while ((await savedRoom(live.id)).log.length < least) {
+    const command = `fill-${n}`;
+    const type = n % 2 === 0 ? "pause-room" : "resume-room";
+    live.page.socket.send(JSON.stringify({ type, command, play }));
+    expect(await answerOf(live.page, command)).toMatchObject({ refused: null });
+    n += 1;
+  }
 }
 
 async function untilPage(page: Page, type: string) {

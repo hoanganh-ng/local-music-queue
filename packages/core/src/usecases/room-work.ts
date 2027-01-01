@@ -214,10 +214,11 @@ export class RoomWork {
 
   #logMessages(record: RoomRecord, pages: readonly Connection[]): Outgoing[] {
     if (this.#log.length === 0) return [];
-    const lines = this.#log.map((entry) => toLogLine(entry, record.room.members));
-    return pages
-      .filter(({ person }) => person !== "screen" && isMember(record, person))
-      .map(({ id }) => ({ to: id, message: { type: "log", lines } }));
+    return pages.flatMap(({ id, person }) => {
+      if (person === "screen" || !isMember(record, person)) return [];
+      const lines = this.#log.map((entry) => toLogLine(entry, record.room.members, person));
+      return [{ to: id, message: { type: "log" as const, lines } }];
+    });
   }
 }
 

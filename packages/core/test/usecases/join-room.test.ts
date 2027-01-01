@@ -644,34 +644,34 @@ test("every kind of log line shows names and titles, but not who opened a vote",
   await setVolume(w.deps, p.from(owner.id), 40);
   const page = await readActivity(w.deps, { room: p.room, person: ben.id, before: null });
   const lines = page.ok ? page.lines.map((line) => line.event).reverse() : [];
-  const song = (title: string) => ({ entry: { title } });
+  const song = (title: string) => ({ entry: { title, videoId: aSong(title).videoId } });
   expect(lines).toEqual([
-    { type: "joined", person: "Olga" },
-    { type: "joined", person: "Ann" },
-    { type: "joined", person: "Ben" },
-    { type: "song-added", ...song("One"), by: "Ann" },
+    { type: "joined", person: "Olga", isMine: false },
+    { type: "joined", person: "Ann", isMine: false },
+    { type: "joined", person: "Ben", isMine: true },
+    { type: "song-added", ...song("One"), by: "Ann", isMine: false },
     { type: "song-started", ...song("One") },
-    { type: "song-added", ...song("Two"), by: "Ann" },
-    { type: "song-added", ...song("Three"), by: "Ben" },
-    { type: "song-moved", ...song("Three"), by: "Olga" },
-    { type: "song-removed", ...song("Three"), by: "Ben" },
-    { type: "paused", by: "Olga" },
-    { type: "resumed", by: "Olga" },
+    { type: "song-added", ...song("Two"), by: "Ann", isMine: false },
+    { type: "song-added", ...song("Three"), by: "Ben", isMine: true },
+    { type: "song-moved", ...song("Three"), by: "Olga", isMine: false },
+    { type: "song-removed", ...song("Three"), by: "Ben", isMine: true },
+    { type: "paused", by: "Olga", isMine: false },
+    { type: "resumed", by: "Olga", isMine: false },
     { type: "vote-opened" },
     { type: "vote-closed", result: "skip", totals: { skip: 2, keep: 0 } },
-    { type: "song-skipped", ...song("One"), by: "vote" },
-    { type: "song-skipped", ...song("Two"), by: "Olga" },
-    { type: "song-added", ...song("Four"), by: "Ben" },
+    { type: "song-skipped", ...song("One"), by: "vote", isMine: false },
+    { type: "song-skipped", ...song("Two"), by: "Olga", isMine: false },
+    { type: "song-added", ...song("Four"), by: "Ben", isMine: true },
     { type: "song-started", ...song("Four") },
     { type: "auto-picked", ...song("Mix") },
     { type: "song-failed", ...song("Mix"), why: "blocked" },
-    { type: "song-added", ...song("Five"), by: "Ann" },
+    { type: "song-added", ...song("Five"), by: "Ann", isMine: false },
     { type: "song-failed", ...song("Five"), why: "blocked" },
-    { type: "song-added", ...song("Six"), by: "Ann" },
+    { type: "song-added", ...song("Six"), by: "Ann", isMine: false },
     { type: "song-failed", ...song("Six"), why: "blocked" },
     { type: "paused-after-failures" },
-    { type: "auto-queue-switched", enabled: false, by: "Olga" },
-    { type: "auto-queue-switched", enabled: true, by: "Olga" },
+    { type: "auto-queue-switched", enabled: false, by: "Olga", isMine: false },
+    { type: "auto-queue-switched", enabled: true, by: "Olga", isMine: false },
     { type: "player-lost" },
     { type: "player-returned" },
     { type: "auto-queue-rested" },
@@ -781,6 +781,97 @@ test("another room's pages are sent nothing, and its log stays its own", async (
     ok: false,
     reason: "not-a-member",
   });
+});
+
+test("a line is marked as the reader's own, live and read back, and for nobody else", async () => {
+  const p = await party();
+  const w = p.world;
+  await p.join(ann);
+  await p.join(ben);
+  w.sent.length = 0;
+  await arrange(p, (work) => {
+    const added = work.room.addSong({
+      entryId: entryId("mine"),
+      song: aSong("Mine"),
+      by: ann.id,
+    });
+    if (!added.ok) throw new Error(added.reason);
+    work.log(added);
+  });
+  const song = { title: "Mine", videoId: aSong("Mine").videoId };
+  const line = (isMine: boolean) => ({
+    type: "log" as const,
+    lines: [
+      {
+        cursor: w.rooms.get(p.room)?.log.at(-1)?.cursor,
+        at: w.now,
+        event: { type: "song-added" as const, entry: song, by: "Ann", isMine },
+      },
+    ],
+  });
+  expect(w.to(connectionId("tab-sub-ann"))).toContainEqual(line(true));
+  expect(w.to(connectionId("tab-sub-ben"))).toContainEqual(line(false));
+  expect(w.to(connectionId("tab-sub-owner"))).toContainEqual(line(false));
+  const asAnn = await readActivity(w.deps, { room: p.room, person: ann.id, before: null });
+  const asBen = await readActivity(w.deps, { room: p.room, person: ben.id, before: null });
+  expect(asAnn.ok && asAnn.lines[0]).toEqual(line(true).lines[0]);
+  expect(asBen.ok && asBen.lines[0]).toEqual(line(false).lines[0]);
+});
+test("the line for an opened vote does not say it is the reader's own", async () => {
+  const p = await party();
+  const w = p.world;
+  for (const guest of [ann, ben]) await p.join(guest);
+  await fillQueue(p);
+  w.sent.length = 0;
+  await arrange(p, (work) => {
+    const opened = work.room.openVote(playId("play-1"), ann.id, work.now);
+    if (!opened.ok) throw new Error(opened.reason);
+    work.log(opened);
+  });
+  const live = w.to(connectionId("tab-sub-ann")).filter((message) => message.type === "log");
+  const page = await readActivity(w.deps, { room: p.room, person: ann.id, before: null });
+  const read = page.ok ? page.lines.slice(0, 1) : [];
+  expect(live).toEqual([
+    { type: "log", lines: [{ cursor: 4, at: w.now, event: { type: "vote-opened" } }] },
+  ]);
+  expect(read).toEqual([{ cursor: 4, at: w.now, event: { type: "vote-opened" } }]);
+  expect(JSON.stringify([live, read])).not.toContain("isMine");
+});
+test("a page of the log says whether the room keeps older lines", async () => {
+  const paused: RoomEvent = { type: "paused", by: owner.id };
+  const read = async (p: Party, before: number | null) => {
+    const page = await readActivity(p.world.deps, { room: p.room, person: owner.id, before });
+    if (!page.ok) throw new Error(page.reason);
+    return page;
+  };
+  const empty = await party();
+  expect(await read(empty, 1)).toMatchObject({ lines: [], hasOlder: false });
+
+  const fifty = await party();
+  await log(fifty, ...Array.from({ length: 49 }, () => paused));
+  expect(await read(fifty, null)).toMatchObject({ hasOlder: false });
+  expect((await read(fifty, null)).lines).toHaveLength(LOG_PAGE_SIZE);
+
+  const fiftyOne = await party();
+  await log(fiftyOne, ...Array.from({ length: 50 }, () => paused));
+  const newest = await read(fiftyOne, null);
+  expect(newest).toMatchObject({ hasOlder: true });
+  expect(newest.lines.at(-1)?.cursor).toBe(2);
+  expect(await read(fiftyOne, 2)).toMatchObject({
+    lines: [{ cursor: 1 }],
+    hasOlder: false,
+  });
+
+  const many = await party();
+  await log(many, ...Array.from({ length: LOG_ENTRIES_KEPT }, () => paused));
+  expect(await read(many, null)).toMatchObject({ hasOlder: true });
+  const last = await read(many, 52);
+  expect(last.lines.map((line) => line.cursor)).toEqual(
+    Array.from({ length: LOG_PAGE_SIZE }, (_, index) => 51 - index),
+  );
+  expect(last.lines.at(-1)?.cursor).toBe(2);
+  expect(last.hasOlder).toBe(false);
+  expect(await read(many, 2)).toMatchObject({ lines: [], hasOlder: false });
 });
 
 /** Like fillQueue, while Ann is the only guest. */

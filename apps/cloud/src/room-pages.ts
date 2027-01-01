@@ -8,6 +8,7 @@ import type { MemberRequest, RoomDeps } from "@lmq/core/usecases/messages.ts";
 import { moveSong } from "@lmq/core/usecases/move-song.ts";
 import { openVote } from "@lmq/core/usecases/open-vote.ts";
 import { pauseRoom } from "@lmq/core/usecases/pause-room.ts";
+import { readActivity } from "@lmq/core/usecases/read-activity.ts";
 import { removeSong } from "@lmq/core/usecases/remove-song.ts";
 import { resolveLink } from "@lmq/core/usecases/resolve-link.ts";
 import { resumeRoom } from "@lmq/core/usecases/resume-room.ts";
@@ -26,7 +27,7 @@ type PlaybackOrVote = Extract<
   FromPage,
   { type: "skip-song" | "pause-room" | "resume-room" | "set-volume" | "open-vote" | "cast-vote" }
 >;
-type QueueMessage = Exclude<FromPage, PlaybackOrVote>;
+type QueueMessage = Exclude<FromPage, PlaybackOrVote | { type: "read-activity" }>;
 
 export async function openPage(
   sockets: RoomSockets,
@@ -55,6 +56,21 @@ export async function openPage(
     return new Response(null, { status: 101, webSocket: client });
   }
   sockets.tellPage(server, { type: "room", view: connected.view });
+  const activity = await readActivity(deps, {
+    room,
+    person: identity.profile.id,
+    before: null,
+  });
+  if (!activity.ok) {
+    refusePage(sockets, server, activity.reason);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  sockets.tellPage(server, {
+    type: "activity",
+    before: null,
+    lines: activity.lines,
+    hasOlder: activity.hasOlder,
+  });
   if (connected.results !== null) {
     sockets.tellPage(server, {
       type: "results",
@@ -84,6 +100,10 @@ export async function onPageMessage(
   const message = parseMessage(FromPage, data);
   if (message === null) {
     socket.close(CLOSED.badMessage, "bad-message");
+    return;
+  }
+  if (message.type === "read-activity") {
+    await readOlder(sockets, deps, socket, page, room, message.before);
     return;
   }
   const from: MemberRequest = {
@@ -235,6 +255,27 @@ function answer(
     type: "answer",
     command,
     refused: result.ok ? null : result.reason,
+  });
+}
+
+async function readOlder(
+  sockets: RoomSockets,
+  deps: RoomDeps,
+  socket: WebSocket,
+  page: PageSocket,
+  room: RoomId,
+  before: number,
+): Promise<void> {
+  const activity = await readActivity(deps, { room, person: page.profile.id, before });
+  if (!activity.ok) {
+    refusePage(sockets, socket, activity.reason);
+    return;
+  }
+  sockets.tellPage(socket, {
+    type: "activity",
+    before,
+    lines: activity.lines,
+    hasOlder: activity.hasOlder,
   });
 }
 

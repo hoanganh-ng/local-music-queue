@@ -178,7 +178,7 @@ export class RoomConnection {
     if (message.type === "welcome") this.#welcome(message.who, message.now);
     else if (message.type === "room") this.#show(message.view as RoomView);
     else if (message.type === "room-ended") this.#finish("ended");
-    else this.#actions.hear(message);
+    else if (message.type !== "log" && message.type !== "activity") this.#actions.hear(message);
   }
 
   #welcome(who: string, cloudNow: number): void {
