@@ -22,6 +22,10 @@ export type Scene = {
   readonly heard?: (sent: FromPage) => readonly object[];
   /** The room's whole log, oldest first. Its newest lines follow the view, and older on request. */
   readonly log?: readonly LogLine[];
+  /** Told after the log's first list, so that it is news. */
+  readonly news?: readonly LogLine[];
+  /** How far down a phone's page is scrolled. */
+  readonly scrolled?: number;
   readonly drops?: boolean; // the connection is lost after the view
   readonly path?: string; // the address opened, "/" if none
   readonly userAgent?: string; // an ordinary desktop browser if none

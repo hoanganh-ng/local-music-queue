@@ -1,27 +1,38 @@
 import type { RoomView } from "@lmq/core/usecases/room-view.ts";
 import { createContext } from "preact";
-import { useCallback, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { EndRoom } from "./end-room.tsx";
 import type { Environment } from "./environment.ts";
 import { Invite } from "./invite.tsx";
 import type { RoomConnection } from "./room-connection.ts";
 
-export type Dialog = "invite" | "end";
+export type Dialog = "invite" | "end" | "activity";
 
 /** Opens a dialog of the room. The focus goes back to `from` when it closes. */
 export const DialogOpener = createContext<(dialog: Dialog, from: HTMLElement | null) => void>(
   () => {},
 );
 
+/** For a dialog that stands among what RoomDialogs holds: which is open, and how to close. */
+export const ShownDialog = createContext<{ shown: Dialog | null; close: () => void }>({
+  shown: null,
+  close: () => {},
+});
+
 /**
  * Which dialog of the room is open. This is the one place that says so: while one is, the page
  * behind it can be neither used nor heard. A new modal dialog opens through here too.
  */
-export function useOpenDialog(view: RoomView) {
+export function useOpenDialog(view: RoomView, isNarrow: boolean) {
   const [asked, show] = useState<Dialog | null>(null);
-  // Only the one who may end the room has that dialog.
-  const shown = asked === "end" && !view.actions.includes("end-room") ? null : asked;
-  return { shown, show };
+  // Only the one who may end the room has that dialog, and only a phone has the drawer.
+  const isGone =
+    (asked === "end" && !view.actions.includes("end-room")) || (asked === "activity" && !isNarrow);
+  // Forgotten, so that nothing opens by itself when the window narrows again.
+  useLayoutEffect(() => {
+    if (!isNarrow) show((each) => (each === "activity" ? null : each));
+  }, [isNarrow]);
+  return { shown: isGone ? null : asked, show };
 }
 
 export type BarProps = {
@@ -46,9 +57,12 @@ export function RoomDialogs({
 }) {
   const { open, opener } = useOpener(show);
   const close = useCallback(() => show(null), [show]);
+  const current = useMemo(() => ({ shown, close }), [shown, close]);
   return (
     <>
-      <DialogOpener.Provider value={open}>{children}</DialogOpener.Provider>
+      <DialogOpener.Provider value={open}>
+        <ShownDialog.Provider value={current}>{children}</ShownDialog.Provider>
+      </DialogOpener.Provider>
       <Invite
         code={view.code}
         copy={copy}

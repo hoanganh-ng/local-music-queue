@@ -137,6 +137,17 @@ export function answerRead(log: readonly LogLine[], sent: FromPage): readonly ob
   return sent.type === "read-activity" ? [listOf(log, sent.before)] : [];
 }
 
+/** A queue long enough to scroll under the tab. */
+function longQueue(view: object): object {
+  const songs = [shape, gangnam, numb, hello, uptown];
+  const waiting = Array.from({ length: 12 }, (_, at) => {
+    const song = songs[at % songs.length] ?? numb;
+    const details = { ...song, channel: "A Channel", durationSeconds: 240 };
+    return { entry: `q${at}`, song: details, addedBy: "Lan", isMine: false, canRemove: true };
+  });
+  return { ...view, waiting };
+}
+
 type Room = {
   scene: (id: string, name: string, view: object, more?: Partial<Scene>) => Scene;
   guest: object;
@@ -148,8 +159,38 @@ type Room = {
 export function activityScenes({ scene, guest, owner, now }: Room): readonly Scene[] {
   const chat = (id: string, name: string, view: object, log: LogLine[]) =>
     scene(id, name, view, { log, press: "Activity" });
+  /** A phone's tab over a long, scrolled queue, and its drawer. */
+  const phone = (id: string, name: string, view: object, me: string, more: Partial<Scene>) =>
+    scene(id, name, longQueue(view), { log: usual(me, now), ...more });
+  const news = [
+    { cursor: 99, at: now, event: { type: "joined" as const, person: "Mai", isMine: false } },
+  ];
   // The owner of the mockup is Minh and its guest Hoa.
   return [
+    phone("room-tab", "Room, phone, tab over a long queue, owner", owner, "Minh", {
+      scrolled: 420,
+    }),
+    phone("room-tab-guest", "Room, phone, tab over a long queue, guest", guest, "Hoa", {
+      scrolled: 420,
+    }),
+    phone("room-tab-news", "Room, phone, tab with its dot, owner", owner, "Minh", {
+      scrolled: 420,
+      news,
+    }),
+    phone("room-tab-news-guest", "Room, phone, tab with its dot, guest", guest, "Hoa", {
+      scrolled: 420,
+      news,
+    }),
+    phone("room-drawer", "Room, phone, drawer, owner", owner, "Minh", {
+      press: "Activity",
+    }),
+    phone("room-drawer-guest", "Room, phone, drawer, guest", guest, "Hoa", {
+      press: "Activity",
+    }),
+    scene("room-drawer-many", "Room, phone, drawer, 130 lines", guest, {
+      log: many(130, "Hoa", now),
+      press: "Activity",
+    }),
     chat("room-activity", "Room, activity, owner", owner, usual("Minh", now)),
     chat("room-activity-guest", "Room, activity, guest", guest, usual("Hoa", now)),
     chat(

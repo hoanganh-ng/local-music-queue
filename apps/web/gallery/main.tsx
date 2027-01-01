@@ -42,6 +42,7 @@ function openRoom(shown: Scene, events: SocketEvents) {
       tell({ type: "welcome", who: "person-1", expiresAt: 1, now: sceneNow });
       tell({ type: "room", view });
       if (shown.log !== undefined) tell(listOf(log, null));
+      if (shown.news !== undefined) tell({ type: "log", lines: shown.news });
       if (drops) events.closed(1006);
     }, 50);
   }
@@ -90,7 +91,7 @@ function act(shown: Scene, presses: readonly string[], tries = 50): void {
   const [press, ...rest] = presses;
   if (press === undefined) return;
   const button = [...document.querySelectorAll("button")].find(
-    (each) => (each.title || each.textContent) === press,
+    (each) => (each.title || each.textContent || each.ariaLabel) === press,
   );
   if (button === undefined || button.disabled) {
     if (tries > 0) window.setTimeout(() => act(shown, presses, tries - 1), 40);
@@ -126,4 +127,8 @@ if (root !== null && scene !== undefined) {
   );
   act(scene, [...(scene.press === undefined ? [] : [scene.press]), ...(scene.after ?? [])]);
   if (scene.focus !== undefined) focus(scene.focus);
+  const { scrolled } = scene;
+  if (scrolled !== undefined) {
+    window.setTimeout(() => document.querySelector(".halves")?.scrollTo(0, scrolled), 500);
+  }
 }

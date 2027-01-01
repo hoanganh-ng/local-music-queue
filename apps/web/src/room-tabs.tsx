@@ -16,6 +16,8 @@ type Props = {
   isCovered: boolean;
   /** Whether a modal dialog is open over the page. */
   isBehindDialog: boolean;
+  /** Whether a phone's drawer with the activity is. */
+  isDrawerOpen: boolean;
 };
 
 const tabs = [
@@ -38,12 +40,10 @@ export function RoomTabs(props: Props) {
   const activity = useRef<HTMLDivElement>(null);
   const queueTab = useRef<HTMLButtonElement>(null);
   useTabFocus({ isNarrow, isQueueOpen: chosen === "queue", bar, queue, activity });
+  useTakeOver(props, setChosen, bar);
   useSlideIn(chosen, chosen === "queue" ? queue : activity);
   const isInSight = !isCovered && !props.isBehindDialog;
-  const hasNews = useActivityNews(
-    connection.state,
-    isInSight && !isNarrow && chosen === "activity",
-  );
+  const hasNews = useActivityNews(connection, isInSight && !isNarrow && chosen === "activity");
 
   const panel = (id: TabId): preact.HTMLAttributes<HTMLDivElement> => {
     if (isNarrow) return { class: "panel" };
@@ -128,6 +128,22 @@ function TabList({ chosen, choose, queueTab, hasNews }: ListProps) {
       ))}
     </div>
   );
+}
+
+/** A window that widens with the drawer open shows the activity in its tab instead. */
+function useTakeOver(
+  { isNarrow, isDrawerOpen }: Props,
+  choose: (next: TabId) => void,
+  bar: preact.RefObject<HTMLDivElement | null>,
+) {
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (!isNarrow && wasOpen.current) {
+      choose("activity");
+      bar.current?.querySelector<HTMLElement>("#tab-activity")?.focus({ preventScroll: true });
+    }
+    wasOpen.current = isDrawerOpen;
+  });
 }
 
 const slide = { duration: 320, easing: "cubic-bezier(.2,.8,.3,1)" };

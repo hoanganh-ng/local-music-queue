@@ -1,5 +1,6 @@
 import type { RoomView } from "@lmq/core/usecases/room-view.ts";
 import { useLayoutEffect, useRef } from "preact/hooks";
+import { ActivityDrawer } from "./activity-drawer.tsx";
 import { AddSong } from "./add-song.tsx";
 import { CurrentSong } from "./current-song.tsx";
 import { Dock } from "./dock.tsx";
@@ -30,7 +31,7 @@ export function RoomContents({ connection, view, environment }: Props) {
   const voting = useRef<HTMLDivElement>(null);
   useVoteFocus(isNarrow, isCovered, field);
   useFocusInView(isNarrow);
-  const dialog = useOpenDialog(view);
+  const dialog = useOpenDialog(view, isNarrow);
   const bar = { connection, view, copy: environment.copy };
   return (
     <div class={isFinding ? "room is-finding" : "room"}>
@@ -40,6 +41,7 @@ export function RoomContents({ connection, view, environment }: Props) {
         <div class="frame" ref={frame}>
           {isNarrow ? <PhoneHeader {...bar} /> : <Dock {...bar} />}
         </div>
+        {isNarrow && <ActivityDrawer connection={connection} view={view} />}
       </RoomDialogs>
       <main class="page">
         <div class="adding">
@@ -66,6 +68,7 @@ export function RoomContents({ connection, view, environment }: Props) {
               isNarrow={isNarrow}
               isCovered={isFinding}
               isBehindDialog={dialog.shown !== null}
+              isDrawerOpen={dialog.shown === "activity"}
             />
           </div>
         </div>

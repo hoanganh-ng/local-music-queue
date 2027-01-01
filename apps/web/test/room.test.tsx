@@ -3115,3 +3115,117 @@ test("a reader at the newest line stays there when Show older takes the focus", 
   showOlder(page)?.focus();
   expect(chat.chat.scrollTop).toBe(bottom);
 });
+
+const pullTab = (page: Tab) => one(page, "button.pull") as HTMLButtonElement;
+const drawer = (page: Tab) => one(page, "dialog.drawer") as HTMLDialogElement;
+const drawerLines = (page: Tab) => page.root.querySelectorAll(".drawer .chat li").length;
+const tabDot = (page: Tab) => pullTab(page).querySelector(".new") !== null;
+
+/** A phone's room with these lines told. */
+async function phoneWith(lines: readonly LogLine[]) {
+  // The first list is what the page opened with, so it is told once.
+  const { page, socket } = await room();
+  tellList(socket, lines);
+  // Narrowed afterwards: happy-dom does not tell a page opened narrow that it has widened.
+  resize(390);
+  await until(() => page.root.querySelector("button.pull") !== null);
+  return { page, socket };
+}
+
+async function openDrawer(page: Tab) {
+  pullTab(page).click();
+  await until(() => drawer(page).open && drawer(page).querySelector(".chat") !== null);
+}
+
+const shut = (page: Tab) => until(() => !drawer(page).open);
+
+test("a tap on the tab opens the activity, and Close gives the focus back", async () => {
+  const { page } = await phoneWith([added(1), added(2)]);
+  expect([drawer(page).open, pullTab(page).getAttribute("aria-label")]).toEqual([
+    false,
+    "Activity",
+  ]);
+  expect(page.root.querySelector(".chat")).toBeNull();
+
+  pullTab(page).focus();
+  await openDrawer(page);
+  await until(() => drawerLines(page) === 2);
+  expect(one(page, ".drawer h2")?.textContent).toBe("Activity");
+  await page.click("Close", "dialog");
+  await shut(page);
+  expect(document.activeElement).toBe(pullTab(page));
+  expect(page.root.querySelector(".chat")).toBeNull();
+
+  // The same by Escape, which the browser tells the dialog, and by a tap beside it.
+  await openDrawer(page);
+  drawer(page).dispatchEvent(new Event("cancel", { cancelable: true }));
+  await shut(page);
+  await openDrawer(page);
+  drawer(page).click();
+  await shut(page);
+  expect(document.activeElement).toBe(pullTab(page));
+});
+
+test("the dot shows for what others do, not for the reader or a song that starts", async () => {
+  const theirJoin = at(1, { type: "joined", person: "Minh", isMine: false });
+  const { page, socket } = await phoneWith([theirJoin, added(2)]);
+  expect(tabDot(page)).toBe(false);
+  tellLive(socket, added(3, mineBy), at(4, { type: "song-started", entry: numbSong }));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(tabDot(page)).toBe(false);
+
+  tellLive(socket, added(5));
+  await until(() => tabDot(page));
+  expect(pullTab(page).getAttribute("aria-label")).toBe("Activity, something new");
+  await openDrawer(page);
+  await until(() => !tabDot(page));
+
+  // One count for both widths: what was read in the drawer is not new in the tab.
+  await page.click("Close", "dialog");
+  await shut(page);
+  resize(1024);
+  await until(() => page.root.querySelector('[role="tab"]') !== null);
+  expect(hasDot(page)).toBe(false);
+});
+
+test("the tab is away during a vote and while results are open", async () => {
+  const { page, socket } = await phoneWith([added(1)]);
+  expect(pullTab(page).hidden).toBe(false);
+  pullTab(page).focus();
+  show(socket, voting());
+  await until(() => pullTab(page).hidden === true);
+  // A keyboard on the tab is not left with nothing.
+  await until(() => document.activeElement === one(page, "h1"));
+  show(socket, { current: play() });
+  await until(() => !pullTab(page).hidden);
+
+  await found(page, socket);
+  await until(() => pullTab(page).hidden === true);
+  await page.click("Close");
+  await until(() => !pullTab(page).hidden);
+
+  // A drawer that is open when a vote starts stays open.
+  await openDrawer(page);
+  show(socket, voting());
+  await until(() => page.root.querySelector(".voting .vote") !== null);
+  expect(drawer(page).open).toBe(true);
+  await page.click("Close", "dialog");
+  await shut(page);
+  // The tab is away, so the focus goes to the song's name.
+  expect(document.activeElement).toBe(one(page, "h1"));
+});
+
+test("widening with the drawer open leaves it shut, and shows the Activity tab", async () => {
+  const { page } = await phoneWith([added(1)]);
+  await openDrawer(page);
+  resize(1024);
+  await until(() => page.root.querySelector("dialog.drawer") === null);
+  await until(() => document.activeElement === activityTab(page));
+  expect(shownTabs(page)).toEqual(onActivity);
+  expect(hasDot(page)).toBe(false);
+
+  resize(390);
+  await until(() => page.root.querySelector("dialog.drawer") !== null);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(drawer(page).open).toBe(false);
+});
