@@ -144,8 +144,6 @@ h2,label.big{font-size:24px;font-weight:700;letter-spacing:-.01em}
 .switch i::after{content:"";position:absolute;top:9px;left:9px;width:16px;height:16px;border-radius:50%;background:var(--edge);transition:transform .3s var(--spring)}
 .switch[aria-checked=true] i{background:var(--act);box-shadow:none}
 .switch[aria-checked=true] i::after{transform:translateX(22px) scale(1.5);background:var(--on)}
-.log{list-style:none;padding:0}
-.log li{color:var(--soft);padding:4px 0}
 dialog{margin:auto;border:0;border-radius:36px;padding:28px;background:var(--bg);color:var(--ink);width:min(440px,calc(100vw - 32px))}
 dialog::backdrop{background:#0009}
 dialog h2{font-size:30px;margin-bottom:6px}
@@ -204,9 +202,10 @@ body:has(.notice) .cover{max-height:30vh}
 .list>*{max-width:none}
 .list .head:first-child{margin-top:4px}
 .apart{margin-left:20px!important}
-.after{display:flex;align-items:center;justify-content:space-between;gap:16px;border:2px dashed var(--edge);border-radius:26px;padding:8px 18px;margin-top:10px;min-height:64px}
-.after p{color:var(--soft)}
-.after strong{color:var(--ink);display:block}
+.after{display:flex;align-items:center;gap:14px;border:2px dashed var(--edge);border-radius:26px;padding:8px 18px;margin-top:10px;min-height:64px}
+.after p{flex:1;min-width:0;font-weight:700}
+.after>svg{width:26px;height:26px}
+.after.is-quiet>svg,.after.is-quiet p{color:var(--soft)}
 details{margin-top:22px;border-radius:26px}
 summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;min-height:48px;border-radius:24px}
 summary::-webkit-details-marker{display:none}
@@ -214,6 +213,38 @@ summary .latest{flex:1;min-width:0;color:var(--soft);overflow:hidden;text-overfl
 summary::after{content:"";width:11px;height:11px;margin:0 17px 5px 0;border:solid currentColor;border-width:0 2.4px 2.4px 0;transform:rotate(45deg)}
 details[open] summary::after{transform:rotate(225deg);margin-bottom:-5px}
 details[open] .latest{visibility:hidden}
+/* activity, shaped like a chat: people on the sides, the room in the middle, newest at the bottom */
+details.chat{background:var(--card);border-radius:26px;padding:4px 6px 4px 18px}
+.chat summary svg.lead,.drawer header svg.lead{width:24px;height:24px}
+.talk{max-height:380px;overflow:auto;overscroll-behavior:contain;padding:4px 12px 14px 0;scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
+.talk ol{list-style:none;padding:0;display:flex;flex-direction:column;gap:6px}
+.talk time{font-size:13px;margin-top:8px}
+.says{display:grid;grid-template-columns:36px minmax(0,1fr);column-gap:8px;justify-content:start;max-width:84%}
+.says .who{grid-column:2;color:var(--soft);font-size:13px;padding-left:12px}
+.face{grid-column:1;align-self:end;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:oklch(.45 .1 var(--face));color:#fff;font-weight:700;font-size:15px}
+.bubble{grid-column:2;justify-self:start;display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 16px;border-radius:22px 22px 22px 6px;background:var(--bg);line-height:1.3}
+.bubble:has(img){padding-left:8px}
+.bubble img{width:71px;height:40px;border-radius:10px;object-fit:cover;flex:none}
+.bubble span{overflow-wrap:anywhere}
+.says.mine{align-self:flex-end;grid-template-columns:minmax(0,auto)}
+.says.mine .bubble{grid-column:1;border-radius:22px 22px 6px;background:var(--act);color:var(--on)}
+.told{align-self:center;max-width:84%;color:var(--soft);font-size:15px;padding:3px 0;text-align:center;overflow-wrap:anywhere}
+.older{display:flex;justify-content:center;padding-top:4px}
+.older .btn{background:var(--bg)}
+/* phones: the same chat waits behind the right edge, with a tab to pull it out */
+.pull{display:none}
+dialog.drawer{margin:0 0 0 auto;width:min(360px,calc(100vw - 44px));max-width:none;height:100dvh;max-height:none;border-radius:30px 0 0 30px;padding:10px 6px 10px 16px;background:var(--card);overflow:visible;touch-action:pan-y}
+dialog.drawer[open]{display:flex;flex-direction:column}
+.drawer header{display:flex;align-items:center;gap:12px;min-height:52px}
+.drawer header h2{flex:1;margin:0;font-size:24px}
+.drawer .talk{flex:1;max-height:none}
+@media(max-width:860px){
+ details.chat{display:none}
+ .pull{display:grid;place-items:center;position:fixed;right:0;bottom:96px;z-index:10;width:26px;height:76px;padding:0;border:0;border-radius:18px 0 0 18px;background:var(--act);color:var(--on);touch-action:none;box-shadow:0 2px 14px #0004}
+ .pull svg{width:18px;height:18px}
+ .pull i{position:absolute;top:-4px;left:-4px;width:13px;height:13px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 3px var(--bg)}
+ body:has(.results) .pull,body:has(.vote) .pull{display:none}
+}
 .leave{display:flex;justify-content:flex-end;margin-top:56px;padding-top:16px;border-top:2px solid var(--card);color:var(--soft)}
 @media(max-width:860px){
  .top,.page{grid-template-columns:minmax(0,1fr)}
@@ -251,6 +282,122 @@ details[open] .latest{visibility:hidden}
 .word{display:inline-block;white-space:nowrap;line-height:1;font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:800;letter-spacing:-.02em}
 /* drawn to the font's own measures: same height as the u, same stroke width, flat cuts */
 .word .n{width:.556em;height:.555em;vertical-align:-.013em;margin:0 .05em 0 .035em;fill:var(--note,var(--act));stroke:none;overflow:visible}
+
+/* ---- new layout ---- */
+html,body{height:100%}
+body{display:flex;flex-direction:column;min-height:0;height:100dvh;overflow:hidden}
+.shell{flex:1;min-height:0;display:flex;position:relative}
+.stage{flex:1;min-width:0;display:flex;flex-direction:column;padding-left:88px}
+.page{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
+.now{position:relative;top:0;margin:12px 0 12px;align-self:stretch;min-height:0;overflow:hidden;display:flex;flex-direction:column;justify-content:center;padding:24px 32px}
+.now>*{width:100%}
+.haze{max-height:none}
+.now{padding-top:60px;padding-bottom:36px}
+.now .room-name{position:absolute;z-index:1;top:18px;left:0;right:0;max-width:none;text-align:center;font:800 20px/1.2 "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:.08em;color:#fff}
+.room-name small{font:600 15px/1 "Nunito Sans",system-ui,sans-serif;letter-spacing:0;color:#f5f2f7;margin-right:4px}
+.haze{width:calc(100% + 140px)}
+.cover{max-height:40vh}
+.col{display:flex;flex-direction:column;min-width:0;min-height:0;padding:12px 24px 0 20px}
+.adding{padding:0}
+.field .find{margin:0}
+.find div{flex:1;min-width:0;padding-left:20px}
+.find label{display:block;font:700 14px/1.2 "Nunito Sans",system-ui,sans-serif;padding-top:4px}
+.find input{width:100%;height:30px;padding:0;font-size:17px}
+.find .btn{width:52px;padding:0;flex:none}
+.field{z-index:12}
+.list{flex:1;min-height:0;overflow:auto;padding:0 0 24px;scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
+.list .head{display:none}
+.list .cards{margin-top:0}
+.list .talk{max-height:none;height:100%;padding:4px 14px 14px;background:var(--card);border-radius:26px}
+.list.is-chat{overflow:hidden}
+.strip .notice{margin:12px 24px 0 0}
+.leave{display:none}
+/* controls as in the players people know: play in the middle, sound before it, skip after it */
+.transport{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:20px;margin-top:14px;position:relative}
+.transport>:first-child{justify-self:end}
+.transport>:last-child{justify-self:start}
+.transport>.only{grid-column:2;justify-self:center}
+.sound{display:none}
+/* dock */
+.dock{position:absolute;z-index:20;left:12px;top:12px;bottom:12px;width:64px;overflow:hidden;display:flex;flex-direction:column;gap:6px;padding:6px;border-radius:32px;background:var(--card);transition:width .3s cubic-bezier(.2,.8,.3,1),box-shadow .3s,background .6s}
+.dock a{text-decoration:none;color:inherit}
+.dock .btn{justify-content:flex-start;gap:14px;padding:0 15px;min-height:52px;width:100%;border-radius:26px;background:transparent}
+.dock .btn:hover{background:var(--next)}
+.dock .btn span{opacity:0;transition:opacity .15s}
+.home{display:flex;align-items:center;height:56px;padding-left:9px;font-size:31px;border-radius:26px;white-space:nowrap}
+.home .word{display:flex;align-items:center}
+.home .part{display:grid;grid-template-columns:0fr;transition:grid-template-columns .3s cubic-bezier(.2,.8,.3,1)}
+.home .part>span{overflow:hidden;min-width:0;padding-block:6px}
+.home .word .n{width:34px;height:34px;margin:0;transition:width .3s,height .3s,margin .3s}
+.dock .gap{flex:1}
+@media(hover:hover){.dock:hover{width:212px;box-shadow:0 18px 60px #0005;transition-delay:.12s}
+ .dock:hover .btn span{opacity:1;transition-delay:.2s}
+ .dock:hover .part{grid-template-columns:1fr;transition-delay:.12s}
+ .dock:hover .n{width:.556em;height:.555em;margin:0 .05em 0 .035em}
+}
+.dock:has(:focus-visible){width:212px;box-shadow:0 18px 60px #0005}
+.dock:has(:focus-visible) .btn span{opacity:1}
+.dock:has(:focus-visible) .part{grid-template-columns:1fr}
+.dock:has(:focus-visible) .n{width:.556em;height:.555em;margin:0 .05em 0 .035em}
+/* tabs: the record rolls to the side you choose */
+.tabs{position:relative;flex:none;display:flex;align-items:center;margin:10px 0 8px;min-height:64px;user-select:none}
+.tabs[inert]{opacity:.22}
+.tabs button{border:0;background:none;padding:0;min-height:60px;display:flex;align-items:center;gap:12px;font:600 22px/1 "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:-.01em;color:var(--soft);transition:color .3s,font-weight .4s,font-size .4s var(--spring)}
+.tabs button[aria-selected=true]{color:var(--ink);font-weight:800;font-size:30px}
+.tabs .count{margin-left:auto;font-size:15px}
+.tabs .new{width:10px;height:10px;border-radius:50%;background:var(--act);margin-left:-4px;align-self:flex-start;margin-top:16px}
+.record{gap:26px}
+.record .slot{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--card);flex:none;transition:background .3s}
+.record .disc{position:absolute;left:0;top:50%;width:60px;height:60px;margin:-30px 0 0 -4px;border-radius:50%;transition:transform .75s cubic-bezier(.45,.05,.25,1);pointer-events:none;box-shadow:0 4px 14px #0006;background:repeating-radial-gradient(circle,#17171b 0 2px,#2b2b32 2px 3.4px)}
+.record .disc i{position:absolute;inset:0;border-radius:50%;animation:turn 5s linear infinite;background:conic-gradient(#fff0 0 8%,#ffffff38 13%,#fff0 18% 50%,#fff0 58%,#ffffff38 63%,#fff0 68%)}
+.record .disc img{position:absolute;inset:17px;width:26px;height:26px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #17171b}
+.record .disc i::after{content:"";position:absolute;inset:0;margin:auto;width:5px;height:5px;border-radius:50%;background:#fff}
+.is-quiet-room .disc i{animation-play-state:paused!important}
+@keyframes turn{to{transform:rotate(1turn)}}
+.phone{display:none}
+@media(prefers-reduced-motion:reduce){.disc i{animation:none!important}.record .disc{transition:none}}
+@media(min-width:861px) and (max-height:760px){.cover{max-height:34vh}.stage:has(.notice) .cover{max-height:22vh}.now{padding-block:18px}}
+@media(max-width:860px){
+ .phone{position:relative;z-index:16;flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:56px;padding:0 8px 0 16px}
+ .phone .home{color:inherit;text-decoration:none;font-size:27px;padding:0;height:48px;justify-self:start}
+ .phone .home .part{grid-template-columns:1fr}.phone .home .n{width:.556em;height:.555em;margin:0 .05em 0 .035em}
+ .phone .name{font:800 18px/1 "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:.08em}
+ .phone .dots{justify-self:end}
+ .menu{position:absolute;right:8px;top:54px;min-width:190px;padding:6px;border-radius:26px;background:var(--bg);border:2px solid var(--edge);box-shadow:0 18px 60px #0006;display:grid;gap:2px}
+ .menu .btn{justify-content:flex-start;gap:14px;background:transparent;padding:0 16px;min-height:52px}
+ .dock,.tabs{display:none}
+ .stage{padding:0;overflow:auto;padding-bottom:96px}
+ .page{display:block;flex:none}
+ .now .room-name{display:none}
+ .now{margin:0 8px;overflow:hidden;padding:16px 16px 18px;display:block}
+ .song-top{display:block;margin:0}
+ .cover{max-height:none;aspect-ratio:16/8.4;border-radius:20px;margin-bottom:14px}
+ .what{margin:0 0 12px}.now h1{font-size:25px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+ .bar{height:8px}
+ .is-voting .song-top{grid-template-columns:110px minmax(0,1fr)}.is-voting .cover{margin:0;aspect-ratio:16/9}
+ .transport{gap:22px;margin-top:4px}
+ .now .btn.big{width:72px;height:72px}
+ .now .transport .btn:not(.big),.now .transport .opening{min-width:56px;width:auto;min-height:56px;border-radius:28px;padding:0}
+ .now .transport .opening svg{margin-inline:17px}
+ .transport .volume{display:none}
+ .sound{display:inline-flex;width:56px}
+ .transport.is-loud .volume{display:flex;position:absolute;z-index:2;inset:0;justify-self:stretch;background:var(--side);border-radius:36px;padding:0 20px;gap:14px}
+ .transport.is-loud .volume input{flex:1}
+ .col{display:block;padding:0}
+ .list{overflow:visible;padding:8px 8px 20px}
+ .list .head{display:flex}
+ .list.is-chat{overflow:visible}
+ .strip .notice{margin:0 8px 8px}
+ .adding{position:fixed;z-index:15;left:0;right:0;bottom:0;padding:10px 8px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 22%)}
+ .results{top:auto;bottom:calc(100% + 8px);max-height:calc(100dvh - 250px)}
+ .now .vote{bottom:92px;width:auto;max-width:none}
+ body:has(.vote) .list{padding-bottom:20px}
+ .results .head{position:sticky;top:-10px;background:inherit;z-index:1}
+ .pull{bottom:auto;top:27%}
+ .phone[inert]{opacity:.22}
+ body:has(.vote) .stage{padding-bottom:330px}
+ body:has(.results):has(.vote) .vote{display:none}
+}
 </style>
 </head>
 <body>
@@ -263,8 +410,17 @@ details[open] .latest{visibility:hidden}
   <button id="mode" aria-pressed="false">Dark</button>
   <p id="why"></p>
 </div>
-<header class="top" id="top"></header><div class="strip" id="strip"></div>
-<div class="page"><section class="now" id="now"></section><section class="list" id="list"></section></div>
+<header class="phone" id="phone"></header>
+<div class="shell">
+  <aside class="dock" id="dock"></aside>
+  <div class="stage"><div class="strip" id="strip"></div>
+    <div class="page"><section class="now" id="now"></section>
+      <div class="col"><div id="top"></div><div id="tabs" role="tablist" aria-label="What to look at"></div><section class="list" id="list"></section></div>
+    </div>
+  </div>
+</div>
+<button class="pull" id="pull" aria-label="Activity, something new"></button>
+<dialog class="drawer" id="drawer" aria-label="Activity"></dialog>
 <dialog id="box"></dialog>
 
 <script>
@@ -288,8 +444,10 @@ const scenes = {
   few: ["Too few guests to vote", "With fewer than 2 guests the button becomes a note."],
   results: ["Search results", "Results open under the field and cover only the queue, never the vote. Close, Escape or a click anywhere outside closes them."],
   full: ["You have 5 waiting", "The sixth song is refused, and the page says why before you try."],
-  auto: ["Auto pick next", "Nobody has a song waiting, so the app picked one."],
-  resting: ["Auto queue resting", "After 3 hours without activity. Opening the page counts as activity, so mostly the Big screen shows this."],
+  auto: ["Auto pick next", "Nobody has a song waiting, so the app picked one. It gives way when someone adds a song."],
+  off: ["Auto queue off", "Only the owner has the switch. Guests see what comes next."],
+  nothing: ["No similar song found", "The room stays quiet until someone adds a song, and says so."],
+  resting: ["Auto queue resting", "After 3 hours without activity. Opening the page counts as activity, so only a page left open shows this."],
   empty: ["Nothing playing yet", "No song yet, so the page wears its own colour and invites the first one."],
   paused: ["Paused by the owner", "Only the owner can resume."],
   failed: ["Paused after 3 failures", "Songs stay waiting. The owner is told what to check."],
@@ -305,6 +463,9 @@ const icons = {
   against: '<g transform="rotate(180 12 12)"><path d="M7.5 11v9M4 11h3.5L11 4c1.7 0 2.7 1.2 2.4 2.8L12.8 10H18a2 2 0 012 2.4l-1.2 6a2 2 0 01-2 1.6H4z"/></g>',
   favour: '<path d="M7.5 11v9M4 11h3.5L11 4c1.7 0 2.7 1.2 2.4 2.8L12.8 10H18a2 2 0 012 2.4l-1.2 6a2 2 0 01-2 1.6H4z"/>',
   add: '<path d="M12 5v14M5 12h14"/>', done: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  dots: '<path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="4"/>', queue: '<path d="M4 7h10M4 12h7M4 17h7"/><path d="M19 7v8.5" /><circle cx="16.8" cy="16.2" r="2.2"/>',
+  chat: '<path d="M5 5.5h14a2 2 0 012 2v7a2 2 0 01-2 2h-7.5L7 20.5v-4H5a2 2 0 01-2-2v-7a2 2 0 012-2z"/>',
+  auto: '<path d="M12 12c-2-2.7-3.9-4-6-4a4 4 0 000 8c2.1 0 4-1.3 6-4 2-2.7 3.9-4 6-4a4 4 0 010 8c-2.1 0-4-1.3-6-4z"/>', stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/>',
   search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>', note: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'
 };
 const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true"${name === "play" || name === "skip" ? ' class="solid"' : ""}>${icons[name]}</svg>`;
@@ -320,7 +481,8 @@ function enter(scene, role) {
   if (scene === "results" || scene === "full") Object.assign(state, { results: found, query: "rock" });
   if (scene === "full") state.waiting = library.slice(1).concat(library[0]).map(s => ({ ...s, by: "you" }));
   if (scene === "auto") state.waiting = [{ ...library[4], by: null }];
-  if (scene === "resting") state.waiting = [];
+  if (scene === "resting" || scene === "nothing") state.waiting = [];
+  if (scene === "off") Object.assign(state, { auto: false, waiting: library.slice(1, 3) });
   if (scene === "failed") state.current = null;
   if (scene === "empty") { state.current = null; state.waiting = []; }
   draw();
@@ -383,16 +545,20 @@ function growVotes() {
   requestAnimationFrame(() => requestAnimationFrame(() => blocks.forEach((block, i) => { block.style.flexGrow = shares[i]; })));
 }
 function controls() {
-  if (state.role === "owner") return `<div class="row">
+  if (state.role === "owner") return `<div class="transport ${state.isLoud ? "is-loud" : ""}">
+    <div>${button("loud", icon("sound"), 'aria-label="Volume" title="Volume"', "sound")}<label class="volume">${icon("sound")}<input type="range" aria-label="Volume" value="${state.volume}" style="--at:${state.volume}%"></label></div>
     ${button("pause", icon(state.paused ? "play" : "pause"), `aria-label="${state.paused ? "Resume" : "Pause"}" title="${state.paused ? "Resume" : "Pause"}"`, "main big")}
-    ${opening("skip", "skip", state.vote ? "Skip now" : "Skip")}
-    <label class="volume">${icon("sound")}<input type="range" aria-label="Volume" value="${state.volume}" style="--at:${state.volume}%"></label></div>${state.vote ? voteBox() : ""}`;
+    ${opening("skip", "skip", state.vote ? "Skip now" : "Skip")}</div>${state.vote ? voteBox() : ""}`;
   if (state.vote) return voteBox();
   if (state.scene === "few") return `<p class="row">Too few guests to vote. Ask the owner to skip.</p>`;
   if (!state.canVote) return "";
-  return `<div class="row">${opening("open-vote", "against", "Vote to skip")}</div>`;
+  return `<div class="transport"><div class="only">${opening("open-vote", "against", "Vote to skip")}</div></div>`;
 }
 function drawNow() {
+  drawSong();
+  el("now").insertAdjacentHTML("beforeend", `<p class="room-name"><small>Room</small> K7PX4M</p>`);
+}
+function drawSong() {
   const s = state.current, owner = state.role === "owner";
   el("now").classList.toggle("is-still", state.paused);
   el("now").classList.toggle("is-voting", state.vote !== null);
@@ -420,7 +586,6 @@ function notice() {
     ? "Check the player on the speaker's computer, then resume. Waiting songs are kept."
     : "Waiting songs are kept, and you can still add more.");
   if (state.scene === "lost") return box("Connection lost", "Reconnecting. The music is not affected.");
-  if (state.scene === "resting") return box("Auto queue is resting", "Nobody has used the room for 3 hours. Add a song or press anything here to wake it.");
   return "";
 }
 const nth = n => n + (["st", "nd", "rd"][n - 1] ?? "th");
@@ -432,10 +597,8 @@ function drawTop() {
     return `<li class="song"><img alt="" src="${thumb(s.id, "mqdefault")}"><div class="words"><strong>${s.title}</strong><span>${place ? `Added, ${nth(place)} in line` : `${s.artist}, ${s.length}`}</span></div>
       ${button("add:" + s.id, icon(place ? "done" : "add"), `title="${place ? "Added" : "Add"}" ${place || mine >= 5 ? "disabled" : ""} aria-label="${place ? "Added" : "Add"} ${s.title}"`, "round")}</li>`;
   }).join("");
-  el("top").innerHTML = `<div class="id"><b><span class="word" role="img" aria-label="Mueue">Mu<svg class="n" viewBox="0 0 556 555" aria-hidden="true"><path d="M166 -2L314 12.8V446H166ZM312 12.6L540 35.4V137.4L312 114.6ZM312 184.6L554 208.8V310.8L312 286.6ZM312 356.6L540 379.4V481.4L312 458.6Z"/><ellipse cx="152" cy="445" rx="152" ry="109" transform="rotate(-16 152 445)"/></svg>ue</span></b><span>Room <strong>K7PX4M</strong></span></div>
-    <div class="adding"><div class="field"><form class="find"><div><label for="find">Add a song</label><input id="find" placeholder="${off ? "Not available right now" : "Search or paste a link"}" ${off ? "disabled" : ""} value="${state.query}"></div><button class="btn main" ${off ? "disabled" : ""} aria-label="Search" title="Search">${icon("search")}</button></form>
-    ${rows ? `<section class="results" aria-label="Search results"><div class="head"><h2>Results</h2>${button("close-results", icon("close"), `aria-label="Close" title="Close"`, "plain icon")}</div>${mine >= 5 ? '<p class="hint">You have 5 waiting. A slot opens when one plays.</p>' : ""}<ul class="cards">${rows}</ul></section>` : ""}</div>
-    ${opening("invite", "invite", "Invite")}</div>`;
+  el("top").innerHTML = `<div class="adding"><div class="field"><form class="find"><div><label for="find">Add a song</label><input id="find" placeholder="${off ? "Not available right now" : "Search or paste a link"}" ${off ? "disabled" : ""} value="${state.query}"></div><button class="btn main" ${off ? "disabled" : ""} aria-label="Search" title="Search">${icon("search")}</button></form>
+    ${rows ? `<section class="results" aria-label="Search results"><div class="head"><h2>Results</h2>${button("close-results", icon("close"), `aria-label="Close" title="Close"`, "plain icon")}</div>${mine >= 5 ? '<p class="hint">You have 5 waiting. A slot opens when one plays.</p>' : ""}<ul class="cards">${rows}</ul></section>` : ""}</div></div>`;
 }
 function queuePart() {
   const owner = state.role === "owner", last = state.waiting.length - 1;
@@ -443,18 +606,128 @@ function queuePart() {
     ${owner && last > 0 ? button("up:" + i, icon("up"), `aria-label="Move ${s.title} up" ${i === 0 ? "disabled" : ""}`, "icon plain") + button("down:" + i, icon("down"), `aria-label="Move ${s.title} down" ${i === last ? "disabled" : ""}`, "icon plain") : ""}
     ${owner || s.by === "you" ? button("remove:" + i, icon("close"), `aria-label="Remove ${s.title}" title="Remove"`, "icon plain" + (owner && last > 0 ? " apart" : "")) : ""}</div></li>`).join("");
   const mine = state.waiting.filter(s => s.by === "you").length;
-  const after = state.auto && state.scene === "empty" ? ["Auto queue is ready", "It picks similar songs once someone has added one"] : state.auto ? ["Then auto queue picks", "Similar songs, when nobody has one waiting"] : ["Then the music stops", "Auto queue is off"];
+  const after = !state.auto ? "Then the music stops" : { empty: "Add a song. Similar ones follow.", nothing: "No similar song found. Add one.", resting: "Resting. Add a song to go on." }[state.scene] ?? "Then similar songs";
   return `<div class="head"><h2>Up next</h2><span class="count">You have ${mine} of 5 waiting</span></div>${rows ? `<ul class="cards queue">${rows}</ul>` : ""}
-    <div class="after"><p><strong>${after[0]}</strong>${after[1]}</p>${owner ? `<button class="switch" role="switch" aria-checked="${state.auto}" aria-label="Auto queue" data-do="auto"><i></i></button>` : ""}</div>`;
+    <div class="after${after === "Then similar songs" ? "" : " is-quiet"}">${icon(state.auto ? "auto" : "stop")}<p>${after}</p>${owner ? `<button class="switch" role="switch" aria-checked="${state.auto}" aria-label="Auto queue" title="Auto queue" data-do="auto"><i></i></button>` : ""}</div>`;
 }
+/* What happened, oldest first, in words as in any chat. A person says it, or nobody does and it stands in the middle. */
+const past = () => state.scene === "empty" ? [["14:02"], [null, "Minh joined"]] : [
+  ["14:05"], [null, "Tom joined"], ["Minh", "Paused the music"], ["Minh", "Resumed the music"],
+  ["14:20"], [null, "Auto queue picked Gangnam Style"], ["Lan", "Added", 4], ["Lan", "Added", 1], [null, "Gangnam Style started"], ["Hoa", "Added", 3],
+  [null, "Vote to skip: 4 skip, 1 keep"], [null, "Guests skipped Gangnam Style"],
+  ["Tom", "Added", 0], ["Minh", "Moved", 0], [null, "Uptown Funk started"],
+  ...(state.scene === "offline" ? [["14:31"], [null, "The speaker disconnected"]] : [])];
+const newest = () => past().at(-1)[1];
+const faces = { Tom: 250, Lan: 330, Minh: 150, Hoa: 60 };
+function talk() {
+  const lines = past(), me = state.role === "owner" ? "Minh" : "Hoa";
+  const items = lines.map(([who, words, about], i) => {
+    if (words === undefined) return `<li class="told"><time>${who}</time></li>`;
+    if (who === null) return `<li class="told">${words}</li>`;
+    const isFirst = lines[i - 1]?.[0] !== who, isLast = lines[i + 1]?.[0] !== who, s = library[about];
+    const bubble = `<div class="bubble">${s ? `<img alt="" src="${thumb(s.id, "mqdefault")}">` : ""}<span>${words}${s ? ` <b>${s.title}</b>` : ""}</span></div>`;
+    if (who === me) return `<li class="says mine">${bubble}</li>`;
+    return `<li class="says">${isFirst ? `<span class="who">${who}</span>` : ""}${isLast ? `<span class="face" style="--face:${faces[who]}" aria-hidden="true">${who[0]}</span>` : ""}${bubble}</li>`;
+  }).join("");
+  return `<div class="talk">${state.scene === "empty" ? "" : `<div class="older">${opening("older", "up", "Show older")}</div>`}<ol>${items}</ol></div>`;
+}
+const toNewest = within => { const box = within.querySelector(".talk"); if (box) box.scrollTop = box.scrollHeight; };
+function pullOut() {
+  const drawer = el("drawer");
+  drawer.innerHTML = `<header>${icon("chat").replace("<svg", '<svg class="lead"')}<h2>Activity</h2>${button("close-drawer", icon("close"), `aria-label="Close" title="Close"`, "plain icon")}</header>${talk()}`;
+  if (!drawer.open) drawer.showModal();
+  toNewest(drawer);
+  el("pull").innerHTML = icon("chat");
+}
+/* Drags follow the finger; letting go past a third, or quickly, finishes the move. */
+function slide(from, to, then = () => {}) {
+  const move = el("drawer").animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }], { duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 260, easing: "cubic-bezier(.2,.8,.3,1)" });
+  el("drawer").style.transform = ""; move.onfinish = then;
+}
+function dragging(grip, isOpening) {
+  let start = null, at = 0;
+  const wide = () => el("drawer").offsetWidth;
+  const put = x => { at = Math.max(0, Math.min(wide(), x)); el("drawer").style.transform = `translateX(${at}px)`; };
+  grip.addEventListener("pointerdown", event => { start = { x: event.clientX, y: event.clientY, time: event.timeStamp, isDrag: false }; if (isOpening) grip.setPointerCapture(event.pointerId); });
+  grip.addEventListener("pointermove", event => {
+    if (start === null) return;
+    const by = event.clientX - start.x;
+    if (!start.isDrag) {
+      if (Math.abs(by) < 8 || Math.abs(by) < Math.abs(event.clientY - start.y)) return;
+      start.isDrag = true;
+      if (isOpening) pullOut(); else grip.setPointerCapture(event.pointerId);
+    }
+    put(isOpening ? wide() + by : by);
+  });
+  const end = event => {
+    if (start === null) return;
+    const { isDrag, x, time } = start, by = event.clientX - x, isQuick = Math.abs(by) / (event.timeStamp - time) > .5;
+    start = null;
+    if (!isDrag) return;
+    const isStaying = isOpening ? by < 0 && (isQuick || at < wide() * .66) : !(by > 0 && (isQuick || at > wide() * .33));
+    if (isStaying) slide(at, 0); else slide(at, wide(), () => el("drawer").close());
+  };
+  grip.addEventListener("pointerup", end);
+  grip.addEventListener("pointercancel", end);
+}
+dragging(el("pull"), true);
+dragging(el("drawer"), false);
+el("pull").addEventListener("click", () => { if (!el("drawer").open) { pullOut(); slide(el("drawer").offsetWidth, 0); } });
+el("drawer").addEventListener("click", event => { if (event.target === el("drawer") && event.clientX < el("drawer").getBoundingClientRect().left) acts["close-drawer"](); });
+document.addEventListener("toggle", event => { if (event.target.matches?.("details.chat")) toNewest(event.target); }, true);
+/* the frame: a dock on laptops, a header on phones */
+const note = '<svg class="n" viewBox="0 0 556 555" aria-hidden="true"><path d="M166 -2L314 12.8V446H166ZM312 12.6L540 35.4V137.4L312 114.6ZM312 184.6L554 208.8V310.8L312 286.6ZM312 356.6L540 379.4V481.4L312 458.6Z"/><ellipse cx="152" cy="445" rx="152" ry="109" transform="rotate(-16 152 445)"/></svg>';
+const home = `<a class="home" href="#" aria-label="Mueue, home"><span class="word"><span class="part"><span>Mu</span></span>${note}<span class="part"><span>ue</span></span></span></a>`;
+const inDock = (act, name, words) => `<button class="btn" data-do="${act}" aria-label="${words}">${icon(name)}<span>${words}</span></button>`;
+let tab = "queue", isMenu = false, drawnFor = "";
+function drawFrame() {
+  const owner = state.role === "owner", key = state.role + isMenu + Boolean(state.results);
+  if (key === drawnFor) return;
+  drawnFor = key;
+  el("dock").innerHTML = `${home}${inDock("invite", "invite", "Invite")}<span class="gap"></span>${owner ? inDock("end", "end", "End room") : ""}`;
+  el("phone").innerHTML = `${home}<span class="name">K7PX4M</span>${button("menu", icon("dots"), `aria-label="More" title="More" aria-expanded="${isMenu}"`, "plain icon dots")}${isMenu ? `<div class="menu">${inDock("invite", "invite", "Invite people")}${owner ? inDock("end", "end", "End room") : ""}</div>` : ""}`;
+  el("phone").inert = Boolean(state.results);
+}
+const sides = [["queue", "queue", "Queue"], ["activity", "chat", "Activity"]];
+function drawTabs() {
+  const box = el("tabs");
+  box.className = "tabs record";
+  box.innerHTML = sides.map(([id, name, words]) => `<button role="tab" data-tab="${id}"><span class="slot">${icon(name)}</span>${words}${id === "activity" ? '<span class="new" title="Something new"></span>' : ""}</button>`).join("")
+    + '<span class="disc"><img alt=""><i></i></span><span class="count"></span>';
+  choose(tab, false);
+}
+function choose(next, isDrawing = true) {
+  const box = el("tabs"), was = tab;
+  tab = next;
+  box.querySelectorAll("[data-tab]").forEach(b => { const isOn = b.dataset.tab === tab; b.setAttribute("aria-selected", isOn); b.tabIndex = isOn ? 0 : -1; });
+  if (tab === "activity") box.querySelector(".new")?.remove();
+  if (isDrawing && was !== tab) { drawList(); el("list").animate([{ opacity: 0, transform: `translateX(${tab === "queue" ? -28 : 28}px)` }, { opacity: 1, transform: "none" }], { duration: 320, easing: "cubic-bezier(.2,.8,.3,1)" }); }
+  roll();
+}
+/* The record turns by exactly the way it rolls. The labels change width meanwhile, so it aims again. */
+function roll() {
+  const disc = el("tabs").querySelector(".disc"), slot = el("tabs").querySelector("[aria-selected=true] .slot");
+  if (!disc || !slot) return;
+  const aim = () => { const x = slot.getBoundingClientRect().left - el("tabs").getBoundingClientRect().left; disc.style.transform = `translateX(${x}px) rotate(${x / (Math.PI * 60) * 360}deg)`; };
+  aim(); setTimeout(aim, 420);
+}
+el("tabs").addEventListener("click", event => { const chosen = event.target.closest("[data-tab]"); if (chosen) choose(chosen.dataset.tab); });
+el("tabs").addEventListener("keydown", event => { if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return; choose(tab === "queue" ? "activity" : "queue"); el("tabs").querySelector("[aria-selected=true]").focus(); });
+addEventListener("resize", () => { drawList(); roll(); });
 function drawList() {
-  const log = state.scene === "empty" ? ["Minh started the room"] : state.scene === "offline" ? ["The speaker disconnected", "Uptown Funk started", "Tom added Numb"] : ["Uptown Funk started", "Tom added Numb", "Yellow was skipped: 4 skip, 1 keep", "Lan added Hello", "Auto queue picked Yellow", "Tom joined"];
-  const isOpen = el("list").querySelector("details")?.open;
-  el("list").inert = Boolean(state.results);
+  el("list").inert = el("tabs").inert = Boolean(state.results);
   el("strip").innerHTML = notice();
-  el("list").innerHTML = `${queuePart()}
-    <details ${isOpen ? "open" : ""}><summary><h2>Activity</h2><span class="latest">${log[0]}</span></summary><ul class="log">${log.map(line => `<li>${line}</li>`).join("")}</ul></details>
-    ${state.role === "owner" ? `<div class="leave">${opening("end", "end", "End room")}</div>` : ""}`;
+  const isChat = tab === "activity" && !matchMedia("(max-width:860px)").matches;
+  el("list").classList.toggle("is-chat", isChat);
+  el("list").innerHTML = isChat ? talk() : queuePart();
+  document.body.classList.toggle("is-quiet-room", state.paused || !state.current);
+  const count = el("tabs").querySelector(".count");
+  if (count) count.textContent = isChat ? "" : `You have ${state.waiting.filter(s => s.by === "you").length} of 5 waiting`;
+  const label = el("tabs").querySelector(".disc img");
+  if (label && state.current) label.src = thumb(state.current.id, "mqdefault");
+  drawFrame();
+  toNewest(el("list"));
+  el("pull").innerHTML = icon("chat") + "<i></i>";
 }
 function keepingFocus(run) {
   const focus = document.activeElement?.dataset?.do;
@@ -489,6 +762,10 @@ const acts = {
   skip: advance,
   pause: () => { state.paused = !state.paused; },
   auto: () => { state.auto = !state.auto; },
+  older: () => {},
+  loud: () => { state.isLoud = true; },
+  menu: () => { isMenu = !isMenu; },
+  "close-drawer": () => slide(0, el("drawer").offsetWidth, () => el("drawer").close()),
   add: id => { state.waiting = state.waiting.filter(s => s.by !== null).concat({ ...found.find(s => s.id === id), by: "you" }); if (state.scene === "empty") advance(); },
   "close-results": () => { state.results = null; state.query = ""; },
   remove: i => { state.waiting.splice(i, 1); },
@@ -502,6 +779,8 @@ document.addEventListener("click", event => {
 // Voting is the one thing that leaves the results open. The dark review bar is not part of the page.
   const isOutside = !event.target.closest(".field, .review, dialog, [data-do^=cast]");
   if (state.results && isOutside) { acts["close-results"](); drawMoving(); }
+  if (state.isLoud && !event.target.closest(".volume") && target?.dataset.do !== "loud") { state.isLoud = false; drawNow(); }
+  if (isMenu && target?.dataset.do !== "menu") { isMenu = false; drawFrame(); }
   if (!target) return;
   const [name, value] = target.dataset.do.split(":");
   acts[name](value);
@@ -574,6 +853,9 @@ el("mode").addEventListener("click", () => dark(document.documentElement.dataset
 const q = new URLSearchParams(location.search);
 dark(q.has("dark"));
 enter(q.get("s") || "playing", q.get("r") || "guest");
+drawTabs();
+drawList();
+document.fonts?.ready.then(roll);
 if (q.has("do")) document.querySelector(`[data-do="${q.get("do")}"]`).click();
 
 </script>
