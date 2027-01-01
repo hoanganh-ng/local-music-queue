@@ -16,7 +16,14 @@ const slackPx = 4;
  * A reader at the newest line stays with it. The browsers' own scroll anchoring is off in the
  * style sheet: not every one has it.
  */
-export function useChatPlace(connection: RoomConnection, isFromNewest: boolean) {
+export function useChatPlace(
+  connection: RoomConnection,
+  isFromNewest: boolean,
+  isPreview: boolean,
+) {
+  // Read when the chat goes.
+  const passing = useRef(isPreview);
+  passing.current = isPreview;
   const box = useRef<HTMLElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const place = useRef<Place>((!isFromNewest && remembered.get(connection)) || "newest");
@@ -52,7 +59,7 @@ export function useChatPlace(connection: RoomConnection, isFromNewest: boolean) 
     if (content.current) observer.observe(content.current);
     return () => {
       observer.disconnect();
-      remembered.set(connection, place.current);
+      if (!passing.current) remembered.set(connection, place.current);
     };
   }, []);
 

@@ -1,6 +1,6 @@
-import { useContext, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useContext, useLayoutEffect, useRef } from "preact/hooks";
 import { DrawerSlide } from "./drawer-slide.ts";
-import { DialogOpener, ShownDialog } from "./room-dialogs.tsx";
+import { DialogOpener, isDrawer, ShownDialog } from "./room-dialogs.tsx";
 import { endsOpen, usePull } from "./use-pull.ts";
 
 /**
@@ -12,15 +12,14 @@ export function useDrawer(isAway: boolean) {
   const box = useRef<HTMLDialogElement>(null);
   const open = useContext(DialogOpener);
   const { shown, close } = useContext(ShownDialog);
-  // Pulled into view and not yet let go: what is new in it does not count as seen.
-  const [isPeeking, setPeeking] = useState(false);
   const moves = useRef<Moves | null>(null);
   moves.current ??= new Moves();
   const drawer = moves.current;
-  drawer.page = { tab, box, isAway, setPeeking, open, close };
+  const isByKey = useLastInput();
+  drawer.page = { tab, box, isAway, isByKey, open, close };
 
   const pull = usePull(drawer);
-  useTabAway(isAway, tab, pull.cancel);
+  useTabAway(isAway, tab, pull.cancel, isByKey);
   useLayoutEffect(() => {
     const element = box.current;
     // Gone with a wider window or with the room.
@@ -31,8 +30,8 @@ export function useDrawer(isAway: boolean) {
     tab,
     box,
     onPointerDown: pull.onPointerDown,
-    isShown: shown === "activity",
-    isSeen: shown === "activity" && !isPeeking,
+    isShown: isDrawer(shown),
+    isPreview: shown === "peek",
     openByTap: () => drawer.openByTap(),
     slideShut: () => {
       pull.cancel();
@@ -50,29 +49,52 @@ function useTabAway(
   isAway: boolean,
   tab: preact.RefObject<HTMLButtonElement | null>,
   cancel: () => void,
+  isByKey: preact.RefObject<boolean>,
 ) {
   // Read while drawing, when the tab is still there.
   const wasHeld = document.activeElement === tab.current && tab.current !== null;
   useLayoutEffect(() => {
     if (!isAway) return;
     cancel();
-    if (wasHeld) focusSong(tab.current);
+    if (wasHeld) focusSong(tab.current, isByKey.current === true);
   }, [isAway]);
 }
 
+/**
+ * Whether a key came last, and no press of a finger or the mouse. A browser's `:focus-visible`
+ * cannot tell: some also ring what the page focuses after a tap.
+ */
+function useLastInput() {
+  const isByKey = useRef(false);
+  useLayoutEffect(() => {
+    const listening = new AbortController();
+    const options = { capture: true, signal: listening.signal };
+    const note = (event: Event) => {
+      isByKey.current = event.type === "keydown";
+    };
+    window.addEventListener("keydown", note, options);
+    window.addEventListener("pointerdown", note, options);
+    return () => listening.abort();
+  }, []);
+  return isByKey;
+}
+
 /** As when a vote opens: the reader's own side of it, else the song's name. */
-function focusSong(from: Element | null): void {
+function focusSong(from: Element | null, isByKey: boolean): void {
   const room = from?.closest(".room");
   const own = room?.querySelector<HTMLElement>('.side[aria-pressed="true"]');
-  (own ?? room?.querySelector<HTMLElement>("h1"))?.focus({ preventScroll: true });
+  const target = own ?? room?.querySelector<HTMLElement>("h1");
+  target?.focus({ preventScroll: true });
+  // A keyboard's focus is never left out of sight. After a tap the page stays put.
+  if (isByKey) target?.scrollIntoView({ block: "nearest" });
 }
 
 type Page = {
   tab: preact.RefObject<HTMLButtonElement | null>;
   box: preact.RefObject<HTMLDialogElement | null>;
   isAway: boolean;
-  setPeeking: (isPeeking: boolean) => void;
-  open: (dialog: "activity", from: HTMLElement | null) => void;
+  isByKey: preact.RefObject<boolean>;
+  open: (dialog: "activity" | "peek", from: HTMLElement | null) => void;
   close: () => void;
 };
 
@@ -88,7 +110,7 @@ class Moves {
   openByTap(): void {
     const box = this.page?.box.current;
     if (!box || box.open || this.page?.isAway) return;
-    this.#show(box);
+    this.#show(box, "activity");
     this.settle(true);
   }
 
@@ -100,8 +122,7 @@ class Moves {
     else {
       // From the tab, and only leftwards: rightwards there is nothing to bring.
       if (this.page?.isAway || dx > 0) return false;
-      this.page?.setPeeking(true);
-      this.#show(box);
+      this.#show(box, "peek");
     }
     this.#pull = { wasOpen, from: this.#slide.at };
     return true;
@@ -126,28 +147,27 @@ class Moves {
     const box = this.page?.box.current;
     if (!box?.open) return;
     this.#isHeadingOpen = isOpen;
-    if (isOpen) this.page?.setPeeking(false);
+    if (isOpen) this.page?.open("activity", this.page.tab.current);
     this.#slide.slideTo(box, isOpen, isOpen ? undefined : () => this.shut());
   }
 
   shut(): void {
     if (!this.#isShown || this.page === null) return;
-    const { tab, box, close, setPeeking } = this.page;
+    const { tab, box, isByKey, close } = this.page;
     this.#isShown = false;
     this.#isHeadingOpen = false;
     box.current?.close();
-    setPeeking(false);
     close();
-    if (tab.current?.hidden) focusSong(tab.current);
+    if (tab.current?.hidden) focusSong(tab.current, isByKey.current === true);
     else tab.current?.focus({ preventScroll: true });
   }
 
   /** Shows it wholly out of sight, ready to come in. */
-  #show(box: HTMLDialogElement): void {
+  #show(box: HTMLDialogElement, as: "activity" | "peek"): void {
     this.#isShown = true;
     box.showModal();
     this.#slide.hold(box);
     this.#slide.put(box, this.#slide.width);
-    this.page?.open("activity", this.page.tab.current);
+    this.page?.open(as, this.page.tab.current);
   }
 }

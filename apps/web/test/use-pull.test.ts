@@ -44,3 +44,19 @@ test("the speed is that of the last moment, not of the whole way", () => {
   // Held still before letting go.
   expect(speedOf(way, { x: 200, time: 900 })).toBe(0);
 });
+
+test("a flick after holding still is quick", () => {
+  const held = [{ x: 377, time: 0 }];
+  // One sample, after 200 ms at rest, and let go at once.
+  const way = [...held, { x: 300, time: 200 }];
+  expect(speedOf(way, { x: 300, time: 201 })).toBeLessThan(-0.5);
+});
+
+test("a pull that stood still before letting go is not quick", () => {
+  const way = [
+    { x: 377, time: 0 },
+    { x: 300, time: 16 },
+  ];
+  expect(speedOf(way, { x: 300, time: 137 })).toBe(0);
+  expect(speedOf(way, { x: 300, time: 900 })).toBe(0);
+});

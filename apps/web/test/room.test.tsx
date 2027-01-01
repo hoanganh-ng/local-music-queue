@@ -3229,3 +3229,176 @@ test("widening with the drawer open leaves it shut, and shows the Activity tab",
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(drawer(page).open).toBe(false);
 });
+
+type Finger = { x?: number; y?: number };
+
+/** A pointer event as a browser would send it. The tests' DOM has no fingers and no layout. */
+const pointer = (on: EventTarget, type: string, { x = 0, y = 0 }: Finger = {}) =>
+  on.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+      buttons: type === "pointerup" ? 0 : 1,
+      clientX: x,
+      clientY: y,
+    }),
+  );
+const click = (on: HTMLElement) =>
+  on.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+const aMoment = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+test("a press that moved is no tap, whatever broke the pull off", async () => {
+  const { page } = await phoneWith([added(1)]);
+  const press = async (to: Finger, isLost: boolean) => {
+    pointer(pullTab(page), "pointerdown", { x: 377, y: 260 });
+    pointer(window, "pointermove", to);
+    if (isLost) window.dispatchEvent(new Event("blur"));
+    await aMoment();
+    pointer(window, "pointerup", to);
+    click(pullTab(page));
+    await aMoment();
+  };
+  await press({ x: 360, y: 260 }, true);
+  expect(drawer(page).open).toBe(false);
+  // Straight down is a scroll, and no tap either.
+  await press({ x: 377, y: 290 }, false);
+  expect(drawer(page).open).toBe(false);
+  // A tap that trembles is still one.
+  await press({ x: 373, y: 263 }, false);
+  expect(drawer(page).open).toBe(true);
+});
+
+test("a press that starts beside the open drawer never pulls it", async () => {
+  const { page } = await phoneWith([added(1)]);
+  await openDrawer(page);
+  pointer(drawer(page), "pointerdown", { x: 0, y: 400 });
+  pointer(window, "pointermove", { x: 200, y: 400 });
+  expect(drawer(page).style.transform).toBe("");
+  pointer(window, "pointerup", { x: 200, y: 400 });
+  click(drawer(page));
+  await aMoment();
+  expect(drawer(page).open).toBe(true);
+});
+
+test("widening with the focus on the drawer's tab hands it to the chosen tab", async () => {
+  const { page } = await phoneWith([added(1)]);
+  pullTab(page).focus();
+  resize(1024);
+  await until(() => page.root.querySelector('[role="tab"]') !== null);
+  await until(() => document.activeElement === queueTab(page));
+  expect(shownTabs(page)).toEqual(onQueue);
+});
+
+/** Lays out every chat there will be, as `layOut` does the one there is. */
+function layOutEvery() {
+  const scrolled = new WeakMap<Element, number>();
+  const linesIn = (chat: Element) => [...chat.querySelectorAll("[data-cursor]")];
+  const highest = (chat: Element) => Math.max(0, linesIn(chat).length * linePx - chatPx);
+  const sizes: Record<string, PropertyDescriptor> = {
+    clientHeight: { get: () => chatPx },
+    clientWidth: { get: () => 600 },
+    scrollHeight: {
+      get(this: Element) {
+        return Math.max(chatPx, linesIn(this).length * linePx);
+      },
+    },
+    scrollTop: {
+      get(this: Element) {
+        return Math.min(scrolled.get(this) ?? 0, highest(this));
+      },
+      set(this: Element, top: number) {
+        scrolled.set(this, Math.min(Math.max(0, top), highest(this)));
+      },
+    },
+  };
+  for (const [name, size] of Object.entries(sizes)) {
+    Object.defineProperty(HTMLElement.prototype, name, { ...size, configurable: true });
+  }
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    const chat = this.closest(".chat");
+    if (chat === null || chat === this) return box(0, 0, chatPx);
+    const marked = this.matches("li") ? this.querySelector("[data-cursor]") : this;
+    const at = linesIn(chat).indexOf(marked as Element);
+    return box(at * linePx - (chat as HTMLElement).scrollTop, 0, linePx);
+  });
+  return () => {
+    for (const name of Object.keys(sizes)) Reflect.deleteProperty(HTMLElement.prototype, name);
+  };
+}
+
+test("a pull that never opened keeps the reader's place and the dot", async () => {
+  const takeAway = layOutEvery();
+  const { page, socket } = await chatWith(run(81, 129));
+  await openTab(page, "activity");
+  const chat = () => one(page, ".chat") as HTMLElement;
+  chat().scrollTop = 400;
+  chat().dispatchEvent(new Event("scroll"));
+  await openTab(page, "queue");
+  resize(390);
+  await until(() => page.root.querySelector("button.pull") !== null);
+  tellLive(socket, added(130));
+  await until(() => tabDot(page));
+
+  pointer(pullTab(page), "pointerdown", { x: 377, y: 260 });
+  pointer(window, "pointermove", { x: 310, y: 260 });
+  await until(() => drawerLines(page) > 0);
+  pointer(window, "pointercancel");
+  await shut(page);
+  await aMoment();
+  expect(tabDot(page)).toBe(true);
+
+  resize(1024);
+  await until(() => page.root.querySelector('[role="tab"]') !== null);
+  await openTab(page, "activity");
+  expect(chat().scrollTop).toBe(400);
+  takeAway();
+});
+
+test("the window widening during a pull leaves the tabs and the dot as they were", async () => {
+  const { page, socket } = await phoneWith([added(1)]);
+  tellLive(socket, added(2));
+  await until(() => tabDot(page));
+  pointer(pullTab(page), "pointerdown", { x: 377, y: 260 });
+  pointer(window, "pointermove", { x: 310, y: 260 });
+  await until(() => drawerLines(page) > 0);
+  resize(1024);
+  await until(() => page.root.querySelector('[role="tab"]') !== null);
+  await until(() => document.activeElement === queueTab(page));
+  expect([shownTabs(page), hasDot(page)]).toEqual([onQueue, true]);
+});
+
+test("the tab's tooltip is its name", async () => {
+  const { page, socket } = await phoneWith([added(1)]);
+  expect(pullTab(page).title).toBe("Activity");
+  tellLive(socket, added(2));
+  await until(() => pullTab(page).title === "Activity, something new");
+});
+
+test("the song's name is brought into view after a key, and the page stays put after a tap", async () => {
+  const { page, socket } = await phoneWith([added(1)]);
+  show(socket, { current: play() });
+  const intoView = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
+  const closeDuringVote = async (input: () => void) => {
+    await openDrawer(page);
+    show(socket, voting());
+    await until(() => pullTab(page).hidden === true);
+    input();
+    drawer(page).dispatchEvent(new Event("cancel", { cancelable: true }));
+    await shut(page);
+    await until(() => document.activeElement === one(page, "h1"));
+    show(socket, { current: play() });
+    await until(() => pullTab(page).hidden === false);
+  };
+
+  // The narrowing itself brings the focus into view, a moment later: not what is looked at here.
+  await aMoment();
+  intoView.mockClear();
+  await closeDuringVote(() => pointer(drawer(page), "pointerdown", { x: 0 }));
+  expect(intoView).not.toHaveBeenCalled();
+  await closeDuringVote(() =>
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+  );
+  expect(intoView).toHaveBeenCalledWith({ block: "nearest" });
+});

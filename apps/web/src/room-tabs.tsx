@@ -18,6 +18,8 @@ type Props = {
   isBehindDialog: boolean;
   /** Whether a phone's drawer with the activity is. */
   isDrawerOpen: boolean;
+  /** Whether the focus is in that drawer or on its tab. */
+  isDrawerHeld: boolean;
 };
 
 const tabs = [
@@ -130,17 +132,24 @@ function TabList({ chosen, choose, queueTab, hasNews }: ListProps) {
   );
 }
 
-/** A window that widens with the drawer open shows the activity in its tab instead. */
+/**
+ * A window that widens with the drawer open shows the activity in its tab instead. A focus on
+ * the drawer's closed tab, or in a drawer only pulled into view, goes to the chosen tab.
+ */
 function useTakeOver(
-  { isNarrow, isDrawerOpen }: Props,
+  { isNarrow, isDrawerOpen, isDrawerHeld }: Props,
   choose: (next: TabId) => void,
   bar: preact.RefObject<HTMLDivElement | null>,
 ) {
   const wasOpen = useRef(false);
   useLayoutEffect(() => {
+    const tab = (which: string) => bar.current?.querySelector<HTMLElement>(which);
+    const options = { preventScroll: true };
     if (!isNarrow && wasOpen.current) {
       choose("activity");
-      bar.current?.querySelector<HTMLElement>("#tab-activity")?.focus({ preventScroll: true });
+      tab("#tab-activity")?.focus(options);
+    } else if (!isNarrow && isDrawerHeld) {
+      tab('[aria-selected="true"]')?.focus(options);
     }
     wasOpen.current = isDrawerOpen;
   });

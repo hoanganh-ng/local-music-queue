@@ -14,11 +14,25 @@ export function pullKind(dx: number, dy: number): "still" | "pull" | "scroll" {
 
 type Point = { readonly x: number; readonly time: number };
 
-/** Pixels a millisecond, to the right, over the last moment before letting go. */
+/**
+ * Pixels a millisecond, to the right, over the last moment before letting go. A browser tells
+ * nothing of a finger at rest, so where it was when that moment began is read from the places
+ * on either side of it: far apart in time, and it had stood still at the first.
+ */
 export function speedOf(way: readonly Point[], end: Point): number {
-  const from = way.find((each) => end.time - each.time <= lastMs);
-  if (from === undefined || end.time <= from.time) return 0;
-  return (end.x - from.x) / (end.time - from.time);
+  const since = end.time - lastMs;
+  const index = way.findLastIndex((each) => each.time <= since);
+  const before = way[index];
+  if (before === undefined) {
+    // Pressed and let go within the moment.
+    const [first] = way;
+    if (first === undefined || end.time <= first.time) return 0;
+    return (end.x - first.x) / (end.time - first.time);
+  }
+  const next = way[index + 1] ?? end;
+  const gap = next.time - before.time;
+  const passed = gap > lastMs ? 0 : (since - before.time) / gap;
+  return (end.x - (before.x + (next.x - before.x) * passed)) / lastMs;
 }
 
 /** Places are pixels from fully open, to the right: 0 is open, the width is shut. */
@@ -51,9 +65,11 @@ export function usePull(pulled: Pulled) {
   const latest = useRef(pulled);
   latest.current = pulled;
 
-  const onPointerDown = useCallback((event: PointerEvent) => {
+  const onPointerDown = useCallback((event: PointerEvent, canPull = true) => {
     // One finger at a time, and with a mouse the main button.
-    if (breakOff.current !== null || !event.isPrimary || event.button !== 0) return;
+    if (!event.isPrimary || event.button !== 0) return;
+    guardTap(event);
+    if (!canPull || breakOff.current !== null) return;
     breakOff.current = follow(event, latest, () => {
       breakOff.current = null;
     });
@@ -86,6 +102,7 @@ function follow(down: PointerEvent, pulled: { current: Pulled }, done: () => voi
     // The button was let go where the page could not hear it.
     if (event.pointerType === "mouse" && event.buttons === 0) return interrupted();
     const dx = event.clientX - down.clientX;
+    way.push({ x: event.clientX, time: event.timeStamp });
     if (!isPulling) {
       const kind = pullKind(dx, event.clientY - down.clientY);
       // A scroll stays one to its end.
@@ -94,14 +111,12 @@ function follow(down: PointerEvent, pulled: { current: Pulled }, done: () => voi
       if (!pulled.current.take(dx)) return end();
       isPulling = true;
     }
-    way.push({ x: event.clientX, time: event.timeStamp });
     pulled.current.follow(dx);
   };
   const up = (event: PointerEvent) => {
     if (event.pointerId !== down.pointerId) return;
     end();
     if (!isPulling) return;
-    swallowClick();
     pulled.current.letGo(speedOf(way, { x: event.clientX, time: event.timeStamp }));
   };
   const cancelled = (event: PointerEvent) => {
@@ -119,7 +134,41 @@ function follow(down: PointerEvent, pulled: { current: Pulled }, done: () => voi
   return breakOff;
 }
 
-/** A browser may send a click when a pull is let go, which must not open or shut anything. */
+/**
+ * A press that moved further than a tap trembles is no tap, whatever became of the pull: it was
+ * broken off, or it went up or down. So one press never does two things. This watches until the
+ * press is let go, which may be long after the pull has ended.
+ */
+function guardTap(down: PointerEvent): void {
+  const listening = new AbortController();
+  let hasMoved = false;
+  const move = (event: PointerEvent) => {
+    if (event.pointerId !== down.pointerId) return;
+    // Let go where the page could not hear it.
+    if (event.pointerType === "mouse" && event.buttons === 0) return listening.abort();
+    const far = Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY);
+    hasMoved ||= far >= slopPx;
+  };
+  const up = (event: PointerEvent) => {
+    if (event.pointerId !== down.pointerId) return;
+    listening.abort();
+    if (hasMoved) swallowClick();
+  };
+  // The browser took the press, and sends no click.
+  const cancelled = (event: PointerEvent) => {
+    if (event.pointerId === down.pointerId) listening.abort();
+  };
+  const next = (event: PointerEvent) => {
+    if (event.isPrimary) listening.abort();
+  };
+  const options = { signal: listening.signal };
+  window.addEventListener("pointermove", move, options);
+  window.addEventListener("pointerup", up, options);
+  window.addEventListener("pointercancel", cancelled, options);
+  window.addEventListener("pointerdown", next, { ...options, capture: true });
+}
+
+/** A browser may send a click when a moved press is let go. */
 function swallowClick(): void {
   const listening = new AbortController();
   const options = { capture: true, signal: listening.signal };

@@ -6,7 +6,8 @@ import type { Environment } from "./environment.ts";
 import { Invite } from "./invite.tsx";
 import type { RoomConnection } from "./room-connection.ts";
 
-export type Dialog = "invite" | "end" | "activity";
+/** "peek" is the drawer pulled into view and not yet open: nothing in it counts as read. */
+export type Dialog = "invite" | "end" | "activity" | "peek";
 
 /** Opens a dialog of the room. The focus goes back to `from` when it closes. */
 export const DialogOpener = createContext<(dialog: Dialog, from: HTMLElement | null) => void>(
@@ -19,6 +20,9 @@ export const ShownDialog = createContext<{ shown: Dialog | null; close: () => vo
   close: () => {},
 });
 
+/** Whether any of the drawer shows. */
+export const isDrawer = (dialog: Dialog | null) => dialog === "activity" || dialog === "peek";
+
 /**
  * Which dialog of the room is open. This is the one place that says so: while one is, the page
  * behind it can be neither used nor heard. A new modal dialog opens through here too.
@@ -27,10 +31,10 @@ export function useOpenDialog(view: RoomView, isNarrow: boolean) {
   const [asked, show] = useState<Dialog | null>(null);
   // Only the one who may end the room has that dialog, and only a phone has the drawer.
   const isGone =
-    (asked === "end" && !view.actions.includes("end-room")) || (asked === "activity" && !isNarrow);
+    (asked === "end" && !view.actions.includes("end-room")) || (isDrawer(asked) && !isNarrow);
   // Forgotten, so that nothing opens by itself when the window narrows again.
   useLayoutEffect(() => {
-    if (!isNarrow) show((each) => (each === "activity" ? null : each));
+    if (!isNarrow) show((each) => (isDrawer(each) ? null : each));
   }, [isNarrow]);
   return { shown: isGone ? null : asked, show };
 }

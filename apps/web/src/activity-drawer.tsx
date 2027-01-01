@@ -13,7 +13,9 @@ type Props = { connection: RoomConnection; view: RoomView };
 export function ActivityDrawer({ connection, view }: Props) {
   const isAway = view.vote !== null || isPanelOpen(connection.state);
   const drawer = useDrawer(isAway);
-  const hasNews = useActivityNews(connection, drawer.isSeen);
+  // Seen once it is open, not while it is only pulled into view.
+  const hasNews = useActivityNews(connection, drawer.isShown && !drawer.isPreview);
+  const name = hasNews ? "Activity, something new" : "Activity";
   const beside = useTapBeside(drawer.slideShut);
   const title = useId();
   const shut = useRef<HTMLButtonElement>(null);
@@ -29,25 +31,22 @@ export function ActivityDrawer({ connection, view }: Props) {
         type="button"
         class="pull"
         hidden={isAway}
-        aria-label={hasNews ? "Activity, something new" : "Activity"}
+        aria-label={name}
+        title={name}
         aria-haspopup="dialog"
         onPointerDown={drawer.onPointerDown}
         onClick={drawer.openByTap}
       >
-        <span class="pull-tab">
-          <Icon name="chat" />
-          {hasNews && <span class="new" aria-hidden="true" />}
-        </span>
+        <Icon name="chat" />
+        {hasNews && <span class="new" aria-hidden="true" />}
       </button>
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: the tap beside is Escape for a keyboard, which the dialog hears as cancel */}
       <dialog
         ref={drawer.box}
         class="drawer"
         aria-labelledby={title}
-        onPointerDown={(event) => {
-          beside.onPointerDown(event);
-          drawer.onPointerDown(event);
-        }}
+        // A press beside it is a tap there or nothing: a swipe from the edge is the phone's.
+        onPointerDown={(event) => drawer.onPointerDown(event, !beside.onPointerDown(event))}
         onClick={beside.onClick}
         onCancel={(event) => {
           event.preventDefault();
@@ -73,7 +72,7 @@ export function ActivityDrawer({ connection, view }: Props) {
                 <Icon name="close" />
               </button>
             </header>
-            <Chat connection={connection} isFromNewest />
+            <Chat connection={connection} isFromNewest isPreview={drawer.isPreview} />
           </>
         )}
       </dialog>
@@ -88,8 +87,10 @@ function useTapBeside(shut: () => void) {
     event.target === event.currentTarget &&
     event.clientX <= event.currentTarget.getBoundingClientRect().left;
   return {
+    /** Says whether the press began beside the drawer. */
     onPointerDown: (event: PointerEvent & { currentTarget: HTMLElement }) => {
       beganBeside.current = isBeside(event);
+      return beganBeside.current;
     },
     onClick: (event: MouseEvent & { currentTarget: HTMLElement }) => {
       // A press that began inside and was let go beside it is no tap there.

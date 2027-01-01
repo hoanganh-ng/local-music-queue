@@ -13,15 +13,17 @@ type Props = {
   connection: RoomConnection;
   /** In the drawer, which opens at the newest line. Else where the reader was. */
   isFromNewest?: boolean;
+  /** Only pulled into view: where it stands is not where the reader was. */
+  isPreview?: boolean;
 };
 
 /**
  * What happened in the room, shaped like a chat, the newest at the bottom. It is not a live
  * region: it would interrupt at every song.
  */
-export function Chat({ connection, isFromNewest = false }: Props) {
+export function Chat({ connection, isFromNewest = false, isPreview = false }: Props) {
   const { activity, status } = connection.state;
-  const { box, content, follow } = useChatPlace(connection, isFromNewest);
+  const { box, content, follow } = useChatPlace(connection, isFromNewest, isPreview);
   const older = useRef<HTMLButtonElement>(null);
   useFocusWhenGone(older, box);
   // Drawn again only for other lines: there can be 500, and the page is drawn at every event.

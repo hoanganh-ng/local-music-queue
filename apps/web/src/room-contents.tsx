@@ -23,6 +23,8 @@ export function RoomContents({ connection, view, environment }: Props) {
   useSongColour(environment, view.current?.song.videoId ?? null);
   const field = useRef<HTMLInputElement>(null);
   const isNarrow = useIsNarrow();
+  // Read while drawing: a wider window takes the drawer and its tab away, and the focus with them.
+  const isDrawerHeld = document.activeElement?.closest(".pull, .drawer") != null;
   const isFinding = isPanelOpen(connection.state);
   // On a phone the header steps back with the queue, and a running vote is away.
   const isCovered = isFinding && isNarrow;
@@ -69,6 +71,7 @@ export function RoomContents({ connection, view, environment }: Props) {
               isCovered={isFinding}
               isBehindDialog={dialog.shown !== null}
               isDrawerOpen={dialog.shown === "activity"}
+              isDrawerHeld={isDrawerHeld}
             />
           </div>
         </div>
