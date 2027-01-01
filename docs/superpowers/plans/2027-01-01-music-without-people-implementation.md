@@ -260,6 +260,8 @@ test("one mix is looked for at a time, and the newest waiting one comes next", a
 test("a room keeps its tried songs when it is unloaded", async () => {});
 ```
 
+"an old room whose asked pick has no lookup still says nothing-found" (Task 5) is replaced by "a room saved with a pick nobody looks for asks again": the rule it held is the one this task changes.
+
 "a room saved before tried songs were kept still loads" must begin with a room that has tried songs, or it proves nothing.
 
 - [ ] **Step 2: See them fail.** **Step 3: Implement.** **Step 4:** `pnpm fix && pnpm check`, exit code 0.
