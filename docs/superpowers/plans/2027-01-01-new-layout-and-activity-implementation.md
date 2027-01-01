@@ -27,7 +27,7 @@
 ## Review Focus
 
 - Something happens in the room while a page is opening or reconnecting: no line is missing or shown twice. (Tasks 1 and 4)
-- The phone's keyboard opens and closes: the field, its results and a running vote stay whole and in place. (Tasks 2 and 6)
+- The phone's keyboard opens and closes: the field, its results and a running vote stay whole and in place. (Tasks 2 and 7)
 - A window is made narrow, or a tablet is turned, with text in the field or a dialog open: nothing typed is lost. (Task 2)
 - Someone scrolls up in the activity, or pulls the drawer, while the room goes on: what they look at does not move. (Tasks 4 and 5)
 - A touch laptop without a mouse: every action in the dock can be reached and understood. (Task 2)
@@ -41,7 +41,8 @@
 | 3 | web `src/room-tabs.tsx`, its style | web `room-contents.tsx`, `queue-list.tsx`; tests, gallery |
 | 4 | web `src/{activity-log.ts,chat.tsx,log-words.ts}`, style of the chat | web `room-connection.ts`, `room-tabs.tsx`; tests, gallery |
 | 5 | web `src/{activity-drawer.tsx,use-pull.ts}`, style of the drawer | web `room-contents.tsx`; tests, gallery |
-| 6 | `docs/checks/<date>-new-layout-and-activity.md` | `README.md`, `docs/diagrams/` |
+| 6 | web `test/spacing.test.ts` | web `src/style/` |
+| 7 | `docs/checks/<date>-new-layout-and-activity.md` | `README.md`, `docs/diagrams/` |
 
 ---
 
@@ -267,7 +268,31 @@ test("a move that is more down than sideways is a scroll", () => {});
 - [ ] **Step 4: See them pass:** `pnpm fix && pnpm check`, exit code 0. Gallery scenes: the tab with and without its dot over a long queue that is scrolled, the drawer open. Look at each at 390 and 360 wide, light and dark. Over a long queue the tab may cover at most 12 pixels of a button's edge, never its icon.
 - [ ] **Step 5: Commit** `feat: pull the activity out on phones`.
 
-### Task 6: Check it for real
+### Task 6: One set of gaps
+
+Asked for by the Product Owner on 2027-01-01, while Task 2 was being built. Spec: "Spacing" in section 5 of the page design.
+
+**Interfaces — Produces:** the steps as custom properties `--gap-4`, `--gap-8`, `--gap-12`, `--gap-16`, `--gap-24`, `--gap-32`, `--gap-48` in `theme.css`. Task 2 adds them, and tasks 2 to 5 use them for what they write.
+
+Behaviour:
+
+- Every `gap`, `margin` and `padding` in `apps/web/src/style/` uses a step, 0 or `auto`, on all pages. An exception has a comment that says why.
+- Nothing else changes: same order, same parts, same wording. The sizes a brief above names stay as they are.
+- Nothing that fits today is cut off afterwards, at every size in the page design.
+
+- [ ] **Step 1: Write the failing test**
+
+```ts
+// spacing.test.ts
+test("every gap, margin and padding is a step of the scale", () => { /* reads the style sheets; lists file, line and value */ });
+```
+
+- [ ] **Step 2: See it fail:** `pnpm vitest run spacing`.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: See it pass:** `pnpm fix && pnpm check`, exit code 0. Pictures of every gallery scene before and after, side by side, at every size, light and dark.
+- [ ] **Step 5: Commit** `feat: space the pages from one scale`.
+
+### Task 7: Check it for real
 
 - [ ] **Step 1: By hand, locally,** in Chrome, Firefox and WebKit, at every size in the page design: each Room state in the new layout, compared with the mockup. Activity open while another person uses the room, and with a page that loses its connection and returns. The drawer by touch: tap, pull, half a pull, swipe away, scroll. Once with only a keyboard, once with reduced motion. Light and dark.
 - [ ] **Step 2: Cost.** From the rows that one page opening reads and writes locally, work out a party's share again, as in the [early usage check](../../checks/2026-12-31-early-usage.md). Expected: about 70,000 of 250,000 rows read, and no more rows written for an opening than today. Stop and ask if it is over the budget.
@@ -279,4 +304,4 @@ test("a move that is more down than sideways is a scroll", () => {});
 
 ## Who builds
 
-Task 1 goes to Grok, tasks 2 to 5 to Claude Sonnet. Codex reviews each task. Claude Opus coordinates, commits, and does Task 6. The Product Owner merges and decides on deploying.
+Task 1 goes to Grok, tasks 2 to 6 to Claude Sonnet. Codex reviews each task. Claude Opus coordinates, commits, and does Task 7. The Product Owner merges and decides on deploying.
