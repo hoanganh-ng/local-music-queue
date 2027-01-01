@@ -1,6 +1,7 @@
 import type { RoomView, SongView } from "@lmq/core/usecases/room-view.ts";
 import { useRef } from "preact/hooks";
 import { ordinal } from "./ordinal.ts";
+import { QueueEnd } from "./queue-end.tsx";
 import { QueueRow } from "./queue-row.tsx";
 import type { RoomConnection, RoomState } from "./room-connection.ts";
 import { useKeptFocus } from "./use-kept-focus.ts";
@@ -41,9 +42,7 @@ export function QueueList({ connection, view }: Props) {
         {said.refused !== null && <p class="refused">{said.refused}</p>}
         {said.arranged !== null && <p class="spoken">{said.arranged}</p>}
       </div>
-      {view.waiting.length === 0 ? (
-        <p class="none">Nothing is waiting. Add a song.</p>
-      ) : (
+      {view.waiting.length > 0 && (
         <ol class="queue" ref={list}>
           {view.waiting.map((entry, at) => (
             // By entry, because the same video can be waiting again later.
@@ -63,6 +62,7 @@ export function QueueList({ connection, view }: Props) {
           ))}
         </ol>
       )}
+      <QueueEnd connection={connection} view={view} />
     </section>
   );
 }
@@ -70,6 +70,12 @@ export function QueueList({ connection, view }: Props) {
 function orderOf(view: RoomView): string {
   return view.waiting.map((entry) => entry.entry).join();
 }
+
+const queueActions: ReadonlySet<string> = new Set([
+  "remove-song",
+  "move-song",
+  "switch-auto-queue",
+]);
 
 /** A refusal is shown. A change that was made can be seen in the queue, so it is only read out. */
 type Said = { readonly refused: string | null; readonly arranged: string | null };
@@ -90,7 +96,7 @@ function useSaid(
     const words = arrangedWords(arranged, view, titles.current, asked.current);
     if (words !== null) done.current = { of: arranged, words };
   }
-  const isAboutQueue = refused?.action === "remove-song" || refused?.action === "move-song";
+  const isAboutQueue = refused !== null && queueActions.has(refused.action);
   return {
     refused: isAboutQueue ? wordsFor(refused.reason) : null,
     arranged: arranged !== null && done.current?.of === arranged ? done.current.words : null,

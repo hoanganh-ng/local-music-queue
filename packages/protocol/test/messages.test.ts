@@ -78,6 +78,17 @@ test.each([
   expect(parseMessage(FromPage, JSON.stringify(message))).toEqual(message);
 });
 
+test('accepts switch-auto-queue; refuses a missing isOn and "on"', () => {
+  const off = { type: "switch-auto-queue" as const, command, isOn: false };
+  const on = { type: "switch-auto-queue" as const, command, isOn: true };
+  expect(parseMessage(FromPage, JSON.stringify(off))).toEqual(off);
+  expect(parseMessage(FromPage, JSON.stringify(on))).toEqual(on);
+  expect(parseMessage(FromPage, JSON.stringify({ type: "switch-auto-queue", command }))).toBeNull();
+  expect(
+    parseMessage(FromPage, JSON.stringify({ type: "switch-auto-queue", command, isOn: "on" })),
+  ).toBeNull();
+});
+
 test("accepts remove-song and move-song", () => {
   const remove = { type: "remove-song" as const, command, entry };
   const move = { type: "move-song" as const, command, entry, toIndex: 2 };
@@ -151,6 +162,7 @@ test.each([
       pausedBecause: "failures",
       volume: 80,
       isAutoQueueOn: true,
+      afterQueue: "similar-songs",
       isSpeakerOnline: false,
       ownWaiting: { count: 1, limit: 5 },
     },
@@ -282,13 +294,19 @@ test("the player may send fifteen videos, and a page still at most ten", () => {
   const fifteen = Array.from({ length: RESULTS_FROM_PLAYER }, () => video);
   const found = { type: "found" as const, lookup, videos: fifteen };
   expect(parseMessage(FromPlayer, JSON.stringify(found))).toEqual(found);
-  expect(
-    parseMessage(FromPlayer, JSON.stringify({ ...found, videos: [...fifteen, video] })),
-  ).toBeNull();
   const ten = fifteen.slice(0, 10);
   const results = { type: "results" as const, lookup, videos: ten };
   expect(parseMessage(ToPage, JSON.stringify(results))).toEqual(results);
   expect(parseMessage(ToPage, JSON.stringify({ ...results, videos: [...ten, video] }))).toBeNull();
+});
+
+test("an answer may hold 60 songs, and not 61", () => {
+  const sixty = Array.from({ length: 60 }, () => video);
+  const found = { type: "found" as const, lookup, videos: sixty };
+  expect(parseMessage(FromPlayer, JSON.stringify(found))).toEqual(found);
+  expect(
+    parseMessage(FromPlayer, JSON.stringify({ ...found, videos: [...sixty, video] })),
+  ).toBeNull();
 });
 
 test("drops unknown fields, including claimed identity and nested fields", () => {
@@ -314,7 +332,7 @@ test.each([
   { type: "hello", held: { play, state: "paused" } },
   { type: "hello", held: { play, state: "sounding", atSeconds: -1 } },
   { type: "hello", held: { play, state: "failed", hadStarted: true, why: "raw error" } },
-  { type: "found", lookup, videos: Array.from({ length: 16 }, () => video) },
+  { type: "found", lookup, videos: Array.from({ length: 61 }, () => video) },
   { type: "found", lookup, videos: [{ ...video, durationSeconds: -1 }] },
   { type: "found", lookup, videos: [{ ...video, title: "x".repeat(301) }] },
   { type: "found", lookup, videos: [{ ...video, channel: "x".repeat(301) }] },

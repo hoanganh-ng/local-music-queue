@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { RESULTS_FROM_PLAYER } from "@lmq/core/domain/limits.ts";
+import { MIX_FROM_PLAYER, RESULTS_FROM_PLAYER } from "@lmq/core/domain/limits.ts";
 import { type FoundVideo, parseVideoId, type VideoId } from "@lmq/core/domain/song.ts";
 import * as v from "valibot";
 
@@ -8,6 +8,8 @@ const CLEAN_UP_MS = 2_000;
 // dump-json for one video includes every format, so the cap is large but finite.
 const OUTPUT_LIMIT = 16_777_216;
 const TEXT_LIMIT = 300;
+// The cloud closes the connection above 32 KB; 24,000 leaves room for the rest of the message.
+const MIX_BYTES = 24_000;
 const LIVE = new Set(["is_live", "is_upcoming", "post_live"]);
 
 const dumpShape = v.object({
@@ -47,7 +49,22 @@ export async function searchVideos(run: RunProgram, text: string): Promise<Found
     `ytsearch${RESULTS_FROM_PLAYER}:${text}`,
   ]).catch(() => null);
   if (result === null || result.code !== 0) return null;
-  return readSearch(result.stdout);
+  return readVideos(result.stdout, RESULTS_FROM_PLAYER);
+}
+
+export async function findMix(run: RunProgram, seed: VideoId): Promise<FoundVideo[] | null> {
+  const result = await run([
+    "--ignore-config",
+    "--flat-playlist",
+    "--skip-download",
+    "--playlist-items",
+    "1:100",
+    "--dump-json",
+    "--",
+    `https://www.youtube.com/watch?v=${seed}&list=RD${seed}`,
+  ]).catch(() => null);
+  if (result === null || result.code !== 0) return null;
+  return fitMix(readVideos(result.stdout, MIX_FROM_PLAYER));
 }
 
 export function runProgram(
@@ -69,7 +86,7 @@ function readDump(stdout: string, videoId: VideoId): FoundVideo | null {
   return foundFromDump(parsed, videoId, true);
 }
 
-function readSearch(stdout: string): FoundVideo[] {
+function readVideos(stdout: string, limit: number): FoundVideo[] {
   const videos: FoundVideo[] = [];
   const seen = new Set<string>();
   for (const line of stdout.split("\n")) {
@@ -84,9 +101,19 @@ function readSearch(stdout: string): FoundVideo[] {
     if (found === null || seen.has(found.videoId)) continue;
     seen.add(found.videoId);
     videos.push(found);
-    if (videos.length === RESULTS_FROM_PLAYER) break;
+    if (videos.length === limit) break;
   }
   return videos;
+}
+
+function fitMix(videos: FoundVideo[]): FoundVideo[] {
+  const kept = [...videos];
+  while (kept.length > 0 && utf8Bytes(JSON.stringify(kept)) > MIX_BYTES) kept.pop();
+  return kept;
+}
+
+function utf8Bytes(text: string): number {
+  return new TextEncoder().encode(text).length;
 }
 
 function foundFromDump(

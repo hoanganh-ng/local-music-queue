@@ -101,7 +101,9 @@ Behaviour:
 - The dock is 64 pixels wide, opens to 212 after 120 milliseconds under a mouse, and closes when the mouse leaves. With the keyboard's focus inside it is open. It lies over the page.
 - The menu opens with a press, moves the focus to its first item, and closes with Escape, a press outside or a choice. After Escape the focus returns to the dots. It is a plain list of buttons with `aria-expanded` on the dots.
 - Results: at the field's exact width, downwards on a laptop, upwards on a phone with the best match still first at the top. A vote on a phone stands above the field, and is away while results are open.
-- Controls: three columns with pause in the middle. On phones the sound icon opens the slider over all three; a press elsewhere or Escape closes it, and the focus returns to the icon if it was inside.
+- Controls: three columns with pause in the middle. Nothing moves when the sound or skip opens.
+- Sound above 1180 pixels: a 64 pixel round icon that opens to the left, to the width of its column and at most 230 pixels, after 120 milliseconds under a mouse or with the keyboard's focus. On a touch screen a tap opens it and a tap elsewhere closes it. It stays open while the slider is being dragged, also when the mouse leaves it.
+- Sound at 1180 pixels and below: a press opens the slider over all three columns; a press elsewhere or Escape closes it, and the focus returns to the icon if it was inside.
 - Warnings are a strip above both halves, and the picture gets smaller for them. The song's side never cuts off a control at 1280 by 600.
 
 - [ ] **Step 1: Write the failing tests**
@@ -112,13 +114,14 @@ test("a laptop has the dock with Home, Invite and, for the owner, End room", asy
 test("a phone has the same in the menu, and a guest no End room", async () => {});
 test("the menu closes with Escape, a press outside and a choice, and the focus is kept", async () => {});
 test("the room is named once on the page, at both sizes, with and without a song", async () => {});
-test("the sound opens on a phone, sends the volume once, and closes", async () => {});
+test("the sound opens with a press where there is little room, sends the volume once, and closes", async () => {});
+test("on a laptop the slider can be reached and changed with the keyboard alone", async () => {});
 test("turning a tablet changes the parts and keeps the text in the field", async () => {});
 ```
 
 - [ ] **Step 2: See them fail:** `pnpm vitest run room.test`.
 - [ ] **Step 3: Implement.**
-- [ ] **Step 4: See them pass:** `pnpm fix && pnpm check`, exit code 0. Gallery scenes: every present Room scene in the new layout, dock open, menu open, sound open. Look at each at 1366 by 768, 1280 by 600, 1920 by 1080, 390 and 360 wide, light and dark.
+- [ ] **Step 4: See them pass:** `pnpm fix && pnpm check`, exit code 0. Gallery scenes: every present Room scene in the new layout, dock open, menu open, sound open. Look at each at 1366 by 768, 1000 by 700, 1280 by 600, 1920 by 1080, 390 and 360 wide, light and dark.
 - [ ] **Step 5: Commit** `feat: arrange the room page again`.
 
 ### Task 3: The tabs with the record

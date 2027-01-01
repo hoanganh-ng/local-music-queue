@@ -6,6 +6,7 @@
 @import "./owner-controls.css";
 @import "./results.css";
 @import "./queue.css";
+@import "./queue-end.css";
 @import "./vote.css";
 
 *,

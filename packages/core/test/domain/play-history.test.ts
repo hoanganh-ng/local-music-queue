@@ -29,26 +29,32 @@ test("never picks a skipped song again, however long ago", () => {
 test("rotates seeds among people's songs", () => {
   h.recordStarted(entry("a", ana));
   h.recordStarted(entry("b", ben));
-  expect([h.takeSeed(), h.takeSeed(), h.takeSeed()]).toEqual([
+  expect([h.takeSeed([]), h.takeSeed([]), h.takeSeed([])]).toEqual([
     aSong("a").videoId,
     aSong("b").videoId,
     aSong("a").videoId,
   ]);
 });
+test("skips seeds already tried, and gives none when every seed was tried", () => {
+  h.recordStarted(entry("a", ana));
+  h.recordStarted(entry("b", ben));
+  expect(h.takeSeed([aSong("a").videoId])).toBe(aSong("b").videoId);
+  expect(h.takeSeed([aSong("a").videoId, aSong("b").videoId])).toBeNull();
+});
 test("rejecting a seed before the next one preserves the rotation", () => {
   for (const name of ["a", "b", "c"]) h.recordStarted(entry(name, ana));
-  h.takeSeed();
-  h.takeSeed();
+  h.takeSeed([]);
+  h.takeSeed([]);
 
   h.recordRejected(aSong("a").videoId);
-  expect(h.takeSeed()).toBe(aSong("c").videoId);
+  expect(h.takeSeed([])).toBe(aSong("c").videoId);
 });
 test("rejecting the last seed when it is next returns to the first", () => {
   h.recordStarted(entry("a", ana));
   h.recordStarted(entry("b", ana));
-  h.takeSeed();
+  h.takeSeed([]);
   h.recordRejected(aSong("b").videoId);
-  expect(h.takeSeed()).toBe(aSong("a").videoId);
+  expect(h.takeSeed([])).toBe(aSong("a").videoId);
 });
 test("a song played twice is a seed once", () => {
   h.recordStarted(entry("a", ana));
@@ -63,16 +69,15 @@ test("a rejected song played again does not become a seed", () => {
 });
 test("keeps the latest 5 seeds, and its place among them after a restore", () => {
   for (const n of ["a", "b", "c", "d", "e", "f"]) h.recordStarted(entry(n, ana));
-  expect(h.takeSeed()).toBe(aSong("b").videoId);
+  expect(h.takeSeed([])).toBe(aSong("b").videoId);
   h = PlayHistory.restore(roundTrip(h.toSnapshot()));
-  expect(h.takeSeed()).toBe(aSong("c").videoId);
+  expect(h.takeSeed([])).toBe(aSong("c").videoId);
 });
 test("auto picks and skipped songs are not seeds", () => {
   h.recordStarted(entry("x", "auto"));
   h.recordStarted(entry("a", ana));
   h.recordRejected(aSong("a").videoId);
-  expect(h.hasSeed).toBe(false);
-  expect(h.takeSeed()).toBeNull();
+  expect(h.takeSeed([])).toBeNull();
 });
 test("picks the first suitable song", () => {
   h.recordStarted(entry("played", ana));

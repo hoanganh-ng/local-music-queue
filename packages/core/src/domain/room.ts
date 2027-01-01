@@ -1,3 +1,4 @@
+import { mayAskAutoPick } from "./after-queue.ts";
 import { AutoQueue, type AutoQueueSnapshot } from "./auto-queue.ts";
 import type { Code } from "./code.ts";
 import type { EntryId, EpochMs, PersonId, PlayId, RoomId } from "./ids.ts";
@@ -152,7 +153,7 @@ export class Room {
     const entry = { id: add.entryId, song: add.song, addedBy: add.by };
     const result = this.#playback.queue.add(entry);
     if (!result.ok) return result;
-    this.#autoQueue.forget();
+    this.#autoQueue.settle();
     return { ok: true, events: [{ type: "song-added", entry, by: add.by }] };
   }
 
@@ -298,24 +299,23 @@ export class Room {
     const wasLost = this.#playerLostAt !== null;
     this.#playerLostAt = null;
     this.#playback.playerReturned(stillPlaying, now);
+    // Also when nobody noticed the loss: an answer may have gone missing with the old connection.
+    this.#autoQueue.forgetTried();
     return { events: wasLost ? [{ type: "player-returned" }] : [] };
   }
 
   get wantsAutoPick(): boolean {
-    return (
-      this.#autoQueue.isAwake &&
-      this.#playerLostAt === null &&
-      this.#playback.pausedBecause !== "failures" &&
-      this.#playback.queue.entries.length === 0 &&
-      this.#playback.history.hasSeed &&
-      this.#autoQueue.askedPick === null
+    return mayAskAutoPick(
+      this.#autoQueue.toSnapshot(),
+      this.#playback.toSnapshot(),
+      this.#playerLostAt,
     );
   }
 
   askAutoPick(id: EntryId): VideoId | null {
     if (!this.wantsAutoPick) return null;
-    const seed = this.#playback.history.takeSeed();
-    if (seed !== null) this.#autoQueue.ask(id);
+    const seed = this.#playback.history.takeSeed(this.#autoQueue.triedSeeds);
+    if (seed !== null) this.#autoQueue.ask(id, seed);
     return seed;
   }
 
@@ -329,7 +329,11 @@ export class Room {
     if (song === null) return refuse("nothing-suitable");
     const result = queue.offerAutoPick(id, song);
     if (!result.ok) return result;
-    this.#autoQueue.forget();
+    this.#autoQueue.settle();
     return { ok: true, events: [{ type: "auto-picked", entry: { id, song, addedBy: "auto" } }] };
+  }
+
+  autoPickFailed(id: EntryId): void {
+    this.#autoQueue.failPick(id, this.#playerLostAt !== null);
   }
 }

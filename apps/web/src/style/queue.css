@@ -22,8 +22,7 @@
   letter-spacing: -0.01em;
 }
 
-.count,
-.none {
+.count {
   color: var(--soft);
 }
 
@@ -172,7 +171,6 @@ dialog .copy-link {
   }
 
   .head,
-  .none,
   .list [role="status"] .refused {
     padding-inline: 8px;
   }

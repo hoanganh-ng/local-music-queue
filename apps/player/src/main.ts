@@ -16,7 +16,7 @@ import { connect, type PlayerHandle } from "./cloud-connection.ts";
 import { loadSecret } from "./identity.ts";
 import { startSoundServer } from "./sound-server.ts";
 import type { SoundEvent } from "./speaker.ts";
-import { lookUpVideo, runProgram, searchVideos } from "./yt-dlp.ts";
+import { findMix, lookUpVideo, runProgram, searchVideos } from "./yt-dlp.ts";
 import { installYtDlp } from "./yt-dlp-install.ts";
 
 const DEFAULT_ADDRESS = "https://music-queue.somestuffs.workers.dev";
@@ -69,6 +69,7 @@ export async function startPlayer(
     sound: server.sound,
     lookUp: (videoId) => lookUpVideo(runProgram(ytDlp), videoId),
     search: (text) => searchVideos(runProgram(ytDlp), text),
+    findMix: (seed) => findMix(runProgram(ytDlp), seed),
     now: () => Date.now(),
     later: (ms, run) => {
       const timer = setTimeout(run, ms);

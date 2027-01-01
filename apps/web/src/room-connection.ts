@@ -100,6 +100,10 @@ export class RoomConnection {
     if (!this.#isStopped) this.#deliver(this.#actions.setVolume(percent));
   }
 
+  switchAutoQueue(isOn: boolean): void {
+    if (!this.#isStopped) this.#deliver(this.#actions.switchAutoQueue(isOn));
+  }
+
   openVote(play: string): void {
     if (!this.#isStopped) this.#deliver(this.#actions.openVote(play));
   }

@@ -28,6 +28,7 @@ export const LOOKUP_TIMEOUT_MS = 15_000;
 export const RESULTS_PER_LOOKUP = 10;
 export const SEARCH_TEXT_MAX = 200;
 export const RESULTS_FROM_PLAYER = 15;
+export const MIX_FROM_PLAYER = 60;
 export const RESULTS_KEPT_MS = 600_000;
 export const COMMANDS_REMEMBERED = 200;
 export const LOG_ENTRIES_KEPT = 500;

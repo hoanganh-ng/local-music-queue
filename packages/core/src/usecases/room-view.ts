@@ -1,3 +1,4 @@
+import { type AfterQueue, afterQueue } from "../domain/after-queue.ts";
 import type { Code } from "../domain/code.ts";
 import type { EntryId, EpochMs, PersonId, PlayId } from "../domain/ids.ts";
 import { MAX_WAITING_PER_PERSON, SONGS_NEXT_ON_SCREEN } from "../domain/limits.ts";
@@ -45,6 +46,7 @@ export type RoomView = {
   readonly pausedBecause: PauseReason | null;
   readonly volume: number;
   readonly isAutoQueueOn: boolean;
+  readonly afterQueue: AfterQueue;
   readonly isSpeakerOnline: boolean;
   readonly ownWaiting: { readonly count: number; readonly limit: number };
 };
@@ -79,6 +81,7 @@ export function roomView(record: RoomRecord, person: PersonId, now: EpochMs): Ro
     pausedBecause: playback.pausedBecause,
     volume,
     isAutoQueueOn: autoQueue.isEnabled,
+    afterQueue: afterQueue(autoQueue, playback),
     isSpeakerOnline: record.player !== null,
     ownWaiting: {
       count: playback.queue.entries.filter((entry) => entry.addedBy === person).length,

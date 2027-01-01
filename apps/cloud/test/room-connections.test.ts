@@ -567,6 +567,51 @@ test("a vote that nobody joins ends by the room's own alarm, and pages see the s
   }
 });
 
+test("the owner switches the auto queue, every page sees it, and a guest is refused", async () => {
+  const live = await liveRoom();
+  if (live.guestPage === null) throw new Error("No guest page");
+
+  live.page.socket.send(
+    JSON.stringify({ type: "switch-auto-queue", command: "auto-off", isOn: false }),
+  );
+  expect((await roomWhere(live.page, (view) => view.isAutoQueueOn === false)).afterQueue).toBe(
+    "stops",
+  );
+  expect((await roomWhere(live.guestPage, (view) => view.isAutoQueueOn === false)).afterQueue).toBe(
+    "stops",
+  );
+  expect(await answerOf(live.page, "auto-off")).toEqual({
+    type: "answer",
+    command: "auto-off",
+    refused: null,
+  });
+
+  live.guestPage.socket.send(
+    JSON.stringify({ type: "switch-auto-queue", command: "guest-auto", isOn: true }),
+  );
+  expect(await answerOf(live.guestPage, "guest-auto")).toEqual({
+    type: "answer",
+    command: "guest-auto",
+    refused: "forbidden",
+  });
+  expect((await savedRoom(live.id)).record?.room.autoQueue.isEnabled).toBe(false);
+
+  live.page.socket.send(
+    JSON.stringify({ type: "switch-auto-queue", command: "auto-on", isOn: true }),
+  );
+  expect((await roomWhere(live.page, (view) => view.isAutoQueueOn === true)).afterQueue).not.toBe(
+    "stops",
+  );
+  expect(
+    (await roomWhere(live.guestPage, (view) => view.isAutoQueueOn === true)).isAutoQueueOn,
+  ).toBe(true);
+  expect(await answerOf(live.page, "auto-on")).toEqual({
+    type: "answer",
+    command: "auto-on",
+    refused: null,
+  });
+});
+
 test("a guest is refused the owner's controls, and the owner a vote", async () => {
   const live = await liveRoom();
   if (live.guestPage === null) throw new Error("No guest page");

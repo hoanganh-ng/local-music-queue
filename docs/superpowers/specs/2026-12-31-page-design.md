@@ -69,6 +69,7 @@ mueue.com is an existing film and TV watchlist app. The Product Owner chose the 
 | Buttons | Look |
 |---|---|
 | Search, add, added, close the results, pause, resume, move up, move down, remove, the **Skip** and **Keep** votes | Icon only |
+| **Volume**, from group 4 on | An icon that opens to its slider, see group 4 |
 | **Vote to skip**, the owner's **Skip**, **Show older** | An icon that opens to show its words under a mouse or with the keyboard's focus |
 | **Invite**, **End room** | Until group 4, as the row above. From then on in the dock on laptops, which shows their words when it opens, and with words in the menu on phones |
 | Answers in dialogs, everything on Home | Icon and words, or words |
@@ -208,11 +209,12 @@ Asked for and approved by the Product Owner on 2027-01-01. It replaces the arran
 *Phone*
 - **Header:** the logo on the left, the room code in the middle, and a button with three dots on the right. It opens a menu with **Invite people** and, for the owner, **End room**.
 - **The adding field stays at the bottom**, above the phone's own bar. Results open upwards from it. A running vote stands just above it.
-- **The song:** large picture, title, progress, controls. Sound is behind an icon that opens a wide slider over the controls. It closes with a tap elsewhere.
+- **The song:** large picture, title, progress, controls.
 - The queue follows the song. Activity waits behind the right edge.
 
 *Both*
 - **Controls:** pause in the middle and largest, sound on its left, skip on its right, under the progress bar. Known players put play in the middle, and people complained when one moved it to the side. A guest has **Vote to skip** in the middle.
+- **Sound is a round icon like skip.** On a laptop it opens to its slider under the mouse or with the keyboard's focus, away from pause, so nothing else moves. In windows of 1180 pixels and narrower there is no room for that: a press opens a wide slider over the controls, and a press elsewhere closes it.
 
 *Activity*
 - **Activity looks like a chat,** asked for by the Product Owner on 2027-01-01. What a person did is a message from them, in words, with the song's picture: other people on the left with the first letter of their name in a circle, the reader's own on the right. What the room did is a plain line in the middle. The newest is at the bottom. There is no field to write in.
