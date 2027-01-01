@@ -105,7 +105,7 @@ test("one person's song keeps the music going for 55 songs", async () => {
 | Switched off | `stops` |
 | Resting | `resting` |
 | A pick is asked for, or a seed is not tried yet | `similar-songs` |
-| A person's song is waiting, or playing but not started, and was never skipped or failed: it will be a seed | `similar-songs` |
+| A person's song is waiting, or playing but not started, and was never skipped, failed or already tried: it will be a seed with a turn | `similar-songs` |
 | No seed | `needs-a-song` |
 | Otherwise: every seed was tried | `nothing-found` |
 

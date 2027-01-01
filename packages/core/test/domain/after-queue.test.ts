@@ -94,6 +94,12 @@ const table: readonly (readonly [string, AutoQueueSnapshot, PlaybackSnapshot, Af
     "needs-a-song",
   ],
   [
+    "a song that was tried already is starting again",
+    { ...awake, triedSeeds: [aSong("one").videoId] },
+    playback({ seeds: ["one"], current: play("one", ana, false) }),
+    "nothing-found",
+  ],
+  [
     "an auto song is playing without seeds",
     awake,
     playback({ current: play("auto", "auto", true) }),

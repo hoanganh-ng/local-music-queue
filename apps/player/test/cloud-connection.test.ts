@@ -581,6 +581,31 @@ test("one mix is looked for at a time, and the newest waiting one comes next", a
   ]);
 });
 
+test("a mix that waits is not looked for once its room was left", async () => {
+  server = await startStandIn();
+  const started: VideoId[] = [];
+  let finish: (videos: FoundVideo[] | null) => void = () => undefined;
+  startPlayer({
+    sound: soundStandIn().sound,
+    printed: [],
+    exited: [],
+    findMix: (seed) => {
+      started.push(seed);
+      return new Promise((resolve) => (finish = resolve));
+    },
+  });
+  const socket = await connected();
+  await openRoom(socket);
+  send(socket, { type: "find-mix", lookup: "mix-1", seed: VIDEO });
+  await until(() => started.length === 1);
+  send(socket, { type: "find-mix", lookup: "mix-2", seed: VIDEO });
+  send(socket, { type: "waiting" });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  finish([]);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(started).toHaveLength(1);
+});
+
 test("a mix for a room that was left is not sent", async () => {
   server = await startStandIn();
   let finish: (videos: FoundVideo[] | null) => void = () => undefined;
