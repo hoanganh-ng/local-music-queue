@@ -142,6 +142,13 @@ export class PageActions {
     return this.#start({ type, command: crypto.randomUUID(), play }, "stale-play");
   }
 
+  /** One at a time: the page asks for the opposite of what the room last showed it. */
+  switchAutoQueue(isOn: boolean): FromPage | null {
+    if (this.unanswered.includes("switch-auto-queue")) return null;
+    const command = crypto.randomUUID();
+    return this.#start({ type: "switch-auto-queue", command, isOn }, "try-again");
+  }
+
   openVote(play: string): FromPage | null {
     if (this.unanswered.includes("open-vote")) return null;
     const command = crypto.randomUUID();

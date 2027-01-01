@@ -15,7 +15,9 @@ export type IconName =
   | "skip"
   | "sound"
   | "against"
-  | "favour";
+  | "favour"
+  | "auto"
+  | "stop";
 
 /** Always beside words or inside a labelled button, so screen readers skip it. */
 export function Icon({ name }: { name: IconName }) {
@@ -68,6 +70,10 @@ const shapes: Record<IconName, preact.ComponentChildren> = {
   pause: <path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="4" />,
   skip: <path d="M5 5v14l10-7zM19 5v14" />,
   sound: <path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 010 6" />,
+  auto: (
+    <path d="M12 12c-2-2.7-3.9-4-6-4a4 4 0 000 8c2.1 0 4-1.3 6-4 2-2.7 3.9-4 6-4a4 4 0 010 8c-2.1 0-4-1.3-6-4z" />
+  ),
+  stop: <rect x="6.5" y="6.5" width="11" height="11" rx="2" />,
   favour: <path d={thumb} />,
   against: <path d={thumb} transform="rotate(180 12 12)" />,
   google: (

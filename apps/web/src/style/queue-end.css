@@ -1,0 +1,83 @@
+/* The line at the end of the queue: what comes after it, and the owner's switch. */
+.after {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  margin-top: 10px;
+  padding: 8px 18px;
+  border: 2px dashed var(--edge);
+  border-radius: 26px;
+}
+
+.after > .icon {
+  width: 26px;
+  height: 26px;
+}
+
+.after p {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+}
+
+.after.is-quiet > .icon,
+.after.is-quiet p {
+  color: var(--soft);
+}
+
+.switch {
+  flex: none;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 17px;
+  background: none;
+  cursor: pointer;
+  /* The bar at the top stays put, and must not cover the switch when it takes the focus. */
+  scroll-margin: 160px 0 16px;
+}
+
+.switch[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.switch i {
+  display: block;
+  position: relative;
+  width: 56px;
+  height: 34px;
+  border-radius: 17px;
+  box-shadow: inset 0 0 0 2px var(--edge);
+  transition: background-color 0.2s;
+}
+
+.switch i::after {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--edge);
+  transition: transform 0.3s var(--spring);
+}
+
+.switch[aria-checked="true"] i {
+  background: var(--act);
+  box-shadow: none;
+}
+
+.switch[aria-checked="true"] i::after {
+  background: var(--on);
+  transform: translateX(22px) scale(1.5);
+}
+
+@media (max-width: 860px) {
+  .after {
+    gap: 12px;
+    padding-inline: 14px;
+  }
+}

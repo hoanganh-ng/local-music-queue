@@ -90,6 +90,8 @@ function pairs(mode: Mode, hue: number, strength: number): Pair[] {
   return [
     ...text,
     ...edges,
+    // The switch when it is on has no edge, only its filled track.
+    ["act on bg", of("act"), of("bg"), 3],
     ["on on act", of("on"), of("act"), 4.5],
     ["white on side", fromHex("#ffffff"), of("side"), 4.5],
     ["pale on side", pale, of("side"), 4.5],

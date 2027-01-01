@@ -533,7 +533,7 @@ test("nothing playing asks for a song, not for the first one", async () => {
   const { page } = await room();
   expect(heading(page)).toBe("Pick a song");
   expect(page.text()).toContain("The speaker is ready. Whatever you add plays right away.");
-  expect(page.text()).toContain("Nothing is waiting. Add a song.");
+  expect(page.text()).toContain("Add a song. Similar ones follow.");
   expect(page.text()).not.toContain("first song");
 });
 
@@ -616,7 +616,6 @@ test("controls that do not work yet are absent", async () => {
   for (const absent of ["Unpair"]) {
     expect(names.filter((name) => name?.includes(absent))).toEqual([]);
   }
-  expect(page.root.querySelector('[role="switch"]')).toBeNull();
 });
 
 test("the owner ends the room after confirming, and can try again when refused", async () => {
@@ -1777,3 +1776,126 @@ test.each([
     expect(focus.mock.calls).toEqual([[{ preventScroll: stays }]]);
   },
 );
+
+const switcher = (page: Tab) => one(page, '.list [role="switch"]') as HTMLButtonElement | null;
+const line = (page: Tab) => one(page, ".after");
+const switching = { role: "owner", actions: ["search", "add-song", "switch-auto-queue"] };
+const followed = { ...switching, afterQueue: "similar-songs" };
+const stopping = { ...switching, isAutoQueueOn: false, afterQueue: "stops" };
+const switches = (socket: StandInSocket) =>
+  socket.actions.filter((each) => each.type === "switch-auto-queue");
+
+test("the line after the queue says what the room says", async () => {
+  const endless = "M12 12c-2-2.7";
+  const { page, socket } = await room();
+  const shown = () => {
+    const icon = line(page)?.querySelector("svg");
+    return [
+      line(page)?.textContent,
+      icon?.innerHTML.includes(endless) ? "auto" : icon?.querySelector("rect") && "stop",
+      line(page)?.classList.contains("is-quiet"),
+    ];
+  };
+  for (const [afterQueue, words, icon, isQuiet] of [
+    ["similar-songs", "Then similar songs", "auto", false],
+    ["needs-a-song", "Add a song. Similar ones follow.", "auto", true],
+    ["nothing-found", "No similar song found. Add one.", "auto", true],
+    ["resting", "Resting. Add a song to go on.", "auto", true],
+    ["stops", "Then the music stops", "stop", true],
+  ] as const) {
+    // Below an empty queue and below songs alike.
+    for (const waiting of [[], [song("Theirs", "Minh")]]) {
+      show(socket, { afterQueue, waiting, isAutoQueueOn: afterQueue !== "stops" });
+      await until(() => line(page)?.textContent === words && queue(page).length === waiting.length);
+      expect(shown()).toEqual([words, icon, isQuiet]);
+    }
+  }
+  expect(page.text()).not.toContain("Nothing is waiting");
+  // Nothing on the line is read out by itself.
+  expect(line(page)?.closest('[role="status"], [aria-live]')).toBeNull();
+  expect(line(page)?.querySelector('[role="status"], [aria-live]')).toBeNull();
+});
+
+test("the owner switches the auto queue, and a quick second press does nothing", async () => {
+  const { page, socket } = await room(followed);
+  const button = switcher(page);
+  expect([button?.getAttribute("aria-label"), button?.title]).toEqual(["Auto queue", "Auto queue"]);
+  expect(button?.getAttribute("aria-checked")).toBe("true");
+  expect(button?.getAttribute("aria-disabled")).toBeNull();
+  button?.focus();
+  clicked(page, "Auto queue", 1);
+  await until(() => button?.getAttribute("aria-disabled") === "true");
+  clicked(page, "Auto queue", 2);
+  clicked(page, "Auto queue", 1, 1_000);
+  expect(switches(socket)).toMatchObject([{ type: "switch-auto-queue", isOn: false }]);
+  expect(switches(socket)).toHaveLength(1);
+  // Never a guess: it changes with the room's view.
+  expect(button?.getAttribute("aria-checked")).toBe("true");
+  expect(button?.disabled).toBe(false);
+  show(socket, { ...stopping, waiting: [song("Theirs", "Minh")] });
+  await until(() => button?.getAttribute("aria-checked") === "false");
+  reply(socket, switches(socket)[0]?.command ?? "");
+  await until(() => button?.getAttribute("aria-disabled") === null);
+  expect(switcher(page)).toBe(button);
+  expect(document.activeElement).toBe(button);
+  // Answered, and later than a double click: the next press turns it back on.
+  clicked(page, "Auto queue", 1);
+  expect(switches(socket)[1]).toMatchObject({ isOn: true });
+});
+
+test("a quick second click does not switch the auto queue back", async () => {
+  const { page, socket } = await room(followed);
+  clicked(page, "Auto queue", 1);
+  show(socket, stopping);
+  reply(socket, switches(socket)[0]?.command ?? "");
+  await until(() => switcher(page)?.getAttribute("aria-disabled") === null);
+  await until(() => switcher(page)?.getAttribute("aria-checked") === "false");
+  clicked(page, "Auto queue", 2);
+  expect(switches(socket)).toHaveLength(1);
+});
+
+test("the focus stays on the switch while the queue and the line change", async () => {
+  const { page, socket } = await room(followed);
+  const button = switcher(page);
+  button?.focus();
+  show(socket, { ...followed, current: play(), waiting: [song("Theirs", "Minh")] });
+  await until(() => queue(page).length === 1);
+  expect(document.activeElement).toBe(button);
+  show(socket, { ...switching, afterQueue: "nothing-found", isSpeakerOnline: false });
+  await until(() => queue(page).length === 0);
+  expect(switcher(page)).toBe(button);
+  expect(document.activeElement).toBe(button);
+  // It works while the speaker is offline.
+  expect(button?.getAttribute("aria-disabled")).toBeNull();
+  button?.click();
+  expect(switches(socket)).toMatchObject([{ isOn: false }]);
+});
+
+test("a refused switch is said above the queue", async () => {
+  const { page, socket } = await room(followed);
+  switcher(page)?.click();
+  reply(socket, switches(socket)[0]?.command ?? "", "forbidden");
+  await until(() => said(page) === "You are not allowed to do that.");
+  expect(switcher(page)?.getAttribute("aria-checked")).toBe("true");
+  expect(panel(page)).toBe("");
+});
+
+test("a guest sees the line and no switch", async () => {
+  const { page } = await room({ afterQueue: "similar-songs" });
+  expect(line(page)?.textContent).toBe("Then similar songs");
+  expect(page.root.querySelector('[role="switch"]')).toBeNull();
+});
+
+test("the switch cannot be used while the connection is lost", async () => {
+  const { page, socket } = await room(followed);
+  socket.drop();
+  await until(() => switcher(page)?.getAttribute("aria-disabled") === "true");
+  expect(switcher(page)?.disabled).toBe(false);
+  expect(switcher(page)?.getAttribute("aria-checked")).toBe("true");
+  switcher(page)?.click();
+  page.clock.advance(1_000);
+  const again = await page.socket(2);
+  again.accept("person-1", roomView(followed));
+  await until(() => switcher(page)?.getAttribute("aria-disabled") === null);
+  expect(again.actions).toEqual([]);
+});

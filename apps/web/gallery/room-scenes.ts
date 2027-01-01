@@ -70,6 +70,7 @@ const owner = {
     "move-song",
     "skip-directly",
     "control-playback",
+    "switch-auto-queue",
     "end-room",
   ],
   waiting: waiting.map(mayGo),
@@ -120,7 +121,10 @@ const controlling = (view: typeof guest): Heard => {
   return (sent: FromPage) => {
     if (sent.type === "pause-room") shown = { ...shown, pausedBecause: "owner" };
     else if (sent.type === "resume-room") shown = { ...shown, pausedBecause: null };
-    else if (sent.type === "set-volume") shown = { ...shown, volume: sent.percent };
+    else if (sent.type === "switch-auto-queue") {
+      const afterQueue = sent.isOn ? "similar-songs" : "stops";
+      shown = { ...shown, isAutoQueueOn: sent.isOn, afterQueue };
+    } else if (sent.type === "set-volume") shown = { ...shown, volume: sent.percent };
     else if (sent.type === "skip-song") shown = { ...shown, current: null, vote: null };
     else if (sent.type === "open-vote") shown = { ...shown, vote: vote(1, 0, "skip") };
     else if (sent.type === "cast-vote") {
@@ -237,6 +241,25 @@ const voteScenes: readonly Scene[] = [
   scene("room-few", "Room, too few guests", few),
 ];
 
+/** What can come after the queue. Without a song to go by, nothing is waiting. */
+const endings: readonly (readonly [after: string, changes: object])[] = [
+  ["similar-songs", {}],
+  ["needs-a-song", quiet],
+  ["nothing-found", { ...quiet, afterQueue: "nothing-found" }],
+  ["resting", { afterQueue: "resting" }],
+  ["stops", { afterQueue: "stops", isAutoQueueOn: false }],
+];
+
+const endingScenes = endings.flatMap(([after, changes]) => {
+  const own = { ...owner, ...changes };
+  return [
+    scene(`room-after-${after}`, `Room, after the queue: ${after}`, { ...guest, ...changes }),
+    scene(`room-after-${after}-owner`, `Room, after the queue: ${after}, owner`, own, {
+      heard: controlling(own),
+    }),
+  ];
+});
+
 export const roomScenes: readonly Scene[] = [
   scene("room-guest", "Room, guest", guest, { heard: arranging(guest) }),
   scene("room-owner", "Room, owner", owner, { heard: controlling(owner) }),
@@ -296,4 +319,5 @@ export const roomScenes: readonly Scene[] = [
   scene("room-invite-open", "Room, Invite in focus", guest, { focus: "Invite" }),
   scene("room-end-open", "Room, End room in focus", owner, { focus: "End room" }),
   ...voteScenes,
+  ...endingScenes,
 ];
