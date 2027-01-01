@@ -26,7 +26,7 @@ Guests find songs by words or a YouTube link and the speaker plays them. When no
 
 ### The speaker computer
 
-It needs Linux on a 64-bit machine, Brave and the package `xvfb`. Ubuntu 24.04 is what we test on. The Home page shows the line that installs the player:
+It needs Linux on a 64-bit machine, Brave and the packages `xvfb` and `curl`. Ubuntu 24.04 is what we test on. The Home page shows the line that installs the player:
 
 ```sh
 curl -fsSL https://music-queue.somestuffs.workers.dev/install.sh | bash

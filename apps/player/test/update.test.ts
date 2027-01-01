@@ -60,7 +60,7 @@ async function installed(fault = "") {
       (await readFile(file, "utf8")) !== body
     )
       throw new Error("Unsafe tar");
-    await writeFile(join(into, "version"), "0.2.0");
+    await writeFile(join(into, "version"), fault === "version" ? "0.1.1" : "0.2.0");
     await writeFile(join(into, "program.js"), "new", { mode: fault === "copy" ? 0 : 0o600 });
     return { code: fault === "tar" ? 1 : 0, stdout: "" };
   });
@@ -87,6 +87,12 @@ test("an update runs the new version", async () => {
   expect(await readFile(join(places.current, "program.js"), "utf8")).toBe("new");
   expect((await readdir(places.versions)).sort()).toEqual(["0.1.0", "0.2.0"]);
   expect(service.viewState.isRunning).toBe(true);
+});
+
+test("an update with the wrong version leaves the old version running", async () => {
+  const { unchanged, tar } = await installed("version");
+  await unchanged();
+  expect(tar).toHaveBeenCalledOnce();
 });
 
 test("a damaged download changes nothing", async () => {

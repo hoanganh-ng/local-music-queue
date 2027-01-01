@@ -166,7 +166,8 @@ test("a script that arrives cut off does nothing", async () => {
 async function served(fault = "") {
   const m = await prerequisites();
   const arm = fault === "arm";
-  await build(m, arm ? ["arm64"] : ["x64"]);
+  await build(m, arm ? ["arm64"] : ["x64"], "0.1.0");
+  const download = fault === "version" ? "/download/player-v0.1.1" : "/download/player-v0.1.0";
   const name = arm ? "player-linux-arm64.tar.gz" : "player-linux-x64.tar.gz";
   const archive = await readFile(join(m.folder, name));
   const sums = await readFile(join(m.folder, "SHA256SUMS"), "utf8");
@@ -184,10 +185,9 @@ async function served(fault = "") {
         fault === "unsafe" ? "http://127.0.0.1.invalid/tag/player-v0.1.0" : "/tag/player-v0.1.0";
       return res.writeHead(302, { location }).end("player-v9.9.9");
     }
-    if (path === "/download/player-v0.1.0/SHA256SUMS")
+    if (path === `${download}/SHA256SUMS`)
       return res.end(fault === "wrong" ? `${"0".repeat(64)}  ${name}\n` : sums);
-    if (path === `/download/player-v0.1.0/${name}`)
-      return res.writeHead(302, { location: "/asset" }).end();
+    if (path === `${download}/${name}`) return res.writeHead(302, { location: "/asset" }).end();
     if (path !== "/asset" || fault === "missing") return res.writeHead(404).end();
     if (fault === "hold") {
       void gate.then(() => res.end(archive));
@@ -232,6 +232,16 @@ test("it works in a home folder with a space", async () => {
   expect(output).toContain(`Type it in full: '${m.env.HOME}/.local/bin/mueue'`);
   expect(m.requests).not.toContain("/latest");
   expect(m.requests).toContain("/download/player-v0.1.0/player-linux-arm64.tar.gz");
+});
+
+test("a checked archive with the wrong version is refused before running Node.js", async () => {
+  const m = await served("version");
+  const { code, output } = await m.install({ MUSIC_QUEUE_VERSION: "0.1.1" });
+  expect(code).toBe(1);
+  expect(output.trimEnd()).toMatch(/The release does not hold version 0\.1\.1\.$/);
+  expect(existsSync(join(m.env.XDG_RUNTIME_DIR, "node-ran"))).toBe(false);
+  expect(await readdir(m.env.HOME)).toEqual([]);
+  expect(await readdir(m.env.TMPDIR)).toEqual([]);
 });
 
 test("the command works from any folder", async () => {
@@ -321,6 +331,8 @@ test("the default release site uses only HTTPS and the redirect URL", async () =
     "--proto =https",
     "--proto-redir =https",
     "--connect-timeout",
+    "--speed-limit 1000",
+    "--speed-time 30",
     "%{redirect_url}",
     "https://github.com/hoanganh-ng/local-music-queue/releases/latest",
   ])

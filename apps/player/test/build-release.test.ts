@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { expect, test } from "vitest";
+import player from "../package.json" with { type: "json" };
 import { build, checksum, type Machine, machine, nodeSite } from "./release-home.ts";
 import { until } from "./stand-in-server.ts";
 
@@ -63,7 +64,7 @@ test("the build checks Node.js before unpacking and reuses a checked download", 
   const options = { fetch, folder: m.folder, processors: ["x64"] as const };
   await buildRelease(options);
   const cwd = await unpack(m);
-  expect(await readFile(join(cwd, "version"), "utf8")).toBe("0.1.0\n");
+  expect(await readFile(join(cwd, "version"), "utf8")).toBe(`${player.version}\n`);
   await buildRelease(options);
   expect(requests.filter((name) => name.endsWith(".tar.gz"))).toEqual([
     "node-v24.24.0-linux-x64.tar.gz",
@@ -159,19 +160,22 @@ for await (const data of response.body) {
   expect(existsSync(join(m.env.HOME, "closed"))).toBe(true);
 });
 
-test("publishing refuses uncommitted changes, a commit that is not on dev and a version that exists", async () => {
+async function publisher() {
   const m = await machine();
   const sha = "a".repeat(40);
+  const tag = `player-v${player.version}`;
   await m.standIn(
     "git",
     `case "$*" in
   "status --porcelain") if [ "$FAULT" = dirty ]; then echo "?? other"; fi ;;
   "rev-parse HEAD") echo ${sha} ;;
   "fetch --no-tags origin dev") ;;
-  "merge-base --is-ancestor ${sha} origin/dev") [ "$FAULT" != branch ] ;;
-  "tag --list player-v0.1.0") if [ "$FAULT" = local ]; then echo player-v0.1.0; fi ;;
-  "ls-remote --tags origin refs/tags/player-v0.1.0")
-    if [ "$FAULT" = remote ]; then echo "${sha} refs/tags/player-v0.1.0"; fi ;;
+  "merge-base --is-ancestor ${sha} origin/dev")
+    if [ "$FAULT" = error ]; then echo simulated-private-detail >&2; exit 128; fi
+    [ "$FAULT" != branch ] ;;
+  "tag --list $TAG") if [ "$FAULT" = local ]; then echo "$TAG"; fi ;;
+  "ls-remote --tags origin refs/tags/$TAG")
+    if [ "$FAULT" = remote ]; then echo "${sha} refs/tags/$TAG"; fi ;;
   *) exit 5 ;;
 esac`,
   );
@@ -179,13 +183,28 @@ esac`,
   const publish = (fault: string) =>
     spawnSync(process.execPath, [join(release, "publish-release.ts")], {
       cwd: m.root,
-      env: { ...m.env, FAULT: fault },
+      env: { ...m.env, FAULT: fault, TAG: tag, GH_REPO: "someone/fork" },
       encoding: "utf8",
     });
   const log = join(m.env.HOME, "gh");
+  return { publish, log, sha, tag, standIn: m.standIn };
+}
+
+test.each(["git", "gh"])("publishing keeps %s diagnostics private", async (tool) => {
+  const { publish, standIn } = await publisher();
+  await standIn(tool, "echo simulated-private-detail >&2; exit 1");
+  const result = publish("");
+  expect(result.status).toBe(1);
+  expect(result.stdout).toBe("");
+  expect(result.stderr).toBe("Could not publish the player. Check git and gh.\n");
+});
+
+test("publishing refuses uncommitted changes, a commit that is not on dev and a version that exists", async () => {
+  const { publish, log, sha, tag } = await publisher();
   for (const [fault, why] of [
     ["dirty", "uncommitted"],
     ["branch", "origin/dev"],
+    ["error", "Could not publish the player. Check git and gh."],
     ["local", "exists"],
     ["remote", "exists"],
   ] as const) {
@@ -197,14 +216,16 @@ esac`,
   const result = publish("");
   expect(result.status).toBe(0);
   expect(result.stdout.trim().split("\n")).toEqual([
-    "MUSIC_QUEUE_VERSION=0.1.0 bash apps/web/public/install.sh",
-    "gh release edit player-v0.1.0 --prerelease=false --latest",
+    `MUSIC_QUEUE_VERSION=${player.version} bash apps/web/public/install.sh`,
+    `gh release edit ${tag} --prerelease=false --latest --repo hoanganh-ng/local-music-queue`,
   ]);
   const args = (await readFile(log, "utf8")).trim().split("\n");
   expect(args).toEqual([
     "release",
     "create",
-    "player-v0.1.0",
+    tag,
+    "--repo",
+    "hoanganh-ng/local-music-queue",
     "--prerelease",
     "--target",
     sha,

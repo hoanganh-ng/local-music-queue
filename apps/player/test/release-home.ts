@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { onTestFinished, vi } from "vitest";
+import player from "../package.json" with { type: "json" };
 import { placesIn } from "../src/installed/places.ts";
 
 export async function machine() {
@@ -64,6 +65,7 @@ export async function nodeSite({ root, env, tools }: Machine, broken = false) {
       join(root, name, "bin/node"),
       `#!/bin/sh
 # ${arch}
+echo called > "$XDG_RUNTIME_DIR/node-ran"
 [ "\${1:-}" != "--version" ] || [ -z "\${BROKEN_NODE:-}" ] || exit 1
 if [ "\${2:-}" = install ]; then
   [ /dev/stdin -ef /dev/null ] || exit 91
@@ -95,7 +97,7 @@ exec node --import "$XDG_RUNTIME_DIR/../offline.mjs" "$@"
 export async function build(
   machine: Machine,
   processors: ("x64" | "arm64")[] = ["x64"],
-  version = "0.1.0",
+  version = player.version,
 ) {
   const { fetch, requests } = await nodeSite(machine);
   const { buildRelease } = await import("../release/build-release.ts");

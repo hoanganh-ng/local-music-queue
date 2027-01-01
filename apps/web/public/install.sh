@@ -76,6 +76,7 @@ request() {
   check_address "$1"
   if local_address "$1"; then protocol='=http'; fi
   curl --disable --globoff --fail --silent --show-error --connect-timeout 15 \
+    --speed-limit 1000 --speed-time 30 \
     --proto "$protocol" --proto-redir "$protocol" \
     --output "$2" --write-out '%{redirect_url}' -- "$1"
 }
@@ -120,6 +121,8 @@ install() {
   mkdir player
   tar --no-same-owner -xzf "$archive" -C player
   cd ./player
+  [[ -f version && "$(<version)" == "$version" ]] ||
+    fail "The release does not hold version $version."
   ./node --version >/dev/null 2>&1 || fail "This version of Node.js does not run on this computer."
   echo "Installing the player and waiting for it to start..."
   ./node program.js install </dev/null

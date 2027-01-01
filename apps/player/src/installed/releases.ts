@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { type FileHandle, mkdir, open, rm } from "node:fs/promises";
+import { type FileHandle, mkdir, open, readFile, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { parseVersion, type Version } from "../version.ts";
@@ -95,6 +95,9 @@ export function releases(arch: string, tar: RunProgram) {
       await mkdir(into, { mode: 0o700 });
       const result = await tar(["--no-same-owner", "-xzf", file, "-C", into], 120_000);
       if (result.code !== 0) throw new Error("Could not unpack the release.");
+      const held = await readFile(join(into, "version"), "utf8");
+      if (held.replace(/\n+$/, "") !== version)
+        throw new Error(`The release does not hold version ${version}.`);
     } finally {
       await archive.close();
       await rm(file, { force: true });
