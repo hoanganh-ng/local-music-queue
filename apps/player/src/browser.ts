@@ -26,10 +26,10 @@ export function findBrowser(
   return null;
 }
 
-export function chooseProfile(isSnap: boolean, home: string): string {
+export function chooseProfile(isSnap: boolean, home: string, name = "local-music-queue"): string {
   return isSnap
-    ? join(home, "snap/brave/common/local-music-queue")
-    : join(home, ".local/share/local-music-queue/browser");
+    ? join(home, "snap/brave/common", name)
+    : join(home, ".local/share", name, "browser");
 }
 
 /** A browser and the screen it is shown on. */
@@ -76,6 +76,7 @@ export function openBrowser(options: {
   profile: string;
   address: string;
   screen: Screen;
+  output?: string | null;
 }): OpenedBrowser {
   const { screen } = options;
   const args = [
@@ -87,6 +88,8 @@ export function openBrowser(options: {
   ];
   const env: NodeJS.ProcessEnv = { ...process.env, DISPLAY: screen.display };
   delete env.WAYLAND_DISPLAY;
+  // Only Brave is told, so calls and notifications stay on the computer's own choice.
+  if (options.output) env.PULSE_SINK = options.output;
   // Start the path that was found: a snap decides by the name it was called with.
   const child = spawn(options.program, args, {
     shell: false,
@@ -159,6 +162,7 @@ export async function openWhenProfileFree(options: {
   program: string;
   profile: string;
   address: string;
+  output?: string | null;
   openScreen: () => Promise<Screen>;
   earlyExitMs: number;
   retryForMs: number;
@@ -186,7 +190,13 @@ export async function openWhenProfileFree(options: {
       throw new Error("The player is stopping.");
     }
     const opened = Date.now();
-    const browser = openBrowser({ ...options, screen });
+    const browser = openBrowser({
+      program: options.program,
+      profile: options.profile,
+      address: options.address,
+      screen,
+      ...(options.output === undefined ? {} : { output: options.output }),
+    });
     options.onOpen(browser);
     if (!(await waitForExit(browser.child, options.earlyExitMs))) {
       await waitForProfile(options.profile, browser.child, options.profileMs, opened);

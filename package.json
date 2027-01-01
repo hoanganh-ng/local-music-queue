@@ -13,7 +13,7 @@
     "check:layers": "depcruise --config .dependency-cruiser.cjs packages apps",
     "test": "vitest run",
     "fix": "biome check --write",
-    "player": "node apps/player/src/main.ts",
+    "player": "node apps/player/src/development.ts",
     "build:web": "pnpm --filter @lmq/web build",
     "dev": "pnpm build:web && pnpm --filter @lmq/cloud dev",
     "deploy:cloud": "pnpm check && pnpm build:web && pnpm --filter @lmq/cloud deploy:cloud"

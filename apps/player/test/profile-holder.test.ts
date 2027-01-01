@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { ChildProcess, spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { chmod, mkdir, mkdtemp, readFile, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -73,11 +73,12 @@ async function standInSystemctl(
 ): Promise<string> {
   const path = join(dir, "systemctl");
   const source = `#!/usr/bin/env node
-import { unlinkSync, writeFileSync } from "node:fs";
+import { renameSync, unlinkSync, writeFileSync } from "node:fs";
 writeFileSync(${JSON.stringify(options.log)}, JSON.stringify(process.argv.slice(2)));
 const stallPid = ${JSON.stringify(options.stallPid ?? "")};
 if (stallPid !== "") {
-  writeFileSync(stallPid, String(process.pid));
+  writeFileSync(stallPid + ".part", String(process.pid));
+  renameSync(stallPid + ".part", stallPid);
   setInterval(() => {}, 1000);
 } else {
   const free = ${JSON.stringify(options.free ?? "")};
@@ -90,6 +91,39 @@ if (stallPid !== "") {
   await writeFile(path, source);
   await chmod(path, 0o755);
   return path;
+}
+
+function positivePid(text: string): number | null {
+  const pid = Number(text);
+  if (!Number.isInteger(pid) || pid <= 0) return null;
+  return pid;
+}
+
+function killPositive(pid: number): void {
+  if (!Number.isInteger(pid) || pid <= 0) return;
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch {
+    // The process has already gone.
+  }
+}
+
+async function publishedPid(path: string): Promise<number> {
+  await until(() => {
+    if (!existsSync(path)) return false;
+    return positivePid(readFileSync(path, "utf8")) !== null;
+  });
+  const pid = positivePid(readFileSync(path, "utf8"));
+  if (pid === null) throw new Error("No process number");
+  return pid;
+}
+
+function cmdlineOf(pid: number): string {
+  try {
+    return readFileSync(join("/proc", String(pid), "cmdline"), "utf8");
+  } catch {
+    return "";
+  }
 }
 
 async function pointLock(profile: string, pid: number): Promise<void> {
@@ -243,19 +277,77 @@ test("a stalled scope command is ended at the deadline", { timeout: 3_000 }, asy
   const stallPidFile = join(dir, "systemctl.pid");
   const systemctl = await standInSystemctl(dir, { log, stallPid: stallPidFile });
   const ending = endHolder(profile, systemctl, proc, 300);
-  await until(() => existsSync(stallPidFile));
-  const stallPid = Number(readFileSync(stallPidFile, "utf8"));
-  children.push({
-    close: () => {
-      try {
-        process.kill(stallPid, "SIGKILL");
-      } catch {
-        // The deadline already ended it.
-      }
-    },
-  });
+  const stallPid = await publishedPid(stallPidFile);
+  children.push({ close: () => killPositive(stallPid) });
   await expect(ending).rejects.toThrow("The browser could not be closed.");
   await until(() => !isRunning(stallPid));
   expect(isProfileInUse(profile, proc)).toBe(true);
   expect(isRunning(pid)).toBe(true);
+});
+
+test("a single argument that only contains the option does not hold the profile", async () => {
+  const dir = await folder();
+  const profile = join(dir, "profile");
+  await mkdir(profile);
+  const cases = [`--note=check --user-data-dir=${profile}`, `--user-data-dir=${profile} personal`];
+  for (const argument of cases) {
+    const holder = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)", "--", argument]);
+    children.push({ close: () => holder.kill("SIGKILL") });
+    const pid = holder.pid;
+    if (pid === undefined) throw new Error("No holder");
+    await until(() => cmdlineOf(pid).includes(argument));
+    await pointLock(profile, pid);
+    expect(isProfileInUse(profile)).toBe(false);
+    await endHolder(profile);
+    expect(isRunning(pid)).toBe(true);
+  }
+});
+
+test("a flattened command with trailing NULs still holds the profile", async () => {
+  const dir = await folder();
+  const profile = join(dir, "profile");
+  const pid = await idlePid();
+  await mkdir(profile);
+  await symlink(`machine-${pid}`, join(profile, "SingletonLock"));
+  const proc = await fakeProc(
+    dir,
+    pid,
+    `/snap/brave/1/opt/brave.com/brave/brave --user-data-dir=${profile} --no-first-run\0\0`,
+    SNAP_CGROUP,
+  );
+  expect(isProfileInUse(profile, proc)).toBe(true);
+});
+
+test("a scope command that does not end after SIGKILL is not waited for", {
+  timeout: 2_000,
+}, async () => {
+  const dir = await folder();
+  const profile = join(dir, "profile");
+  const pid = await idlePid();
+  await mkdir(profile);
+  await symlink(`machine-${pid}`, join(profile, "SingletonLock"));
+  const proc = await fakeProc(
+    dir,
+    pid,
+    `/snap/brave/1/opt/brave.com/brave/brave --user-data-dir=${profile} --no-first-run`,
+    SNAP_CGROUP,
+  );
+  const log = join(dir, "systemctl.json");
+  const stallPidFile = join(dir, "systemctl.pid");
+  const systemctl = await standInSystemctl(dir, { log, stallPid: stallPidFile });
+  const kill = ChildProcess.prototype.kill;
+  ChildProcess.prototype.kill = function withheld() {
+    return true;
+  };
+  try {
+    const ending = endHolder(profile, systemctl, proc, 200);
+    const stallPid = await publishedPid(stallPidFile);
+    children.push({ close: () => killPositive(stallPid) });
+    await expect(ending).rejects.toThrow("The browser could not be closed.");
+    expect(isRunning(stallPid)).toBe(true);
+    expect(isProfileInUse(profile, proc)).toBe(true);
+    expect(isRunning(pid)).toBe(true);
+  } finally {
+    ChildProcess.prototype.kill = kill;
+  }
 });

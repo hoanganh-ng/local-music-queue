@@ -113,6 +113,15 @@ test("chooseProfile uses the player folder when the browser is no snap", () => {
   );
 });
 
+test("chooseProfile uses the same name for the snap folder", () => {
+  expect(chooseProfile(true, "/home/owner", "local-music-queue-dev")).toBe(
+    "/home/owner/snap/brave/common/local-music-queue-dev",
+  );
+  expect(chooseProfile(false, "/home/owner", "local-music-queue-dev")).toBe(
+    "/home/owner/.local/share/local-music-queue-dev/browser",
+  );
+});
+
 test("the argument list opens the address with its own profile and nothing that YouTube refuses", async () => {
   const dir = await folder();
   const argsFile = join(dir, "args.json");
@@ -288,6 +297,26 @@ test("a browser that cannot be started counts as stopped", async () => {
   });
   expect(hasExited(browser.child)).toBe(true);
   await endBrowser(browser, () => undefined, 200, "/unused");
+});
+
+test("a chosen output is given to the browser as PULSE_SINK", async () => {
+  const dir = await folder();
+  const argsFile = join(dir, "args.json");
+  const program = await writeStandInBrowser(dir, { argsFile });
+  const profile = join(dir, "profile");
+  vi.stubEnv("PULSE_SINK", "owner-choice");
+  const { child } = openBrowser({
+    program,
+    profile,
+    address: "http://127.0.0.1:9/page/",
+    screen: SCREEN,
+    output: "room-speaker",
+  });
+  children.push({ close: () => child.kill("SIGKILL") });
+  await waitForProfile(profile, child, 1_000);
+  const seen = JSON.parse(await readFile(argsFile, "utf8")) as { pulseSink?: string };
+  expect(seen.pulseSink).toBe("room-speaker");
+  expect(process.env.PULSE_SINK).toBe("owner-choice");
 });
 
 test("the browser is told to use the screen in memory and no other", async () => {

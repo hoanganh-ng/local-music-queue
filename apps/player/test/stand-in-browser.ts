@@ -26,6 +26,7 @@ writeFileSync(${JSON.stringify(options.argsFile)}, JSON.stringify({
   pid: process.pid,
   display: process.env.DISPLAY,
   wayland: process.env.WAYLAND_DISPLAY,
+  pulseSink: process.env.PULSE_SINK,
 }));
 const dirFlag = args.find((arg) => arg.startsWith("--user-data-dir="));
 const dir = dirFlag === undefined ? "" : dirFlag.slice("--user-data-dir=".length);

@@ -33,16 +33,16 @@ afterEach(async () => {
   server = undefined;
 });
 
-async function homeWithYtDlp(): Promise<string> {
+async function homeWithYtDlp(name = "local-music-queue"): Promise<string> {
   const home = await mkdtemp(join(tmpdir(), "lmq-home-"));
-  const folder = join(home, ".local/share/local-music-queue");
+  const folder = join(home, ".local/share", name);
   await mkdir(folder, { recursive: true });
   const binary = process.arch === "arm64" ? "yt-dlp_linux_aarch64" : "yt-dlp_linux";
   await writeFile(join(folder, binary), "#!/bin/sh\n");
   return home;
 }
 
-const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
+const DEVELOPMENT = fileURLToPath(new URL("../src/development.ts", import.meta.url));
 const limits = { profileMs: 500, pageMs: 800, earlyExitMs: 80, retryForMs: 200, closeMs: 500 };
 
 test("the cloud is not asked before the page is ready", async () => {
@@ -215,10 +215,10 @@ test("the random part of the address appears in no output", async () => {
 
 test("SIGINT closes the browser", { timeout: 15_000 }, async () => {
   server = await startStandIn();
-  const home = await homeWithYtDlp();
+  const home = await homeWithYtDlp("local-music-queue-dev");
   const argsFile = join(home, "args.json");
   const browser = await writeStandInBrowser(home, { argsFile, openPage: true });
-  const child = spawn(process.execPath, [MAIN], {
+  const child = spawn(process.execPath, [DEVELOPMENT], {
     env: {
       ...process.env,
       HOME: home,
@@ -701,9 +701,10 @@ test("an outdated player ends with code 20 when the holder cannot be closed", {
   await writeFile(
     systemctl,
     `#!/usr/bin/env node
-import { writeFileSync } from "node:fs";
+import { renameSync, writeFileSync } from "node:fs";
 writeFileSync(${JSON.stringify(log)}, JSON.stringify(process.argv.slice(2)));
-writeFileSync(${JSON.stringify(stallPidFile)}, String(process.pid));
+writeFileSync(${JSON.stringify(stallPidFile)} + ".part", String(process.pid));
+renameSync(${JSON.stringify(stallPidFile)} + ".part", ${JSON.stringify(stallPidFile)});
 setInterval(() => {}, 1000);
 `,
   );
@@ -727,9 +728,14 @@ setInterval(() => {}, 1000);
   await mkdir(profile, { recursive: true });
   await symlink(`machine-${holderPid}`, join(profile, "SingletonLock"));
   server.sockets[0]?.close(4005, "outdated");
-  await until(() => existsSync(stallPidFile));
+  await until(() => {
+    if (!existsSync(stallPidFile)) return false;
+    const pid = Number(readFileSync(stallPidFile, "utf8"));
+    return Number.isInteger(pid) && pid > 0;
+  });
   const stallPid = Number(readFileSync(stallPidFile, "utf8"));
   stops.push(async () => {
+    if (!Number.isInteger(stallPid) || stallPid <= 0) return;
     try {
       process.kill(stallPid, "SIGKILL");
     } catch {
@@ -748,4 +754,135 @@ test("a page that never connects ends the player with code 1", async () => {
   expect(codes).toEqual([1]);
   expect(printed).toEqual(["The player's page in the browser stopped answering."]);
   expect(isRunning(pid)).toBe(false);
+});
+
+test("a development copy uses a folder, profile and address of its own", {
+  timeout: 15_000,
+}, async () => {
+  server = await startStandIn();
+  const home = await homeWithYtDlp("local-music-queue-dev");
+  const argsFile = join(home, "args.json");
+  const browser = await writeStandInBrowser(home, { argsFile, openPage: true });
+  const child = spawn(process.execPath, [DEVELOPMENT], {
+    env: {
+      ...process.env,
+      HOME: home,
+      MUSIC_QUEUE_ADDRESS: server.address,
+      MUSIC_QUEUE_BROWSER: browser,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  stops.push(async () => {
+    if (child.exitCode === null) child.kill("SIGKILL");
+    await rm(home, { recursive: true, force: true });
+  });
+  await until(() => existsSync(argsFile));
+  await until(() => (server?.sockets.length ?? 0) === 1, 10_000);
+  const seen = JSON.parse(await readFile(argsFile, "utf8")) as { argv: string[] };
+  expect(seen.argv[0]).toBe(
+    `--user-data-dir=${join(home, ".local/share/local-music-queue-dev/browser")}`,
+  );
+  expect(existsSync(join(home, ".local/share/local-music-queue-dev"))).toBe(true);
+  expect(existsSync(join(home, ".local/share/local-music-queue"))).toBe(false);
+  expect(existsSync(join(home, "snap/brave/common/local-music-queue"))).toBe(false);
+  expect(existsSync(join(home, "snap/brave/common/local-music-queue-dev"))).toBe(false);
+  child.kill("SIGINT");
+  await until(() => child.exitCode !== null);
+  expect(child.exitCode).toBe(0);
+});
+
+test("the chosen output reaches the browser and nothing else", { timeout: 15_000 }, async () => {
+  server = await startStandIn();
+  const home = await homeWithYtDlp();
+  const argsFile = join(home, "args.json");
+  const screenEnv = join(home, "screen-env.json");
+  const ytEnv = join(home, "yt-env.json");
+  const folder = join(home, ".local/share/local-music-queue");
+  const binary = process.arch === "arm64" ? "yt-dlp_linux_aarch64" : "yt-dlp_linux";
+  await writeFile(
+    join(folder, binary),
+    `#!/usr/bin/env node
+const { renameSync, writeFileSync } = require("node:fs");
+writeFileSync(${JSON.stringify(ytEnv)} + ".part", JSON.stringify({ pulseSink: process.env.PULSE_SINK ?? null }));
+renameSync(${JSON.stringify(ytEnv)} + ".part", ${JSON.stringify(ytEnv)});
+process.stdout.write(JSON.stringify({
+  id: "A1b2C3d4E_5",
+  title: "A song",
+  channel: "A channel",
+  duration: 12,
+  live_status: "not_live",
+  is_live: false,
+}) + "\\n");
+`,
+  );
+  await chmod(join(folder, binary), 0o755);
+  const screenDir = await mkdtemp(join(tmpdir(), "lmq-screen-"));
+  await writeFile(
+    join(screenDir, "Xvfb"),
+    `#!/usr/bin/env node
+const { renameSync, writeFileSync, writeSync } = require("node:fs");
+writeFileSync(${JSON.stringify(screenEnv)} + ".part", JSON.stringify({ pulseSink: process.env.PULSE_SINK ?? null }));
+renameSync(${JSON.stringify(screenEnv)} + ".part", ${JSON.stringify(screenEnv)});
+writeSync(3, "7\\n");
+setInterval(() => {}, 1000);
+`,
+  );
+  await chmod(join(screenDir, "Xvfb"), 0o755);
+  vi.stubEnv("PATH", `${screenDir}:${process.env.PATH}`);
+  vi.stubEnv("PULSE_SINK", "owner-choice");
+  const browser = await writeStandInBrowser(home, { argsFile, openPage: true });
+  const player = await startPlayer({
+    home,
+    address: server.address,
+    browser,
+    output: "room-speaker",
+    print: () => undefined,
+    exit: () => undefined,
+    limits,
+  });
+  stops.push(async () => {
+    await player.stop();
+    await rm(home, { recursive: true, force: true });
+    await rm(screenDir, { recursive: true, force: true });
+  });
+  await until(() => existsSync(argsFile) && existsSync(screenEnv));
+  await until(() => (server?.sockets.length ?? 0) === 1);
+  const socket = server.sockets[0];
+  if (socket === undefined) throw new Error("No socket");
+  socket.send(JSON.stringify({ type: "in-room", room: "room-1" }));
+  socket.send(JSON.stringify({ type: "search", lookup: "lookup-1", text: "a song" }));
+  await until(() => existsSync(ytEnv), 10_000);
+  const seen = JSON.parse(await readFile(argsFile, "utf8")) as { pulseSink?: string };
+  expect(seen.pulseSink).toBe("room-speaker");
+  expect(JSON.parse(await readFile(screenEnv, "utf8"))).toEqual({ pulseSink: "owner-choice" });
+  expect(JSON.parse(await readFile(ytEnv, "utf8"))).toEqual({ pulseSink: "owner-choice" });
+  expect(process.env.PULSE_SINK).toBe("owner-choice");
+});
+
+test("startPlayer without options keeps today's folder and profile", async () => {
+  server = await startStandIn();
+  const home = await homeWithYtDlp();
+  const argsFile = join(home, "args.json");
+  const browser = await writeStandInBrowser(home, { argsFile, openPage: true });
+  const player = await startPlayer({
+    home,
+    address: server.address,
+    browser,
+    print: () => undefined,
+    exit: () => undefined,
+    limits,
+  });
+  stops.push(async () => {
+    await player.stop();
+    await rm(home, { recursive: true, force: true });
+  });
+  await until(() => existsSync(argsFile));
+  const seen = JSON.parse(await readFile(argsFile, "utf8")) as {
+    argv: string[];
+    pulseSink?: string;
+  };
+  expect(seen.argv[0]).toBe(
+    `--user-data-dir=${join(home, ".local/share/local-music-queue/browser")}`,
+  );
+  expect(seen.pulseSink).toBe(process.env.PULSE_SINK);
 });

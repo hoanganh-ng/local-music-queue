@@ -48,14 +48,17 @@ function readHolder(profile: string, proc: string): { pid: number; cmdline: stri
 /** A path that only begins like this profile, or stands alone, belongs to somebody else. */
 function holdsProfile(cmdline: string, profile: string): boolean {
   const flag = `--user-data-dir=${profile}`;
+  // /proc ends the line with NULs; those are padding, not another argument.
+  const text = cmdline.replace(/\0+$/, "");
+  if (text.includes("\0")) return text.split("\0").includes(flag);
   let from = 0;
   for (;;) {
-    const at = cmdline.indexOf(flag, from);
+    const at = text.indexOf(flag, from);
     if (at === -1) return false;
-    const before = at === 0 ? undefined : cmdline[at - 1];
-    const next = cmdline[at + flag.length];
-    const begins = before === undefined || before === " " || before === "\0";
-    const ends = next === undefined || next === " " || next === "\0";
+    const before = at === 0 ? undefined : text[at - 1];
+    const next = text[at + flag.length];
+    const begins = before === undefined || before === " ";
+    const ends = next === undefined || next === " ";
     if (begins && ends) return true;
     from = at + 1;
   }
@@ -97,6 +100,8 @@ function runUntil(program: string, args: readonly string[], deadline: number): P
     const timer = setTimeout(
       () => {
         child.kill("SIGKILL");
+        // A process stuck in the kernel may ignore even SIGKILL; do not wait for its exit.
+        done();
       },
       Math.max(0, deadline - performance.now()),
     );

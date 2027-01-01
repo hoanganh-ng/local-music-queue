@@ -31,6 +31,8 @@ export type SessionOptions = {
   limits: PlayerLimits;
   browser: string | undefined;
   address: string;
+  name: string;
+  output: string | null;
   systemctl?: string | undefined;
   proc?: string | undefined;
   server: Awaited<ReturnType<typeof startSoundServer>>;
@@ -91,7 +93,7 @@ export class Session {
         "no-browser",
       );
     }
-    const profile = chooseProfile(found.isSnap, this.#options.home);
+    const profile = chooseProfile(found.isSnap, this.#options.home, this.#options.name);
     this.#profile = profile;
     await mkdir(profile, { recursive: true, mode: 0o700 });
     if (this.#ending !== null) return;
@@ -99,6 +101,7 @@ export class Session {
       program: found.program,
       profile,
       address: this.#options.address,
+      output: this.#options.output,
       openScreen: () => startScreen(),
       ...this.#options.limits,
       systemctl: this.#options.systemctl,

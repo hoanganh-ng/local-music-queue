@@ -1,7 +1,5 @@
-import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { AskedSong } from "./asked-song.ts";
 import type { CloudState } from "./cloud-connection.ts";
 import { connectCloud, renewEveryHour } from "./connect-cloud.ts";
@@ -29,6 +27,8 @@ export async function startPlayer(
     systemctl?: string;
     proc?: string;
     onState?: (state: PlayerState) => void;
+    name?: "local-music-queue" | "local-music-queue-dev";
+    output?: string | null;
   } = {},
 ): Promise<{
   stop(): Promise<void>;
@@ -42,30 +42,22 @@ export async function startPlayer(
   let hear: (event: SoundEvent) => void = () => undefined;
   const server = await startSoundServer((event) => hear(event));
   let cloud: CloudState = { type: "connecting" };
-  let told: PlayerState | null = null;
-  const tell = () => {
-    const pageReady = server.page().isReady;
-    const state: PlayerState = {
-      isReady: pageReady && (cloud.type === "pairing" || cloud.type === "paired"),
-      cloud,
-    };
-    if (told !== null && JSON.stringify(told) === JSON.stringify(state)) return;
-    told = state;
-    options.onState?.(state);
-  };
+  const tell = stateTeller(server, () => cloud, options.onState);
   const session = openSession({
     home,
     print,
     finish,
     limits,
     browser,
+    name: options.name ?? "local-music-queue",
+    output: options.output ?? null,
     systemctl: options.systemctl,
     proc: options.proc,
     server,
     tell,
     onEnding: () => options.onState?.({ isReady: false, cloud }),
     onPageReady: (session) => {
-      const player = connectCloud({
+      const connected = connectWhenReady({
         address,
         secret,
         server,
@@ -73,14 +65,14 @@ export async function startPlayer(
         renewal,
         print,
         session,
-        asked: new AskedSong(folder),
-        onState: (state) => {
+        folder,
+        tell: (state) => {
           cloud = state;
           tell();
         },
       });
-      hear = (event) => player.hear(event);
-      stopRenewal = renewEveryHour(renewal);
+      hear = connected.hear;
+      stopRenewal = connected.stopRenewal;
     },
   });
   tell();
@@ -95,6 +87,24 @@ export async function startPlayer(
   };
 }
 
+function stateTeller(
+  server: Awaited<ReturnType<typeof startSoundServer>>,
+  cloud: () => CloudState,
+  onState: ((state: PlayerState) => void) | undefined,
+): () => void {
+  let told: PlayerState | null = null;
+  return () => {
+    const pageReady = server.page().isReady;
+    const state: PlayerState = {
+      isReady: pageReady && (cloud().type === "pairing" || cloud().type === "paired"),
+      cloud: cloud(),
+    };
+    if (told !== null && JSON.stringify(told) === JSON.stringify(state)) return;
+    told = state;
+    onState?.(state);
+  };
+}
+
 function startOptions(options: {
   home?: string;
   address?: string;
@@ -102,6 +112,7 @@ function startOptions(options: {
   print?: (text: string) => void;
   exit?: (code: number) => void;
   limits?: Partial<PlayerLimits>;
+  name?: "local-music-queue" | "local-music-queue-dev";
 }): {
   home: string;
   print: (text: string) => void;
@@ -112,15 +123,41 @@ function startOptions(options: {
   browser: string | undefined;
 } {
   const home = options.home ?? homedir();
+  const name = options.name ?? "local-music-queue";
   return {
     home,
     print: options.print ?? ((text) => console.log(text)),
     finish: options.exit ?? ((code) => process.exit(code)),
     limits: { ...DEFAULT_LIMITS, ...options.limits },
-    folder: join(home, ".local/share/local-music-queue"),
+    folder: join(home, ".local/share", name),
     address: options.address || process.env.MUSIC_QUEUE_ADDRESS || DEFAULT_ADDRESS,
     browser: options.browser || process.env.MUSIC_QUEUE_BROWSER,
   };
+}
+
+function connectWhenReady(deps: {
+  address: string;
+  secret: string;
+  server: Awaited<ReturnType<typeof startSoundServer>>;
+  ytDlp: string;
+  renewal: YtDlpRenewal;
+  print: (text: string) => void;
+  session: Session;
+  folder: string;
+  tell: (state: CloudState) => void;
+}): { hear: (event: SoundEvent) => void; stopRenewal: () => void } {
+  const player = connectCloud({
+    address: deps.address,
+    secret: deps.secret,
+    server: deps.server,
+    ytDlp: deps.ytDlp,
+    renewal: deps.renewal,
+    print: deps.print,
+    session: deps.session,
+    asked: new AskedSong(deps.folder),
+    onState: deps.tell,
+  });
+  return { hear: (event) => player.hear(event), stopRenewal: renewEveryHour(deps.renewal) };
 }
 
 function openSession(deps: {
@@ -129,6 +166,8 @@ function openSession(deps: {
   finish: (code: number) => void;
   limits: PlayerLimits;
   browser: string | undefined;
+  name: string;
+  output: string | null;
   systemctl: string | undefined;
   proc: string | undefined;
   server: Awaited<ReturnType<typeof startSoundServer>>;
@@ -142,6 +181,8 @@ function openSession(deps: {
     finish: deps.finish,
     limits: deps.limits,
     browser: deps.browser,
+    name: deps.name,
+    output: deps.output,
     address: deps.server.address,
     systemctl: deps.systemctl,
     proc: deps.proc,
@@ -167,28 +208,4 @@ async function readyYtDlp(
     print,
   });
   return { ytDlp, renewal };
-}
-
-function isMain(): boolean {
-  const entry = process.argv[1];
-  if (entry === undefined) return false;
-  try {
-    return realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url));
-  } catch {
-    return false;
-  }
-}
-
-if (isMain()) {
-  try {
-    const player = await startPlayer();
-    const halt = () => {
-      void player.stop().then(() => process.exit(0));
-    };
-    process.on("SIGINT", halt);
-    process.on("SIGTERM", halt);
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : "The player could not start.");
-    process.exit(1);
-  }
 }
