@@ -694,7 +694,7 @@ test("a page gets the newest 50 lines when it opens, and older ones on request",
   expect(older.lines.every((line) => line.cursor < oldest)).toBe(true);
   expect(await savedRoom(live.id)).toMatchObject({ record: before });
   page.socket.send(JSON.stringify({ type: "set-volume", command: "older-1", percent: 40 }));
-  expect(await answerOf(page, "older-1")).toEqual({
+  expect(await untilPage(page, "answer")).toEqual({
     type: "answer",
     command: "older-1",
     refused: null,
