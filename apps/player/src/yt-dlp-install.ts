@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { chmod, mkdir, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { fetchWithRedirects } from "./fetch-with-redirects.ts";
 
 const RELEASE = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/";
 const SUMS_MS = 10_000;
@@ -103,11 +104,12 @@ async function downloadBytes(
   let response: Response;
   try {
     // A hung GitHub must not hold the player, or a renewal, open.
-    response = await fetch(url, { signal: AbortSignal.timeout(limitMs) });
+    response = (await fetchWithRedirects(fetch, url, limitMs)).response;
   } catch {
     throw new Error(`Could not download ${label}.`);
   }
   if (!response.ok) {
+    await response.body?.cancel();
     throw new Error(`Could not download ${label} (${response.status}).`);
   }
   try {

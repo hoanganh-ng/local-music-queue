@@ -25,7 +25,8 @@ export function connectCloud(deps: {
     asked: deps.asked,
     lookUp: (videoId) => lookUpVideo(run, videoId),
     search: (text) => deps.renewal.withRenewal(() => searchVideos(run, text)),
-    findMix: (seed) => deps.renewal.withRenewal(() => findMix(run, seed)),
+    findMix: (seed) => findMix(run, seed),
+    renewAfterFailure: () => deps.renewal.afterFailure(),
     now: () => Date.now(),
     later: (ms, runLater) => {
       const timer = setTimeout(runLater, ms);

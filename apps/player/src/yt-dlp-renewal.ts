@@ -46,8 +46,12 @@ export class YtDlpRenewal {
   async withRenewal<T>(find: () => Promise<T | null>): Promise<T | null> {
     const first = await find();
     if (first !== null) return first;
-    await this.#waitAtMost(this.#attempt());
+    await this.afterFailure();
     return find();
+  }
+
+  afterFailure(): Promise<void> {
+    return this.#waitAtMost(this.#attempt());
   }
 
   async #olderThanADay(): Promise<boolean> {

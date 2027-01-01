@@ -1,7 +1,8 @@
-import { chmod, readFile, rename, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import * as v from "valibot";
 import type { PlayerState } from "./main.ts";
 import { parseVersion, type Version } from "./version.ts";
+import { writePrivateFile } from "./write-private-file.ts";
 
 export type SavedState = PlayerState & { version: Version };
 
@@ -21,7 +22,9 @@ const writes = new Map<string, Promise<void>>();
 export async function writeState(path: string, state: SavedState): Promise<void> {
   const previous = writes.get(path) ?? Promise.resolve();
   // A failed write must not keep the next one from running.
-  const next = previous.catch(() => undefined).then(() => writeNow(path, state));
+  const next = previous
+    .catch(() => undefined)
+    .then(() => writePrivateFile(path, JSON.stringify(v.parse(shape, state))));
   writes.set(path, next);
   try {
     await next;
@@ -42,13 +45,6 @@ export async function readState(path: string): Promise<SavedState | null> {
   } catch {
     return null;
   }
-}
-
-async function writeNow(path: string, state: SavedState): Promise<void> {
-  const unfinished = `${path}.${process.pid}.part`;
-  await writeFile(unfinished, JSON.stringify(v.parse(shape, state)), { mode: 0o600 });
-  await chmod(unfinished, 0o600);
-  await rename(unfinished, path);
 }
 
 function isPossible(state: { isReady: boolean; cloud: SavedState["cloud"] }): boolean {

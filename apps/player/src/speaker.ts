@@ -39,14 +39,13 @@ export type PlayReport =
 
 type Current = {
   id: PlayId;
-  videoId: VideoId;
-  fromSeconds: number;
   started: boolean;
   paused: boolean;
   finished: "ended" | "failed" | null;
   hadStarted: boolean;
   why: FailureReason | null;
-  /** Where the sound was when last measured. */
+  /** A pause can move the estimate without a new measurement from the page. */
+  measured: Position | null;
   heard: Position;
   /** Where the room was last told it is. Small differences add up, so they are measured from here. */
   told: Position;
@@ -138,6 +137,15 @@ export class Speaker {
     if (this.#current !== null) this.#current.stuckAt = null;
   }
 
+  reportLastPosition(): void {
+    const current = this.#current;
+    if (!current?.started || current.paused || current.finished !== null) return;
+    const { measured } = current;
+    if (!measured || this.#now() - measured.at <= POSITION_SLACK_SECONDS * 1_000) return;
+    // A frozen page may have been silent for the entire timeout.
+    this.#report({ type: "position", play: current.id, seconds: measured.seconds });
+  }
+
   forget(): void {
     this.#stopStart();
     this.#sound.stop();
@@ -156,13 +164,12 @@ export class Speaker {
     const from = { seconds: wanted.fromSeconds, at: now };
     this.#current = {
       id: wanted.id,
-      videoId: wanted.videoId,
-      fromSeconds: wanted.fromSeconds,
       started: false,
       paused: isPaused,
       finished: null,
       hadStarted: false,
       why: null,
+      measured: null,
       heard: from,
       told: from,
       stuckAt: null,
@@ -236,6 +243,7 @@ export class Speaker {
   #position(current: Current, seconds: number): void {
     if (!current.started) return;
     current.heard = { seconds, at: this.#now() };
+    current.measured = current.heard;
     const expected = this.#since(current, current.told).seconds;
     if (Math.abs(seconds - expected) <= POSITION_SLACK_SECONDS) {
       current.stuckAt = null;

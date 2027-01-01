@@ -198,7 +198,7 @@ function openSession(deps: {
     systemctl: deps.systemctl,
     proc: deps.proc,
     server: deps.server,
-    onPage: () => deps.tell(),
+    onPage: deps.tell,
     onEnding: deps.onEnding,
     onPageReady: () => deps.onPageReady(session),
   });

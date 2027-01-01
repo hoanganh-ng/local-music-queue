@@ -236,6 +236,54 @@ test("a 2-second drift is not reported", () => {
   expect(reports).toEqual([]);
 });
 
+test("stopping reports the last measurement only when more than two seconds old", () => {
+  const { speaker, clock, reports, hear } = standIn();
+  const play = playId("A");
+  speaker.obey(command(1, play));
+  hear({ type: "started", play });
+  clock.advance(5_000);
+  hear({ type: "position", play, seconds: 4.5 });
+  clock.advance(2_000);
+  speaker.reportLastPosition();
+  expect(reports).toEqual([{ type: "started", play }]);
+  clock.advance(1);
+  speaker.reportLastPosition();
+  expect(reports.slice(1)).toEqual([{ type: "position", play, seconds: 4.5 }]);
+});
+
+test("stopping after a pause and resume uses the measurement before the pause", () => {
+  const { speaker, clock, reports, hear } = standIn();
+  const play = playId("A");
+  speaker.obey(command(1, play));
+  hear({ type: "started", play });
+  clock.advance(5_000);
+  hear({ type: "position", play, seconds: 5 });
+  clock.advance(1_000);
+  speaker.obey(command(2, play, { isPaused: true }));
+  speaker.obey(command(3, play));
+  clock.advance(30_000);
+  speaker.reportLastPosition();
+  expect(reports.at(-1)).toEqual({ type: "position", play, seconds: 5 });
+});
+
+test.each(["loading", "paused", "ended", "failed"])(
+  "stopping skips the position while the play is %s",
+  (state) => {
+    const { speaker, clock, reports, hear } = standIn();
+    const play = playId("A");
+    speaker.obey(command(1, play));
+    if (state !== "loading") hear({ type: "started", play });
+    clock.advance(5_000);
+    hear({ type: "position", play, seconds: 5 });
+    if (state === "paused") speaker.obey(command(2, play, { isPaused: true }));
+    if (state === "ended") hear({ type: "ended", play });
+    if (state === "failed") hear({ type: "failed", play, why: "The player had a problem" });
+    clock.advance(30_000);
+    speaker.reportLastPosition();
+    expect(reports.filter((report) => report.type === "position")).toEqual([]);
+  },
+);
+
 test("one position report after a 5-second stall", () => {
   const { speaker, clock, reports, hear } = standIn();
   speaker.obey(command(1, "A"));

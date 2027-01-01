@@ -141,6 +141,34 @@ test("a new copy replaces the old one only after it has run", async () => {
   expect(printed).toEqual(["Renewed yt-dlp."]);
 });
 
+test.each(["SHA2-256SUMS", BINARY])(
+  "an http redirect for %s is refused before the request and keeps the old copy",
+  async (file) => {
+    const path = await placed();
+    const now = Date.now();
+    await age(path, DAY_MS + 1_000, now);
+    const target = RELEASE + file;
+    const mirror = "https://mirror.invalid/file";
+    const unsafe = "http://127.0.0.1/file";
+    const requests: string[] = [];
+    const fetch: typeof globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      requests.push(url);
+      if (url === target || url === mirror) {
+        const next = url === target ? mirror : unsafe;
+        if (init?.redirect === "manual") return Response.redirect(next);
+        return fetch(next, init);
+      }
+      return download({})(url === unsafe ? target : url);
+    };
+    await renewal(path, { fetch, now: () => now }).renewIfOld();
+    expect(requests).toContain(mirror);
+    expect(requests).not.toContain(unsafe);
+    expect(await readFile(path)).toEqual(OLD);
+    expect(await readdir(join(path, ".."))).toEqual([BINARY]);
+  },
+);
+
 test("a wrong checksum keeps the old copy", async () => {
   const path = await placed(OLD);
   const now = Date.now();

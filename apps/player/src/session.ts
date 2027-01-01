@@ -37,7 +37,7 @@ export type SessionOptions = {
   proc?: string | undefined;
   server: Awaited<ReturnType<typeof startSoundServer>>;
   onPageReady: () => void;
-  onPage?: (isReady: boolean) => void;
+  onPage?: () => void;
   onEnding?: () => void;
 };
 
@@ -138,7 +138,7 @@ export class Session {
         throw new Error("The player's page in the browser stopped answering.");
       }
       // Every look, so a recovery between two looks is not missed.
-      this.#options.onPage?.(page.isReady);
+      this.#options.onPage?.();
       this.#noteReady(page.isReady);
       await new Promise((resolve) => setTimeout(resolve, PAGE_CHECK_MS));
     }

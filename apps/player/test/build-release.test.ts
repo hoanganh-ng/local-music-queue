@@ -5,6 +5,7 @@ import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { expect, test } from "vitest";
 import player from "../package.json" with { type: "json" };
+import { STOP_CODES } from "../src/stop-reasons.ts";
 import { build, checksum, type Machine, machine, nodeSite } from "./release-home.ts";
 import { until } from "./stand-in-server.ts";
 
@@ -55,6 +56,20 @@ test("the archive holds exactly the ten files", async () => {
       await readFile(join(m.root, `node-v24.24.0-linux-${arch}/bin/node`)),
     );
   }
+});
+
+test("the packaged service restarts on failure except for exactly the permanent stop codes", async () => {
+  const m = await machine();
+  await build(m);
+  const cwd = await unpack(m);
+  const unit = await readFile(join(cwd, "mueue.service"), "utf8");
+  const service = unit.split("[Service]")[1]?.split("\n[")[0] ?? "";
+  expect(service.match(/^Restart=.*$/gm)).toEqual(["Restart=on-failure"]);
+  const prevent = [...service.matchAll(/^RestartPreventExitStatus=(.*)$/gm)];
+  expect(prevent).toHaveLength(1);
+  const codes = prevent[0]?.[1]?.trim().split(/\s+/).map(Number) ?? [];
+  expect(codes).not.toContain(1);
+  expect(codes.sort()).toEqual(Object.values(STOP_CODES).sort());
 });
 
 test("the build checks Node.js before unpacking and reuses a checked download", async () => {

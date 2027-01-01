@@ -2,29 +2,20 @@ import { createHash } from "node:crypto";
 import { type FileHandle, mkdir, open, readFile, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
+import { fetchWithRedirects } from "../fetch-with-redirects.ts";
 import { parseVersion, type Version } from "../version.ts";
 import type { RunProgram } from "../yt-dlp.ts";
 import { checksumFor } from "../yt-dlp-install.ts";
 
-const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 const ARCHIVE_LIMIT = 200_000_000;
 const SUMS_LIMIT = 64 * 1024;
 
 async function request(fetch: typeof globalThis.fetch, address: string, ms: number) {
-  let url = new URL(address);
-  const signal = AbortSignal.timeout(ms);
-  for (let hops = 0; hops <= 5; hops++) {
-    if (url.protocol !== "https:" && !(url.protocol === "http:" && url.hostname === "127.0.0.1")) {
-      throw new Error("Unsafe release address.");
-    }
-    const response = await fetch(url.href, { redirect: "manual", signal });
-    if (response.ok) return { response, url };
-    await response.body?.cancel();
-    const location = response.headers.get("location");
-    if (!REDIRECTS.has(response.status) || !location) throw new Error("Release unavailable.");
-    url = new URL(location, url);
-  }
-  throw new Error("Too many redirects.");
+  // Tests serve releases on the loopback address.
+  const result = await fetchWithRedirects(fetch, address, ms, true);
+  if (result.response.ok) return result;
+  await result.response.body?.cancel();
+  throw new Error("Release unavailable.");
 }
 
 export async function newestVersion(

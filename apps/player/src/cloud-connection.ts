@@ -39,6 +39,7 @@ export function connect(deps: {
   lookUp: LookUp;
   search: Search;
   findMix: FindMix;
+  renewAfterFailure: () => Promise<void>;
   now: () => number;
   later: (ms: number, run: () => void) => () => void;
   random: () => number;
@@ -68,6 +69,7 @@ class CloudConnection {
   #saidUnreachable = false;
   #said: CloudState | null = null;
   readonly #mixes = new NewestOnly();
+  #mixNumber = 0;
 
   constructor(deps: Parameters<typeof connect>[0]) {
     this.#deps = deps;
@@ -91,6 +93,7 @@ class CloudConnection {
 
   stop(): void {
     this.#stopped = true;
+    this.#speaker.reportLastPosition();
     this.#leaveRoom();
     this.#cancelWait?.();
     this.#cancelWait = null;
@@ -143,8 +146,7 @@ class CloudConnection {
     else if (message.type === "playback") this.#playback(message);
     else if (message.type === "resolve") void this.#resolve(message.lookup, message.videoId);
     else if (message.type === "search") void this.#search(message.lookup, message.text);
-    else if (message.type === "find-mix")
-      this.#mixes.run(() => this.#findMix(message.lookup, message.seed));
+    else if (message.type === "find-mix") this.#findMix(message.lookup, message.seed);
     else if (message.type === "room-ended") this.#ended();
     else if (message.type === "received") this.#outbox.received(message.report);
   }
@@ -170,6 +172,7 @@ class CloudConnection {
     this.#outbox.empty();
     this.#room = null;
     this.#mixes.dropWaiting();
+    this.#mixNumber++;
     this.#cancelCode?.();
     this.#cancelCode = null;
   }
@@ -187,12 +190,7 @@ class CloudConnection {
   #playback(message: Extract<ToPlayer, { type: "playback" }>): void {
     const play = message.play === null ? null : brandedPlay(message.play);
     if (message.play !== null && play === null) return;
-    this.#speaker.obey({
-      number: message.number,
-      play,
-      isPaused: message.isPaused,
-      volume: message.volume,
-    });
+    this.#speaker.obey({ ...message, play });
   }
 
   async #resolve(lookup: string, videoId: string): Promise<void> {
@@ -208,11 +206,20 @@ class CloudConnection {
     this.#tellFound(room, lookup, found);
   }
 
-  async #findMix(lookup: string, seed: string): Promise<void> {
+  #findMix(lookup: string, seed: string): void {
+    const number = ++this.#mixNumber;
     const room = this.#room;
     const id = parseVideoId(seed);
-    const found = id === null ? null : await this.#deps.findMix(id).catch(() => null);
-    this.#tellFound(room, lookup, found);
+    this.#mixes.run(async () => {
+      if (id === null) return this.#tellFound(room, lookup, null);
+      const find = () => this.#deps.findMix(id).catch(() => null);
+      const found = await find();
+      if (found !== null) return this.#tellFound(room, lookup, found);
+      // The next seed has its own deadline. Only the first try holds the slot.
+      void this.#deps.renewAfterFailure().then(async () => {
+        if (number === this.#mixNumber) this.#tellFound(room, lookup, await find());
+      });
+    });
   }
 
   #ended(): void {
@@ -261,17 +268,8 @@ class CloudConnection {
   }
 
   #report(report: PlayReport): void {
-    if (report.type === "position") {
-      this.#position += 1;
-      this.#send({
-        type: "position",
-        play: report.play,
-        seconds: report.seconds,
-        number: this.#position,
-      });
-      return;
-    }
-    this.#outbox.add(report);
+    if (report.type === "position") this.#send({ ...report, number: ++this.#position });
+    else this.#outbox.add(report);
   }
 
   #send(message: FromPlayer): void {

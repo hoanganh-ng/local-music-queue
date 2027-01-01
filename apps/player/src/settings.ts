@@ -1,7 +1,8 @@
-import { chmod, readFile, rename, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as v from "valibot";
 import { canUseOutput } from "./sound-outputs.ts";
+import { writePrivateFile } from "./write-private-file.ts";
 
 export type Settings = { output: string | null; turnedOnLingering: boolean };
 
@@ -23,12 +24,5 @@ export async function readSettings(folder: string): Promise<Settings> {
 }
 
 export async function writeSettings(folder: string, settings: Settings): Promise<void> {
-  await writeBeside(join(folder, FILE), JSON.stringify(settings));
-}
-
-async function writeBeside(path: string, body: string): Promise<void> {
-  const unfinished = `${path}.${process.pid}.part`;
-  await writeFile(unfinished, body, { mode: 0o600 });
-  await chmod(unfinished, 0o600);
-  await rename(unfinished, path);
+  await writePrivateFile(join(folder, FILE), JSON.stringify(settings));
 }
