@@ -220,6 +220,85 @@ test("asks for one pick at a time", () => {
   expect(room.wantsAutoPick).toBe(false);
   expect(ask("y")).toBeNull();
 });
+test("a failed pick tries the next seed while any remain", () => {
+  play("a");
+  room.reportEnded(playId("a"));
+  play("b");
+  expect(ask("x")).toBe(aSong("a").videoId);
+  expect(room.toSnapshot().autoQueue.triedSeeds).toEqual([aSong("a").videoId]);
+  room.autoPickFailed(entryId("x"));
+  expect(room.toSnapshot().autoQueue.askedPick).toBeNull();
+  expect(room.wantsAutoPick).toBe(true);
+  expect(ask("y")).toBe(aSong("b").videoId);
+  expect(room.toSnapshot().autoQueue.triedSeeds).toEqual([aSong("a").videoId, aSong("b").videoId]);
+});
+test("a failed pick is ignored unless it is the one asked for last", () => {
+  play("a");
+  room.reportEnded(playId("a"));
+  play("b");
+  ask("x");
+  room.autoPickFailed(entryId("other"));
+  expect(room.wantsAutoPick).toBe(false);
+  expect(room.toSnapshot().autoQueue.askedPick).toBe(entryId("x"));
+});
+test("a failed pick while auto queue is off is forgotten and its seed is not tried", () => {
+  play("a");
+  room.reportEnded(playId("a"));
+  play("b");
+  ask("x");
+  room.switchAutoQueue(false, owner.id);
+  room.autoPickFailed(entryId("x"));
+  expect(room.toSnapshot().autoQueue.askedPick).toBeNull();
+  expect(room.toSnapshot().autoQueue.triedSeeds ?? []).toEqual([]);
+  room.switchAutoQueue(true, owner.id);
+  expect(room.wantsAutoPick).toBe(true);
+});
+test("a failed pick while auto queue is resting is forgotten and its seed is not tried", () => {
+  play("a");
+  room.reportEnded(playId("a"));
+  play("b");
+  ask("x");
+  room.tick(T0 + 3 * HOUR);
+  room.autoPickFailed(entryId("x"));
+  expect(room.toSnapshot().autoQueue.askedPick).toBeNull();
+  expect(room.toSnapshot().autoQueue.triedSeeds ?? []).toEqual([]);
+  room.noteActivity(T0 + 3 * HOUR);
+  expect(room.wantsAutoPick).toBe(true);
+});
+test("an accepted pick clears the tried seeds", () => {
+  play("a");
+  room.reportEnded(playId("a"));
+  play("b");
+  ask("x");
+  room.autoPickFailed(entryId("x"));
+  expect(pick("y").ok).toBe(true);
+  expect(room.toSnapshot().autoQueue.triedSeeds ?? []).toEqual([]);
+});
+test("a person's song clears the tried seeds", () => {
+  play("a");
+  room.reportEnded(playId("a"));
+  play("b");
+  ask("x");
+  room.autoPickFailed(entryId("x"));
+  ask("y");
+  room.autoPickFailed(entryId("y"));
+  expect(room.toSnapshot().autoQueue.askedPick).toBeNull();
+  expect(room.wantsAutoPick).toBe(false);
+  addOnly("c");
+  expect(room.toSnapshot().autoQueue.triedSeeds ?? []).toEqual([]);
+});
+test("a room saved before tried songs were kept treats them as none", () => {
+  play("a");
+  const snapshot = room.toSnapshot();
+  const { triedSeeds: _, ...autoQueue } = snapshot.autoQueue;
+  room = Room.restore(roundTrip({ ...snapshot, autoQueue }));
+  expect(room.toSnapshot().autoQueue.triedSeeds ?? []).toEqual([]);
+  expect(ask("x")).toBe(aSong("a").videoId);
+  expect(room.toSnapshot().autoQueue.triedSeeds).toEqual([aSong("a").videoId]);
+  room.autoPickFailed(entryId("x"));
+  expect(room.toSnapshot().autoQueue.askedPick).toBeNull();
+  expect(room.wantsAutoPick).toBe(false);
+});
 test("after a failed pick stays quiet until someone adds a song", () => {
   play("a");
   expect(pick("x", "a")).toEqual({ ok: false, reason: "nothing-suitable" });

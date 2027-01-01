@@ -91,6 +91,8 @@ export class RoomWork {
         const { person, id } = lookup;
         this.tellPerson(person, { type: "lookup-failed", lookup: id, reason: "timed-out" });
       }
+      // An overdue mix is a failed pick, unless auto queue is off or resting.
+      if (lookup.kind === "mix" && lookup.due <= this.now) this.room.autoPickFailed(lookup.id);
     }
     this.draft.lookups = this.draft.lookups.filter((lookup) => lookup.due > this.now);
     this.draft.results = this.draft.results.filter((result) => result.keptUntil > this.now);

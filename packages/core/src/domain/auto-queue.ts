@@ -1,9 +1,11 @@
 import type { EntryId } from "./ids.ts";
+import type { VideoId } from "./song.ts";
 
 export type AutoQueueSnapshot = {
   readonly isEnabled: boolean;
   readonly isResting: boolean;
   readonly askedPick: EntryId | null;
+  readonly triedSeeds?: readonly VideoId[];
 };
 
 export class AutoQueue {
@@ -33,6 +35,11 @@ export class AutoQueue {
     return this.#snapshot.askedPick;
   }
 
+  get triedSeeds(): readonly VideoId[] {
+    // Rooms saved before this list treat a missing value as none tried yet.
+    return this.#snapshot.triedSeeds ?? [];
+  }
+
   accepts(id: EntryId): boolean {
     return this.isAwake && this.askedPick === id;
   }
@@ -53,11 +60,41 @@ export class AutoQueue {
     return true;
   }
 
-  ask(id: EntryId): void {
-    this.#snapshot = { ...this.#snapshot, askedPick: id };
+  ask(id: EntryId, seed: VideoId): void {
+    this.#snapshot = {
+      ...this.#snapshot,
+      askedPick: id,
+      triedSeeds: [...this.triedSeeds, seed],
+    };
   }
 
   forget(): void {
     this.#snapshot = { ...this.#snapshot, askedPick: null };
+  }
+
+  /** A person's song or an accepted pick lets every seed be asked again. */
+  settle(): void {
+    this.#snapshot = {
+      isEnabled: this.#snapshot.isEnabled,
+      isResting: this.#snapshot.isResting,
+      askedPick: null,
+    };
+  }
+
+  failPick(id: EntryId): void {
+    if (this.askedPick !== id) return;
+    const tried = this.triedSeeds;
+    this.forget();
+    // Off or resting is not a failure, so that seed may be asked again.
+    if (!this.isAwake) this.#rememberTried(tried.slice(0, -1));
+  }
+
+  #rememberTried(triedSeeds: readonly VideoId[]): void {
+    if (triedSeeds.length === 0) {
+      const { isEnabled, isResting, askedPick } = this.#snapshot;
+      this.#snapshot = { isEnabled, isResting, askedPick };
+      return;
+    }
+    this.#snapshot = { ...this.#snapshot, triedSeeds };
   }
 }

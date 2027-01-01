@@ -24,9 +24,10 @@ export function receiveLookup(
     if (lookup === undefined) return;
     draft.lookups = draft.lookups.filter((pending) => pending !== lookup);
     if (lookup.kind === "mix") {
-      // The room keeps waiting for a refused pick, so it asks for no other until a person adds a song.
       const picked = work.room.offerAutoPick(lookup.id, answer.videos ?? []);
       if (picked.ok) work.log(picked);
+      // A refused pick may try another seed, or wait if every seed has failed.
+      else work.room.autoPickFailed(lookup.id);
       return;
     }
     const { id, person } = lookup;

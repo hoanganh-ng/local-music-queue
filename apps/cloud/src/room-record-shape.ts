@@ -1,3 +1,4 @@
+import type { AutoQueueSnapshot } from "@lmq/core/domain/auto-queue.ts";
 import type {
   CommandId,
   ConnectionId,
@@ -96,10 +97,11 @@ const roomSnapshot = shape<RoomSnapshot>({
     openedAt: arrayOf(pairOf(isId<PersonId>, isNumber)),
   }),
   volume: isNumber,
-  autoQueue: shape({
+  autoQueue: shape<AutoQueueSnapshot>({
     isEnabled: isBoolean,
     isResting: isBoolean,
     askedPick: nullable(isId<EntryId>),
+    triedSeeds: optional(arrayOf(isVideoId)),
   }),
   lastActivityAt: isNumber,
   playerLostAt: nullable(isNumber),

@@ -382,7 +382,7 @@ test("an answer after off and on again counts, without asking twice", async () =
   expect(p.waiting).toEqual(["auto"]);
   expect(mixesOf(p)).toHaveLength(1);
 });
-test("an answer while off is used up, and the room stays quiet until a person adds a song", async () => {
+test("an answer while off is used up, and the room asks again once it is on", async () => {
   const p = await asked();
   const id = newestMix(p);
   await turn(p, false);
@@ -390,12 +390,9 @@ test("an answer while off is used up, and the room stays quiet until a person ad
   expect(p.waiting).toEqual([]);
   expect(lookupsOf(p)).toEqual([]);
   await turn(p, true);
-  await answer(p, id, [video("auto")]);
-  expect(p.waiting).toEqual([]);
-  expect(mixesOf(p)).toHaveLength(1);
-  await p.add(owner.id, "two");
-  await end(p);
   expect(mixesOf(p)).toHaveLength(2);
+  await answer(p, newestMix(p), [video("auto")]);
+  expect(p.waiting).toEqual(["auto"]);
 });
 
 test("at 3 idle hours the waiting pick is dropped and nothing is asked until someone acts", async () => {
@@ -506,6 +503,149 @@ test("off, resting and awake again are told", async () => {
   expect(lastView(p, ann).afterQueue).toBe("similar-songs");
 });
 
+/** Each named song starts, so it becomes a seed, and a mix is asked for the last one. */
+async function seedsPlaying(...names: string[]): Promise<Party> {
+  const p = await party();
+  for (const [index, name] of names.entries()) {
+    await p.add(owner.id, name);
+    await start(p);
+    if (index < names.length - 1) await end(p);
+  }
+  expect(mixesOf(p).length).toBeGreaterThan(0);
+  return p;
+}
+
+const seedsAsked = (p: Party, from: number) =>
+  mixesOf(p)
+    .slice(from)
+    .map((mix) => mix.seed);
+
+test.each(fruitless)(
+  "after a mix that is %s the next song is tried, and then its pick plays on",
+  async (_, fail) => {
+    const p = await seedsPlaying("one", "two");
+    const from = mixesOf(p).length - 1;
+    expect((await viewOf(p)).afterQueue).toBe("similar-songs");
+    await fail(p);
+    expect(mixesOf(p)).toHaveLength(from + 2);
+    expect(seedsAsked(p, from)[1]).not.toBe(seedsAsked(p, from)[0]);
+    expect((await viewOf(p)).afterQueue).toBe("similar-songs");
+    await answer(p, newestMix(p), [video("auto")]);
+    expect(p.waiting).toEqual(["auto"]);
+    expect((await viewOf(p)).afterQueue).toBe("similar-songs");
+    await end(p);
+    expect(titleNow(p)).toBe("auto");
+    await start(p);
+    expect(titleNow(p)).toBe("auto");
+  },
+);
+test("the room goes quiet only when every song has been tried once", async () => {
+  const p = await seedsPlaying("one", "two", "three");
+  const from = mixesOf(p).length - 1;
+  await answer(p, newestMix(p), null);
+  expect((await viewOf(p)).afterQueue).toBe("similar-songs");
+  await answer(p, newestMix(p), null);
+  expect((await viewOf(p)).afterQueue).toBe("similar-songs");
+  await answer(p, newestMix(p), null);
+  expect(seedsAsked(p, from)).toHaveLength(3);
+  expect(new Set(seedsAsked(p, from)).size).toBe(3);
+  expect(mixesOf(p)).toHaveLength(from + 3);
+  expect(lookupsOf(p)).toEqual([]);
+  expect((await viewOf(p)).afterQueue).toBe("nothing-found");
+  await setVolume(p.world.deps, p.from(owner.id), 50);
+  expect(mixesOf(p)).toHaveLength(from + 3);
+});
+test("a pick that works starts the count again", async () => {
+  const p = await seedsPlaying("one", "two");
+  await answer(p, newestMix(p), null);
+  await answer(p, newestMix(p), [video("auto")]);
+  expect(p.waiting).toEqual(["auto"]);
+  await end(p);
+  await start(p);
+  const failed = newestMix(p);
+  const seed = mixesOf(p).at(-1)?.seed;
+  await answer(p, failed, null);
+  expect(mixesOf(p).at(-1)?.lookup).not.toBe(failed);
+  expect(mixesOf(p).at(-1)?.seed).not.toBe(seed);
+  expect((await viewOf(p)).afterQueue).toBe("similar-songs");
+});
+test("a person's song starts the count again", async () => {
+  const p = await seedsPlaying("one", "two");
+  await answer(p, newestMix(p), null);
+  await answer(p, newestMix(p), null);
+  expect((await viewOf(p)).afterQueue).toBe("nothing-found");
+  await p.add(owner.id, "three");
+  await end(p);
+  await start(p);
+  const failed = newestMix(p);
+  const seed = mixesOf(p).at(-1)?.seed;
+  await answer(p, failed, null);
+  expect(mixesOf(p).at(-1)?.lookup).not.toBe(failed);
+  expect(mixesOf(p).at(-1)?.seed).not.toBe(seed);
+  expect((await viewOf(p)).afterQueue).toBe("similar-songs");
+});
+test("a song that starts after all others failed still gets its turn", async () => {
+  const p = await asked();
+  await answer(p, newestMix(p), null);
+  expect((await viewOf(p)).afterQueue).toBe("nothing-found");
+  await p.add(owner.id, "two");
+  expect((await viewOf(p)).afterQueue).toBe("similar-songs");
+  await end(p);
+  expect(titleNow(p)).toBe("two");
+  expect(p.current?.hasStarted).toBe(false);
+  expect(mixesOf(p).at(-1)?.seed).toBe(video("one").videoId);
+  await answer(p, newestMix(p), null);
+  expect((await viewOf(p)).afterQueue).toBe("similar-songs");
+  const before = mixesOf(p).length;
+  await start(p);
+  expect(mixesOf(p)).toHaveLength(before + 1);
+  expect(mixesOf(p).at(-1)?.seed).toBe(video("two").videoId);
+});
+test("a sixth person's song gets its turn when it starts while a mix is on its way", async () => {
+  const p = await seedsPlaying("one", "two", "three", "four", "five");
+  await p.add(owner.id, "six");
+  expect(lookupsOf(p)).toEqual([]);
+  await end(p);
+  expect(titleNow(p)).toBe("six");
+  expect(p.current?.hasStarted).toBe(false);
+  const onWay = newestMix(p);
+  await start(p);
+  expect(newestMix(p)).toBe(onWay);
+  const from = mixesOf(p).length;
+  await answer(p, onWay, null);
+  while (lookupsOf(p).some((lookup) => lookup.kind === "mix")) {
+    await answer(p, newestMix(p), null);
+  }
+  expect(seedsAsked(p, from)).toContain(video("six").videoId);
+});
+test("an old room whose asked pick has no lookup still says nothing-found", async () => {
+  const p = await asked();
+  const saved = p.world.rooms.get(p.room);
+  if (saved === undefined) throw new Error("No room");
+  const { triedSeeds: _, ...autoQueue } = saved.record.room.autoQueue;
+  saved.record = {
+    ...saved.record,
+    lookups: [],
+    room: { ...saved.record.room, autoQueue },
+  };
+  expect((await viewOf(p)).afterQueue).toBe("nothing-found");
+});
+test("switching off and on while a mix is on its way asks again", async () => {
+  const answered = await asked();
+  await turn(answered, false);
+  await answer(answered, newestMix(answered), [video("auto")]);
+  expect(answered.waiting).toEqual([]);
+  expect(mixesOf(answered)).toHaveLength(1);
+  await turn(answered, true);
+  expect(mixesOf(answered)).toHaveLength(2);
+
+  const overdue = await asked();
+  await turn(overdue, false);
+  await overdue.world.advance(LOOKUP_TIMEOUT_MS);
+  expect(mixesOf(overdue)).toHaveLength(1);
+  await turn(overdue, true);
+  expect(mixesOf(overdue)).toHaveLength(2);
+});
 test("one person's song keeps the music going for 55 songs", async () => {
   const p = await party();
   await p.add(owner.id, "one");

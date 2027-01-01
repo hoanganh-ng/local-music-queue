@@ -69,13 +69,17 @@ export class PlayHistory {
     return this.#seeds.length > 0;
   }
 
-  takeSeed(): VideoId | null {
-    const seed = this.#seeds[this.#nextSeedIndex];
-    if (seed === undefined) {
-      return null;
+  takeSeed(tried: readonly VideoId[]): VideoId | null {
+    const count = this.#seeds.length;
+    for (let step = 0; step < count; step++) {
+      const index = (this.#nextSeedIndex + step) % count;
+      const seed = this.#seeds[index];
+      if (seed !== undefined && !tried.includes(seed)) {
+        this.#nextSeedIndex = (index + 1) % count;
+        return seed;
+      }
     }
-    this.#nextSeedIndex = (this.#nextSeedIndex + 1) % this.#seeds.length;
-    return seed;
+    return null;
   }
 
   #removeSeedAt(index: number): void {

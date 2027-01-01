@@ -158,11 +158,17 @@ function afterQueueOf(record: RoomRecord): RoomView["afterQueue"] {
   return "similar-songs";
 }
 
-/** Failed once the room still names a pick and no lookup for it is left. */
+/** Failed when every seed was tried, or an old record still names a pick with no lookup. */
 function pickingFailed({ room, lookups }: RoomRecord): boolean {
   const asked = room.autoQueue.askedPick;
-  if (asked === null) return false;
-  return !lookups.some((lookup) => lookup.kind === "mix" && lookup.id === asked);
+  if (asked !== null && lookups.some((lookup) => lookup.kind === "mix" && lookup.id === asked)) {
+    return false;
+  }
+  // Rooms saved before tried seeds still keep the pick they asked for.
+  if (asked !== null) return true;
+  const tried = room.autoQueue.triedSeeds ?? [];
+  const { seeds } = room.playback.history;
+  return seeds.length > 0 && seeds.every((seed) => tried.includes(seed));
 }
 
 function hasPersonSong(playback: RoomSnapshot["playback"]): boolean {
@@ -170,8 +176,10 @@ function hasPersonSong(playback: RoomSnapshot["playback"]): boolean {
   return (current !== null && current.entry.addedBy !== "auto") || hasPersonWaiting(playback);
 }
 
-function hasPersonWaiting({ queue }: RoomSnapshot["playback"]): boolean {
-  return queue.entries.some((entry) => entry.addedBy !== "auto");
+function hasPersonWaiting({ queue, current }: RoomSnapshot["playback"]): boolean {
+  if (queue.entries.some((entry) => entry.addedBy !== "auto")) return true;
+  // A person's song that has not started is not a seed yet, so it still gets a turn.
+  return current !== null && current.entry.addedBy !== "auto" && !current.hasStarted;
 }
 
 /**

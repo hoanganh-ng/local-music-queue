@@ -49,6 +49,25 @@ test("a room saved before this version opens again", async () => {
   expect((await savedRoom(id)).record?.room.id).toBe(id);
 });
 
+test("a room saved before tried songs were kept still loads", async () => {
+  const input = newRoom("before-tried-seeds");
+  const { id } = input.place;
+  const stub = room(id);
+  await stub.create(input);
+  await runInDurableObject(stub, (_object, { storage }) => {
+    const record = createRoomStorage(storage).load();
+    if (record === null) throw new Error("No room to rewrite");
+    const { triedSeeds: _, ...autoQueue } = record.room.autoQueue;
+    const older = { ...record, room: { ...record.room, autoQueue } };
+    storage.sql.exec(
+      "INSERT OR REPLACE INTO room (one, record) VALUES (1, ?)",
+      JSON.stringify(older),
+    );
+  });
+  await evictDurableObject(stub);
+  expect((await savedRoom(id)).record?.room.id).toBe(id);
+});
+
 test("a room saved before unloading is the same after", async () => {
   const input = newRoom("unloaded");
   const { id } = input.place;
