@@ -145,7 +145,12 @@ h2,label.big{font-size:24px;font-weight:700;letter-spacing:-.01em}
 .switch[aria-checked=true] i{background:var(--act);box-shadow:none}
 .switch[aria-checked=true] i::after{transform:translateX(22px) scale(1.5);background:var(--on)}
 .log{list-style:none;padding:0}
-.log li{color:var(--soft);padding:4px 0}
+.log li{display:flex;align-items:flex-start;gap:12px;color:var(--soft);padding:6px 0}
+.log svg{width:20px;height:20px;margin-top:2px}
+.log span{flex:1;min-width:0;overflow-wrap:anywhere}
+.log b{color:var(--ink)}
+.log time{font-variant-numeric:tabular-nums}
+.older{display:flex;justify-content:center}
 dialog{margin:auto;border:0;border-radius:36px;padding:28px;background:var(--bg);color:var(--ink);width:min(440px,calc(100vw - 32px))}
 dialog::backdrop{background:#0009}
 dialog h2{font-size:30px;margin-bottom:6px}
@@ -204,9 +209,10 @@ body:has(.notice) .cover{max-height:30vh}
 .list>*{max-width:none}
 .list .head:first-child{margin-top:4px}
 .apart{margin-left:20px!important}
-.after{display:flex;align-items:center;justify-content:space-between;gap:16px;border:2px dashed var(--edge);border-radius:26px;padding:8px 18px;margin-top:10px;min-height:64px}
-.after p{color:var(--soft)}
-.after strong{color:var(--ink);display:block}
+.after{display:flex;align-items:center;gap:14px;border:2px dashed var(--edge);border-radius:26px;padding:8px 18px;margin-top:10px;min-height:64px}
+.after p{flex:1;min-width:0;font-weight:700}
+.after>svg{width:26px;height:26px}
+.after.is-quiet>svg,.after.is-quiet p{color:var(--soft)}
 details{margin-top:22px;border-radius:26px}
 summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;min-height:48px;border-radius:24px}
 summary::-webkit-details-marker{display:none}
@@ -288,8 +294,10 @@ const scenes = {
   few: ["Too few guests to vote", "With fewer than 2 guests the button becomes a note."],
   results: ["Search results", "Results open under the field and cover only the queue, never the vote. Close, Escape or a click anywhere outside closes them."],
   full: ["You have 5 waiting", "The sixth song is refused, and the page says why before you try."],
-  auto: ["Auto pick next", "Nobody has a song waiting, so the app picked one."],
-  resting: ["Auto queue resting", "After 3 hours without activity. Opening the page counts as activity, so mostly the Big screen shows this."],
+  auto: ["Auto pick next", "Nobody has a song waiting, so the app picked one. It gives way when someone adds a song."],
+  off: ["Auto queue off", "Only the owner has the switch. Guests see what comes next."],
+  nothing: ["No similar song found", "The room stays quiet until someone adds a song, and says so."],
+  resting: ["Auto queue resting", "After 3 hours without activity. Opening the page counts as activity, so only a page left open shows this."],
   empty: ["Nothing playing yet", "No song yet, so the page wears its own colour and invites the first one."],
   paused: ["Paused by the owner", "Only the owner can resume."],
   failed: ["Paused after 3 failures", "Songs stay waiting. The owner is told what to check."],
@@ -305,6 +313,7 @@ const icons = {
   against: '<g transform="rotate(180 12 12)"><path d="M7.5 11v9M4 11h3.5L11 4c1.7 0 2.7 1.2 2.4 2.8L12.8 10H18a2 2 0 012 2.4l-1.2 6a2 2 0 01-2 1.6H4z"/></g>',
   favour: '<path d="M7.5 11v9M4 11h3.5L11 4c1.7 0 2.7 1.2 2.4 2.8L12.8 10H18a2 2 0 012 2.4l-1.2 6a2 2 0 01-2 1.6H4z"/>',
   add: '<path d="M12 5v14M5 12h14"/>', done: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  auto: '<path d="M12 12c-2-2.7-3.9-4-6-4a4 4 0 000 8c2.1 0 4-1.3 6-4 2-2.7 3.9-4 6-4a4 4 0 010 8c-2.1 0-4-1.3-6-4z"/>', stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/>',
   search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>', note: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'
 };
 const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true"${name === "play" || name === "skip" ? ' class="solid"' : ""}>${icons[name]}</svg>`;
@@ -320,7 +329,8 @@ function enter(scene, role) {
   if (scene === "results" || scene === "full") Object.assign(state, { results: found, query: "rock" });
   if (scene === "full") state.waiting = library.slice(1).concat(library[0]).map(s => ({ ...s, by: "you" }));
   if (scene === "auto") state.waiting = [{ ...library[4], by: null }];
-  if (scene === "resting") state.waiting = [];
+  if (scene === "resting" || scene === "nothing") state.waiting = [];
+  if (scene === "off") Object.assign(state, { auto: false, waiting: library.slice(1, 3) });
   if (scene === "failed") state.current = null;
   if (scene === "empty") { state.current = null; state.waiting = []; }
   draw();
@@ -420,7 +430,6 @@ function notice() {
     ? "Check the player on the speaker's computer, then resume. Waiting songs are kept."
     : "Waiting songs are kept, and you can still add more.");
   if (state.scene === "lost") return box("Connection lost", "Reconnecting. The music is not affected.");
-  if (state.scene === "resting") return box("Auto queue is resting", "Nobody has used the room for 3 hours. Add a song or press anything here to wake it.");
   return "";
 }
 const nth = n => n + (["st", "nd", "rd"][n - 1] ?? "th");
@@ -443,17 +452,21 @@ function queuePart() {
     ${owner && last > 0 ? button("up:" + i, icon("up"), `aria-label="Move ${s.title} up" ${i === 0 ? "disabled" : ""}`, "icon plain") + button("down:" + i, icon("down"), `aria-label="Move ${s.title} down" ${i === last ? "disabled" : ""}`, "icon plain") : ""}
     ${owner || s.by === "you" ? button("remove:" + i, icon("close"), `aria-label="Remove ${s.title}" title="Remove"`, "icon plain" + (owner && last > 0 ? " apart" : "")) : ""}</div></li>`).join("");
   const mine = state.waiting.filter(s => s.by === "you").length;
-  const after = state.auto && state.scene === "empty" ? ["Auto queue is ready", "It picks similar songs once someone has added one"] : state.auto ? ["Then auto queue picks", "Similar songs, when nobody has one waiting"] : ["Then the music stops", "Auto queue is off"];
+  const after = !state.auto ? "Then the music stops" : { empty: "Add a song. Similar ones follow.", nothing: "No similar song found. Add one.", resting: "Resting. Add a song to go on." }[state.scene] ?? "Then similar songs";
   return `<div class="head"><h2>Up next</h2><span class="count">You have ${mine} of 5 waiting</span></div>${rows ? `<ul class="cards queue">${rows}</ul>` : ""}
-    <div class="after"><p><strong>${after[0]}</strong>${after[1]}</p>${owner ? `<button class="switch" role="switch" aria-checked="${state.auto}" aria-label="Auto queue" data-do="auto"><i></i></button>` : ""}</div>`;
+    <div class="after${after === "Then similar songs" ? "" : " is-quiet"}">${icon(state.auto ? "auto" : "stop")}<p>${after}</p>${owner ? `<button class="switch" role="switch" aria-checked="${state.auto}" aria-label="Auto queue" title="Auto queue" data-do="auto"><i></i></button>` : ""}</div>`;
 }
 function drawList() {
-  const log = state.scene === "empty" ? ["Minh started the room"] : state.scene === "offline" ? ["The speaker disconnected", "Uptown Funk started", "Tom added Numb"] : ["Uptown Funk started", "Tom added Numb", "Yellow was skipped: 4 skip, 1 keep", "Lan added Hello", "Auto queue picked Yellow", "Tom joined"];
+  const log = state.scene === "empty" ? [["invite", "Minh joined", "14:02"]] : [
+    ...(state.scene === "offline" ? [["sound", "The speaker disconnected", "14:31"]] : []),
+    ["play", "<b>Uptown Funk</b> started", "14:30"], ["add", "Tom added <b>Numb</b>", "14:29"],
+    ["skip", "Guests skipped <b>Yellow</b>", "14:28"], ["against", "Vote to skip: 4 skip, 1 keep", "14:28"],
+    ["add", "Lan added <b>Hello</b>", "14:22"], ["auto", "Auto queue picked <b>Yellow</b>", "14:20"], ["pause", "Minh paused the music", "14:11"], ["invite", "Tom joined", "14:05"]];
   const isOpen = el("list").querySelector("details")?.open;
   el("list").inert = Boolean(state.results);
   el("strip").innerHTML = notice();
   el("list").innerHTML = `${queuePart()}
-    <details ${isOpen ? "open" : ""}><summary><h2>Activity</h2><span class="latest">${log[0]}</span></summary><ul class="log">${log.map(line => `<li>${line}</li>`).join("")}</ul></details>
+    <details ${isOpen ? "open" : ""}><summary><h2>Activity</h2><span class="latest">${log[0][1].replace(/<.?b>/g, "")}</span></summary><ul class="log">${log.map(([kind, words, time]) => `<li>${icon(kind)}<span>${words}</span><time>${time}</time></li>`).join("")}</ul>${state.scene === "empty" ? "" : `<div class="older">${opening("older", "down", "Show older")}</div>`}</details>
     ${state.role === "owner" ? `<div class="leave">${opening("end", "end", "End room")}</div>` : ""}`;
 }
 function keepingFocus(run) {
@@ -489,6 +502,7 @@ const acts = {
   skip: advance,
   pause: () => { state.paused = !state.paused; },
   auto: () => { state.auto = !state.auto; },
+  older: () => {},
   add: id => { state.waiting = state.waiting.filter(s => s.by !== null).concat({ ...found.find(s => s.id === id), by: "you" }); if (state.scene === "empty") advance(); },
   "close-results": () => { state.results = null; state.query = ""; },
   remove: i => { state.waiting.splice(i, 1); },

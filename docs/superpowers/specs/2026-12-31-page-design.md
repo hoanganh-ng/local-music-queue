@@ -69,11 +69,12 @@ mueue.com is an existing film and TV watchlist app. The Product Owner chose the 
 | Buttons | Look |
 |---|---|
 | Search, add, added, close the results, pause, resume, move up, move down, remove, the **Skip** and **Keep** votes | Icon only |
-| **Invite**, **Vote to skip**, the owner's **Skip**, **End room** | An icon that opens to show its words under a mouse or with the keyboard's focus |
+| **Invite**, **Vote to skip**, the owner's **Skip**, **Show older**, **End room** | An icon that opens to show its words under a mouse or with the keyboard's focus |
 | Answers in dialogs, everything on Home | Icon and words, or words |
 
 - An icon stands alone only if it is widely known, or if pressing it opens something that explains itself. Touch screens have no hover, so nothing may depend on it.
 - **Vote to skip** is a thumb down, never the owner's skip icon: that one promises an immediate skip. In the vote, a thumb down is **Skip** and a thumb up is **Keep**, under the question "Skip this song?". **(call)**
+- Auto queue is the sign for "endless", two joined loops, wherever it appears. **(call)**
 - Every icon-only button has a spoken name, and its name as a tooltip unless it opens to show it. When one opens, nothing moves under the mouse.
 
 **Colour from the song**
@@ -185,8 +186,10 @@ The room rules for all of these exist. What is missing is their messages, their 
 - When the room closes if the speaker stays away is shown from group 4 on. **(call)**
 
 **3. Music without people**
-- A line at the end of the queue says what comes after it: auto queue picks, or the music stops. The owner's switch is on that line.
-- Activity shows its latest line; opening it shows the latest 50, with older ones on request.
+- A line at the end of the queue says what comes after it, in a few words beside an icon. The owner's switch is on that line. The mockup shows each case: similar songs, no song to go by yet, none found, resting, and the music stops. **(call)**
+- An auto pick in the queue says "picked automatically". The owner can remove it, and the room picks another.
+- Activity shows its latest line; opening it shows the latest 50, with older ones on request. Each line has an icon, a short sentence and the time of day. **(call)**
+- Activity is never read out by itself. It would interrupt at every song. **(call)**
 - The 3-hour rest from the room design (7.6) stays. In an office it could stop the music on a quiet afternoon, and opening the page starts it again. Look at it again after the first weeks of real use. **(call)**
 
 **4. Owner and invite**
@@ -194,6 +197,11 @@ The room rules for all of these exist. What is missing is their messages, their 
 - The QR code holds the invite link. It must scan from a laptop screen at arm's length.
 
 **The room must also tell pages** how many skip votes are needed, the result and totals of the last vote on this play, when the room closes if the speaker stays away, and whether auto queue is resting. Pages never work these out.
+
+**Kept for a later round**, asked for or agreed by the Product Owner on 2027-01-01 after using group 2. All in one change, not in group 3:
+- A new icon for **Vote to skip** in place of the thumb down, which they do not like, with a small animation. They choose from drawn proposals.
+- The note about too few guests stays in the background and shows only when someone reaches for the vote.
+- With the speaker offline, nothing playing and songs waiting, the heading says "Waiting for the speaker" instead of "Pick a song".
 
 Work on the player without a screen, such as resuming mid-song and restarting a crashed browser, stays in the build order of the room design and is not part of this document.
 
