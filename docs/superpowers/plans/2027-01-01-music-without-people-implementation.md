@@ -186,16 +186,16 @@ Take the switch off the list in "controls that do not work yet are absent".
 
 Added on 2027-01-01 after the first try with real YouTube, and built before the rest of Task 4. A 19 second clip without similar songs silenced the room, although other songs had plenty. The Product Owner changed the rule in the room design, 7.6.
 
-**Files:** core `auto-queue.ts`, `play-history.ts`, `room.ts`, `room-work.ts`, `receive-lookup.ts`; cloud `room-record-shape.ts`; their tests.
+**Files:** core `auto-queue.ts`, `play-history.ts`, `room.ts`, `room-work.ts`, `receive-lookup.ts`, `room-view.ts`; cloud `room-record-shape.ts`; their tests.
 
 **Interfaces — Produces:**
-- `AutoQueueSnapshot.failedPicks?: number`: how many picks failed in a row. Rooms saved before lack it, which means 0, as with `positionAtLoss`.
-- `Room.autoPickFailed(id: EntryId): void`, for an answer with nothing suitable, a failed lookup and one that is overdue. It does nothing for any other `id` than the pick asked for last.
-  - Off or resting: the pick is forgotten and not counted, so the room asks again once auto queue is back.
-  - Otherwise it counts. With fewer failures in a row than there are seeds, the pick is forgotten, so the same event asks for the next seed. Else the room keeps waiting for it, which is what makes it quiet, as before.
-- The count returns to 0 when a pick is accepted and when a person adds a song.
+- `AutoQueueSnapshot.triedSeeds?: readonly VideoId[]`: the seeds asked for since a pick last worked or a person last added a song. Rooms saved before lack it, which means none, as with `positionAtLoss`.
+- `PlayHistory.takeSeed(tried: readonly VideoId[]): VideoId | null` gives the next seed in turn that is not among them, and null if there is none. Asking for a pick adds its seed to the tried ones.
+- `Room.autoPickFailed(id: EntryId): void`, for an answer with nothing suitable, a failed lookup and one that is overdue. It does nothing for any other `id` than the pick asked for last. The pick is forgotten. Off or resting, its seed also counts as not tried.
+- The room wants a pick only while there is a seed it has not tried. So a failure leads to the next seed in the same event, the room is quiet when all are tried, and a person's song that starts only then still gets its turn: the room asks for a pick before that song has started and become a seed.
+- The tried seeds are cleared when a pick is accepted and when a person adds a song.
 
-`afterQueue` needs no change: it stays `similar-songs` while other seeds are tried, and becomes `nothing-found` only when all have failed.
+`afterQueue`: picking has failed when there are seeds and all are tried, and no lookup is left. For rooms saved before, a pick that is still asked for without a lookup also means failed. A person's song that has not started counts like a waiting one, so the page does not show `nothing-found` for a moment before that song gets its turn.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -207,6 +207,10 @@ test.each(fruitless)("after a mix that is %s the next song is tried, and then it
 test("the room goes quiet only when every song has been tried once", async () => {
   /* three seeds: three find-mix with three different seeds, then none; nothing-found only after the third */
 });
+test("a song that starts after all others failed still gets its turn", async () => {
+  /* "one" plays and its mix fails; "two" is added and "one" skipped over by its end: the mix for "one" fails again before "two" has started; the view stays similar-songs; "two" starts: one find-mix with "two" */
+});
+test("a sixth person's song gets its turn when it starts while a mix is on its way", async () => {});
 test("a pick that works starts the count again", async () => {
   /* two seeds: fail, pick, play it; then fail, and the other seed is asked again */
 });
@@ -216,7 +220,7 @@ test("switching off and on while a mix is on its way asks again", async () => {
 });
 
 // cloud, where saved records are checked
-test("a room saved before failed picks were counted still loads", async () => {});
+test("a room saved before tried songs were kept still loads", async () => {});
 ```
 
 - [ ] **Step 2: See them fail:** `pnpm vitest run switch-auto-queue` and the cloud's test of saved records.
