@@ -140,6 +140,52 @@ test("a refusal to undo lingering is reported and the command still comes off la
   expect(await readdir(home)).toEqual([]);
 });
 
+test.each([
+  ["missing", "active"],
+  ["missing", "activating"],
+  ["replaced", "active"],
+  ["replaced", "activating"],
+] as const)("uninstall changes nothing with a %s unit while mueue is %s", async (unit, state) => {
+  const { run, owner, home, places, inputs, loginctl, ask, lines } = await commandHome();
+  expect(await run("install")).toBe(0);
+  const player = join(places.units, "mueue.service");
+  if (unit === "missing") await rm(player);
+  else await writeFile(player, "keep");
+  await writeFile(join(places.folder, "secret"), "");
+  await mkdir(join(places.folder, "browser"));
+  await mkdir(places.snapProfile, { recursive: true });
+  const before = await readdir(home, { recursive: true });
+  const changes: string[][] = [];
+  let active: string = state;
+  const load =
+    unit === "missing" ? "LoadState=not-found" : "LoadState=loaded\nUnitFileState=enabled";
+  inputs.service = systemdService(async (args) => {
+    if (!args.includes("show")) changes.push([...args]);
+    const stdout = args.includes("mueue")
+      ? `${load}\nActiveState=${active}\nExecMainStatus=0`
+      : "LoadState=loaded\nActiveState=inactive";
+    return { code: 0, stdout };
+  });
+  loginctl.mockClear();
+  ask.mockResolvedValue("yes");
+  expect(await owner("uninstall")).toBe(1);
+  expect(lines).toEqual([
+    "The player is still running, but its service file is not the player's. Stop it first: systemctl --user stop mueue",
+  ]);
+  expect(changes).toEqual([]);
+  expect(loginctl).not.toHaveBeenCalled();
+  expect(await readdir(home, { recursive: true })).toEqual(before);
+
+  active = "inactive";
+  expect(await owner("uninstall")).toBe(0);
+  expect(changes).toEqual([
+    ["--user", "disable", "--now", "mueue-switch"],
+    ["--user", "daemon-reload"],
+  ]);
+  expect(existsSync(places.folder)).toBe(false);
+  if (unit === "replaced") expect(await readFile(player, "utf8")).toBe("keep");
+});
+
 test("uninstall leaves replacements for the command and units alone", async () => {
   const { run, owner, places, ask, service } = await commandHome();
   expect(await run("install")).toBe(0);
@@ -151,6 +197,10 @@ test("uninstall leaves replacements for the command and units alone", async () =
   for (const file of files) await writeFile(file, "keep");
   const stop = vi.spyOn(service, "remove");
   ask.mockResolvedValue("yes");
+  expect(await owner("uninstall")).toBe(1);
+  for (const file of files) expect(await readFile(file, "utf8")).toBe("keep");
+  expect(stop).not.toHaveBeenCalled();
+  service.viewState.isRunning = false;
   expect(await owner("uninstall")).toBe(0);
   for (const file of files) expect(await readFile(file, "utf8")).toBe("keep");
   expect(stop).not.toHaveBeenCalled();

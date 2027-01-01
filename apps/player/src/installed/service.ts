@@ -78,7 +78,9 @@ async function show(run: RunProgram, unit: string, properties: string) {
     const [key, value] = line.split("=");
     if (key && value) fields.set(key, value);
   }
-  if (fields.get("LoadState") === "not-found") return new Map<string, string>();
+  // Removing the unit file does not stop a running service.
+  if (fields.get("LoadState") === "not-found")
+    return new Map([["ActiveState", fields.get("ActiveState") ?? ""]]);
   if (properties.split(",").some((key) => !fields.has(key))) throw new ServiceQueryError();
   return fields;
 }

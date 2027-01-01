@@ -5,6 +5,9 @@ import { readSettings } from "../settings.ts";
 import type { Command } from "./command.ts";
 import { checkParents, ownership, planParentCleanup, UNITS } from "./installation-paths.ts";
 
+const STILL_RUNNING =
+  "The player is still running, but its service file is not the player's. Stop it first: systemctl --user stop mueue";
+
 export async function uninstall({ home, places, service, ask, print, user, loginctl }: Command) {
   const answer = await ask(
     "This removes the player from this computer. To free your account too, first press Unpair on the Home page. Type yes to go on:",
@@ -25,6 +28,13 @@ export async function uninstall({ home, places, service, ask, print, user, login
   const units = [];
   for (const name of UNITS) {
     if ((await ownership(join(places.units, name))) === "ours") units.push(name);
+  }
+  if (!units.includes("mueue.service")) {
+    const { isRunning, isActivating } = await service.view();
+    if (isRunning || isActivating) {
+      print(STILL_RUNNING);
+      return 1;
+    }
   }
   if (units.length) await service.remove(units.map((name) => name.replace(".service", "")));
   checkParents(home);
