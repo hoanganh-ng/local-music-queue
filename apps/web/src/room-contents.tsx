@@ -13,6 +13,7 @@ import { RoomTabs } from "./room-tabs.tsx";
 import { RoomWarnings } from "./room-warnings.tsx";
 import { RunningVote } from "./skip-vote.tsx";
 import { useFocusInView } from "./use-focus-in-view.ts";
+import { useFrameFocus } from "./use-frame-focus.ts";
 import { useIsNarrow } from "./use-is-narrow.ts";
 import { useSongColour } from "./use-song-colour.ts";
 import { useVoteFocus } from "./use-vote-focus.ts";
@@ -32,6 +33,7 @@ export function RoomContents({ connection, view, environment }: Props) {
   const frame = useSetAside(isCovered, field);
   const voting = useRef<HTMLDivElement>(null);
   useVoteFocus(isNarrow, isCovered, field);
+  useFrameFocus(isNarrow, frame);
   useFocusInView(isNarrow);
   const dialog = useOpenDialog(view, isNarrow);
   const bar = { connection, view, copy: environment.copy };

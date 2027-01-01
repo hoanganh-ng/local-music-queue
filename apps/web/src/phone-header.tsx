@@ -53,12 +53,17 @@ function Menu({ canEnd }: { canEnd: boolean }) {
       </button>
       {isOpen && (
         <div class="menu" ref={list}>
-          <button type="button" class="btn plain" onClick={() => choose("invite")}>
+          <button
+            type="button"
+            class="btn plain"
+            data-opens="invite"
+            onClick={() => choose("invite")}
+          >
             <Icon name="invite" />
             Invite people
           </button>
           {canEnd && (
-            <button type="button" class="btn plain" onClick={() => choose("end")}>
+            <button type="button" class="btn plain" data-opens="end" onClick={() => choose("end")}>
               <Icon name="end" />
               End room
             </button>

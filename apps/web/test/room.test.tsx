@@ -3402,3 +3402,88 @@ test("the song's name is brought into view after a key, and the page stays put a
   );
   expect(intoView).toHaveBeenCalledWith({ block: "nearest" });
 });
+
+const logo = (page: Tab) => one(page, ".frame .home-link") as HTMLElement;
+const inDock = (page: Tab, name: string) => () =>
+  one(page, `.dock [aria-label="${name}"]`) as HTMLElement;
+
+async function widen(page: Tab) {
+  resize(1024);
+  await until(() => dock(page) !== null);
+}
+
+async function narrow(page: Tab) {
+  resize(390);
+  await until(() => header(page) !== null);
+}
+
+const readers = [
+  ["owner", owner, ["Invite", "End room"]],
+  ["guest", {}, ["Invite"]],
+] as const;
+
+/** Focuses one, changes the width, and waits for the focus to arrive at the other. */
+async function handed(
+  page: Tab,
+  from: () => HTMLElement,
+  change: typeof widen,
+  to: () => HTMLElement,
+) {
+  from().focus();
+  await change(page);
+  await until(() => document.activeElement === to());
+}
+
+test.each(readers)("a widening window hands the focus to the dock, for the %s", async (...each) => {
+  const [, view, buttons] = each;
+  const { page } = await room(view);
+  await narrow(page);
+  await handed(
+    page,
+    () => logo(page),
+    widen,
+    () => logo(page),
+  );
+  // More stands for all the dock's buttons, and goes to the first.
+  await narrow(page);
+  await handed(page, () => dots(page), widen, inDock(page, "Invite"));
+  // An entry of the open menu goes to the dock's button for it.
+  for (const name of buttons) {
+    await narrow(page);
+    await openMenu(page);
+    const entry = name === "Invite" ? "Invite people" : name;
+    await handed(page, () => named(page, entry) as HTMLElement, widen, inDock(page, name));
+  }
+});
+
+test.each(readers)(
+  "a narrowing window hands the focus to the header, for the %s",
+  async (...each) => {
+    const [, view, buttons] = each;
+    const { page } = await room(view);
+    // Once narrow and back, or happy-dom does not tell of the first narrowing.
+    await narrow(page);
+    await widen(page);
+    await handed(
+      page,
+      () => logo(page),
+      narrow,
+      () => logo(page),
+    );
+    for (const name of buttons) {
+      await widen(page);
+      await handed(page, inDock(page, name), narrow, () => dots(page));
+    }
+  },
+);
+
+test("without the focus in the header or the dock, a change of width takes none", async () => {
+  const { page } = await room(owner);
+  await narrow(page);
+  await widen(page);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(document.activeElement).toBe(document.body);
+  await narrow(page);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(document.activeElement).toBe(document.body);
+});
