@@ -40,15 +40,6 @@ async function folder(): Promise<string> {
   return mkdtemp(join(tmpdir(), "lmq-browser-"));
 }
 
-function isRunning(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /** The tests also run where Brave's snap is not installed. */
 const isInstalled = (path: string) => path === "/snap/bin/brave" || !path.startsWith("/nowhere/");
 

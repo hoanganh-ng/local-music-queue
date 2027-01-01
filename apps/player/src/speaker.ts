@@ -84,23 +84,25 @@ export class Speaker {
   obey(command: PlaybackCommand): void {
     if (command.number <= this.#highest) return;
     this.#highest = command.number;
-    this.#sound.setVolume(command.volume);
     const wanted = command.play;
     if (wanted === null) {
+      this.#sound.setVolume(command.volume);
       this.#drop();
       this.#current = null;
       return;
     }
     if (this.#current?.id === wanted.id && this.#current.finished === null) {
+      this.#sound.setVolume(command.volume);
       this.#setPaused(command.isPaused);
       return;
     }
     if (this.#done.has(wanted.id)) {
+      this.#sound.setVolume(command.volume);
       this.#drop();
       if (this.#current?.id !== wanted.id) this.#current = null;
       return;
     }
-    this.#start(wanted, command.isPaused);
+    this.#start(wanted, command.isPaused, command.volume);
   }
 
   hear(event: SoundEvent): void {
@@ -144,7 +146,11 @@ export class Speaker {
     this.#highest = 0;
   }
 
-  #start(wanted: { id: PlayId; videoId: VideoId; fromSeconds: number }, isPaused: boolean): void {
+  #start(
+    wanted: { id: PlayId; videoId: VideoId; fromSeconds: number },
+    isPaused: boolean,
+    volume: number,
+  ): void {
     this.#drop();
     const now = this.#now();
     const from = { seconds: wanted.fromSeconds, at: now };
@@ -163,13 +169,14 @@ export class Speaker {
     };
     const left = START_LIMIT_MS - (now - this.#asked.firstAskedAt(wanted.id, now));
     if (left <= 0) {
-      // Nothing left of the 45 seconds: fail without asking the browser to play.
+      // Nothing left of the 45 seconds: fail without touching the sound.
       this.#current.finished = "failed";
       this.#current.why = "The song took too long to start";
       this.#done.add(wanted.id);
       this.#report({ type: "failed", play: wanted.id, why: "The song took too long to start" });
       return;
     }
+    this.#sound.setVolume(volume);
     this.#sound.play(wanted.id, wanted.videoId, wanted.fromSeconds, isPaused);
     this.#cancelStart = this.#later(left, () => this.#tooSlow());
   }

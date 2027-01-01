@@ -3,6 +3,8 @@ import { chmod, mkdir, rename, stat, unlink, writeFile } from "node:fs/promises"
 import { join } from "node:path";
 
 const RELEASE = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/";
+const SUMS_MS = 10_000;
+const PROGRAM_MS = 120_000;
 
 export async function installYtDlp(
   folder: string,
@@ -12,22 +14,64 @@ export async function installYtDlp(
   const path = join(folder, name);
   if (await isFile(path)) return path;
   await mkdir(folder, { recursive: true });
-  const sums = await downloadText(fetch, `${RELEASE}SHA2-256SUMS`, "SHA2-256SUMS");
-  const body = await downloadBytes(fetch, `${RELEASE}${name}`, name);
-  const temporary = `${path}.${process.pid}.part`;
+  const body = await downloadChecked(fetch, name);
+  const temporary = beside(path);
   try {
-    await writeFile(temporary, body);
-    const expected = checksumFor(sums, name);
-    const actual = createHash("sha256").update(body).digest("hex");
-    if (expected === null || actual !== expected) {
-      throw new Error("The yt-dlp download did not match its published checksum.");
-    }
-    await chmod(temporary, 0o755);
+    await putCopy(temporary, body);
     await rename(temporary, path);
     return path;
   } catch (error) {
-    await remove(temporary);
+    await removeCopy(temporary);
     throw error;
+  }
+}
+
+export async function downloadSums(fetch: typeof globalThis.fetch): Promise<string> {
+  return downloadText(fetch, `${RELEASE}SHA2-256SUMS`, "SHA2-256SUMS", SUMS_MS);
+}
+
+export async function downloadBinary(
+  fetch: typeof globalThis.fetch,
+  name: string,
+): Promise<Uint8Array> {
+  return downloadBytes(fetch, `${RELEASE}${name}`, name, PROGRAM_MS);
+}
+
+export async function downloadChecked(
+  fetch: typeof globalThis.fetch,
+  name: string,
+): Promise<Uint8Array> {
+  const sums = await downloadSums(fetch);
+  const body = await downloadBinary(fetch, name);
+  if (!matchesChecksum(body, sums, name)) {
+    throw new Error("The yt-dlp download did not match its published checksum.");
+  }
+  return body;
+}
+
+export function matchesChecksum(body: Uint8Array, sums: string, name: string): boolean {
+  const expected = checksumFor(sums, name);
+  return expected !== null && hashOf(body) === expected;
+}
+
+export function hashOf(body: Uint8Array): string {
+  return createHash("sha256").update(body).digest("hex");
+}
+
+export function beside(path: string): string {
+  return `${path}.${process.pid}.part`;
+}
+
+export async function putCopy(path: string, body: Uint8Array): Promise<void> {
+  await writeFile(path, body);
+  await chmod(path, 0o755);
+}
+
+export async function removeCopy(path: string): Promise<void> {
+  try {
+    await unlink(path);
+  } catch (error) {
+    if (!isMissing(error)) throw error;
   }
 }
 
@@ -44,18 +88,21 @@ async function downloadText(
   fetch: typeof globalThis.fetch,
   url: string,
   label: string,
+  limitMs: number,
 ): Promise<string> {
-  return new TextDecoder().decode(await downloadBytes(fetch, url, label));
+  return new TextDecoder().decode(await downloadBytes(fetch, url, label, limitMs));
 }
 
 async function downloadBytes(
   fetch: typeof globalThis.fetch,
   url: string,
   label: string,
+  limitMs: number,
 ): Promise<Uint8Array> {
   let response: Response;
   try {
-    response = await fetch(url);
+    // A hung GitHub must not hold the player, or a renewal, open.
+    response = await fetch(url, { signal: AbortSignal.timeout(limitMs) });
   } catch {
     throw new Error(`Could not download ${label}.`);
   }
@@ -83,14 +130,6 @@ async function isFile(path: string): Promise<boolean> {
   } catch (error) {
     if (isMissing(error)) return false;
     throw error;
-  }
-}
-
-async function remove(path: string): Promise<void> {
-  try {
-    await unlink(path);
-  } catch (error) {
-    if (!isMissing(error)) throw error;
   }
 }
 

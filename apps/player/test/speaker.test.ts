@@ -399,9 +399,27 @@ test("a song that ends the player each time fails without another sound attempt 
   clock.advance(45_000);
   const again = askedSpeaker(folder, clock);
   again.speaker.obey(command(1, "A"));
-  expect(again.calls.some((call) => call.startsWith("play "))).toBe(false);
-  expect(again.calls).not.toContain("stop");
+  expect(again.calls).toEqual([]);
   expect(again.reports).toEqual([
+    { type: "failed", play: playId("A"), why: "The song took too long to start" },
+  ]);
+});
+
+test("a song that ends the player each time fails within 45 seconds of the first time", async () => {
+  const folder = await askedFolder();
+  for (const at of [0, 20_000, 40_000]) {
+    const clock = new Clock();
+    clock.nowMs = at;
+    const again = askedSpeaker(folder, clock);
+    again.speaker.obey(command(1, "A"));
+    expect(again.calls.some((call) => call.startsWith("play "))).toBe(true);
+  }
+  const clock = new Clock();
+  clock.nowMs = 46_000;
+  const last = askedSpeaker(folder, clock);
+  last.speaker.obey(command(1, "A"));
+  expect(last.calls).toEqual([]);
+  expect(last.reports).toEqual([
     { type: "failed", play: playId("A"), why: "The song took too long to start" },
   ]);
 });
@@ -413,7 +431,7 @@ test("a song asked for 45 seconds ago fails without a sound", async () => {
   clock.advance(45_000);
   const again = askedSpeaker(folder, clock);
   again.speaker.obey(command(1, "A"));
-  expect(again.calls.filter((call) => call.startsWith("play "))).toEqual([]);
+  expect(again.calls).toEqual([]);
   expect(again.reports).toEqual([
     { type: "failed", play: playId("A"), why: "The song took too long to start" },
   ]);

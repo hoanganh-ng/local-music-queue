@@ -505,7 +505,7 @@ test("stopping from paired and ready tells not ready while the browser still run
   const argsFile = join(home, "args.json");
   const browser = await writeStandInBrowser(home, { argsFile, openPage: true });
   const states: { isReady: boolean; cloud: { type: string } }[] = [];
-  let browserPid: () => number | null = () => null;
+  let pid: number | null = null;
   let sawFalseWhileBrowserUp = false;
   const player = await startPlayer({
     home,
@@ -516,12 +516,11 @@ test("stopping from paired and ready tells not ready while the browser still run
     limits,
     onState: (state) => {
       states.push(state);
-      if (!state.isReady && browserPid() !== null && states.some((seen) => seen.isReady)) {
+      if (!state.isReady && pid !== null && isRunning(pid) && states.some((seen) => seen.isReady)) {
         sawFalseWhileBrowserUp = true;
       }
     },
   });
-  browserPid = () => player.browserPid();
   stops.push(() => player.stop());
   await until(() => (server?.sockets.length ?? 0) === 1);
   const socket = server.sockets[0];
@@ -529,7 +528,7 @@ test("stopping from paired and ready tells not ready while the browser still run
   socket.send(JSON.stringify({ type: "waiting" }));
   await until(() => states.some((state) => state.isReady && state.cloud.type === "paired"));
   expect(states.at(-1)).toEqual({ isReady: true, cloud: { type: "paired" } });
-  const pid = player.browserPid();
+  pid = player.browserPid();
   expect(pid).not.toBeNull();
   await player.stop();
   expect(states.at(-1)?.isReady).toBe(false);
