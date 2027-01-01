@@ -3,7 +3,7 @@
 **Date:** 2027-01-01
 **Status:** Waiting for the Product Owner's approval
 
-Build step 5 of the [room design](2026-12-28-shared-speaker-room-design.md#11-build-order). That design stays the only source of product behaviour; section 11 lists what changes in it. Items marked **(call)** were chosen by the designer and may be changed at review.
+Build step 5 of the [room design](2026-12-28-shared-speaker-room-design.md#11-build-order). Using another speaker and unpairing come before it, so that a new machine can take over. The room design stays the only source of product behaviour; section 11 lists what changes in it. Items marked **(call)** were chosen by the designer and may be changed at review.
 
 ## 1. Intent
 
@@ -27,7 +27,6 @@ The first machine is the Product Owner's own laptop, because it already has all 
 - 32-bit machines, such as the Orange Pi PC Plus, and Android. Neither Brave nor Node.js 24 is published for 32-bit ARM. Android would need a player of its own.
 - Updates that install themselves. Music should not stop because of an update nobody asked for.
 - Distribution packages, a window or tray icon, Windows and macOS.
-- Replacing or unpairing a player. That is the next group, "owner and invite".
 
 **It has failed, even if it works, if** installing needs knowledge of Node.js or Git, if an update can leave the office without music, or if the player ever touches the owner's own Brave profile.
 
@@ -64,9 +63,7 @@ It never asks for a password **(call)**. Installing Brave and `xvfb` stays the o
 | `mueue sound` | Lists the outputs and asks which one; "same as the computer" is the first choice and the default |
 | `mueue stop`, `mueue start` | Off until started again, also after a restart of the machine; on |
 | `mueue log` | What the player said lately |
-| `mueue uninstall` | Removes everything except the pairing, and says where that is |
-
-Uninstalling keeps the pairing **(call)**, because a person cannot yet pair a second player over an old one: without it, a new installation could not be paired at all. `mueue uninstall --pairing` removes it too, after a warning.
+| `mueue uninstall` | Asks first, then removes everything, the pairing included |
 
 **A player that is too old.** The owner's Home page and room page say "Update your player", with the command to run, in place of "speaker offline". Guests go on seeing "speaker offline".
 
@@ -134,7 +131,7 @@ Two updates at once must not mix; the second one says that an update is running.
 
 - install on an empty machine, over an existing pairing, and with each requirement missing;
 - an update that works, a damaged download, a new version that never gets ready, an update cut off at each step, two at once;
-- uninstall keeps the pairing, and with `--pairing` does not;
+- uninstall leaves nothing behind;
 - the daily renewal of `yt-dlp`, a failed one, and the retry after a failed search;
 - which endings start the player again and which do not;
 - the cloud accepts the versions it says it accepts; an old player's owner sees "Update your player", and a guest does not.
