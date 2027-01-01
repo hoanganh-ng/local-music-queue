@@ -182,6 +182,48 @@ Take the switch off the list in "controls that do not work yet are absent".
 - [ ] **Step 4: See them pass:** `pnpm fix && pnpm check`, exit code 0. Gallery scenes: each value, for owner and guest. Look at each at 1366 by 768, 390 and 360 wide, light and dark.
 - [ ] **Step 5: Commit** `feat: show and switch what comes after the queue`.
 
+### Task 5: Try the other songs before going quiet
+
+Added on 2027-01-01 after the first try with real YouTube, and built before the rest of Task 4. A 19 second clip without similar songs silenced the room, although other songs had plenty. The Product Owner changed the rule in the room design, 7.6.
+
+**Files:** core `auto-queue.ts`, `play-history.ts`, `room.ts`, `room-work.ts`, `receive-lookup.ts`; cloud `room-record-shape.ts`; their tests.
+
+**Interfaces — Produces:**
+- `AutoQueueSnapshot.failedPicks?: number`: how many picks failed in a row. Rooms saved before lack it, which means 0, as with `positionAtLoss`.
+- `Room.autoPickFailed(id: EntryId): void`, for an answer with nothing suitable, a failed lookup and one that is overdue. It does nothing for any other `id` than the pick asked for last.
+  - Off or resting: the pick is forgotten and not counted, so the room asks again once auto queue is back.
+  - Otherwise it counts. With fewer failures in a row than there are seeds, the pick is forgotten, so the same event asks for the next seed. Else the room keeps waiting for it, which is what makes it quiet, as before.
+- The count returns to 0 when a pick is accepted and when a person adds a song.
+
+`afterQueue` needs no change: it stays `similar-songs` while other seeds are tried, and becomes `nothing-found` only when all have failed.
+
+- [ ] **Step 1: Write the failing tests**
+
+```ts
+// core, switch-auto-queue.test.ts
+test.each(fruitless)("after a mix that is %s the next song is tried, and then its pick plays on", async () => {
+  /* two seeds: one new find-mix with the other seed; its answer is picked; the view says similar-songs throughout */
+});
+test("the room goes quiet only when every song has been tried once", async () => {
+  /* three seeds: three find-mix with three different seeds, then none; nothing-found only after the third */
+});
+test("a pick that works starts the count again", async () => {
+  /* two seeds: fail, pick, play it; then fail, and the other seed is asked again */
+});
+test("a person's song starts the count again", async () => {});
+test("switching off and on while a mix is on its way asks again", async () => {
+  /* answered while off, and overdue while off: one new find-mix once on, for one seed too */
+});
+
+// cloud, where saved records are checked
+test("a room saved before failed picks were counted still loads", async () => {});
+```
+
+- [ ] **Step 2: See them fail:** `pnpm vitest run switch-auto-queue` and the cloud's test of saved records.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: See them pass:** `pnpm fix && pnpm check`, exit code 0.
+- [ ] **Step 5: Commit** `feat: try other songs before the music stops`.
+
 ### Task 4: Check it for real
 
 - [ ] **Step 1: By hand, locally,** with a second, real player and real YouTube. One song, then nobody: at least 5 auto songs in a row, skipping ahead. A person's song replaces the waiting pick, and not the playing one. Remove a pick: another comes. Switch off and on. A song without a mix: the page says none was found. In Chrome, Firefox and WebKit at phone size, with a page that loses its connection and returns. Once with only a keyboard. Light and dark.
@@ -193,9 +235,9 @@ Take the switch off the list in "controls that do not work yet are absent".
 
 ## Known limits
 
-- If YouTube does not answer once, the room is quiet until someone adds a song, as the room design says (7.6). The page now says so. Look at it again after some weeks of real use.
+- If YouTube answers for none of the last 5 songs people added, the room is quiet until someone adds a song, as the room design says (7.6). The page says so. Look at it again after some weeks of real use.
 - After 3 hours without anyone opening or using a page, auto queue rests (7.6). Opening a page wakes it.
 
 ## Who builds
 
-Tasks 1 and 2 go to Grok, Task 3 to Claude Sonnet, as in group 2. Claude Opus coordinates, reviews each task, commits, and does Task 4. The Product Owner merges and decides on deploying.
+Tasks 1, 2 and 5 go to Grok, Task 3 to Claude Sonnet, as in group 2. Claude Opus coordinates, reviews each task, commits, and does Task 4. The Product Owner merges and decides on deploying.
