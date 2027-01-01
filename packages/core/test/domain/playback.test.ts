@@ -90,7 +90,7 @@ test("a skipped or failed song is not picked again", () => {
   fail("2");
   expect(pb.history.avoids(aSong("a").videoId)).toBe(true);
   expect(pb.history.avoids(aSong("b").videoId)).toBe(true);
-  expect(pb.history.hasSeed).toBe(false);
+  expect(pb.history.takeSeed([])).toBeNull();
 });
 test("a song that never started does not push a played one out of the last 50", () => {
   for (let i = 0; i < 50; i++) {

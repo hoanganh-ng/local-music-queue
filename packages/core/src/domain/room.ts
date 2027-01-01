@@ -1,3 +1,4 @@
+import { mayAskAutoPick } from "./after-queue.ts";
 import { AutoQueue, type AutoQueueSnapshot } from "./auto-queue.ts";
 import type { Code } from "./code.ts";
 import type { EntryId, EpochMs, PersonId, PlayId, RoomId } from "./ids.ts";
@@ -298,15 +299,17 @@ export class Room {
     const wasLost = this.#playerLostAt !== null;
     this.#playerLostAt = null;
     this.#playback.playerReturned(stillPlaying, now);
+    // Also when nobody noticed the loss: an answer may have gone missing with the old connection.
+    this.#autoQueue.forgetTried();
     return { events: wasLost ? [{ type: "player-returned" }] : [] };
   }
 
   get wantsAutoPick(): boolean {
-    const ready = this.#playerLostAt === null && this.#playback.pausedBecause !== "failures";
-    const idle = this.#playback.queue.entries.length === 0 && this.#autoQueue.askedPick === null;
-    const tried = this.#autoQueue.triedSeeds;
-    const untried = this.#playback.history.toSnapshot().seeds.some((seed) => !tried.includes(seed));
-    return this.#autoQueue.isAwake && ready && idle && untried;
+    return mayAskAutoPick(
+      this.#autoQueue.toSnapshot(),
+      this.#playback.toSnapshot(),
+      this.#playerLostAt,
+    );
   }
 
   askAutoPick(id: EntryId): VideoId | null {
@@ -331,6 +334,6 @@ export class Room {
   }
 
   autoPickFailed(id: EntryId): void {
-    this.#autoQueue.failPick(id);
+    this.#autoQueue.failPick(id, this.#playerLostAt !== null);
   }
 }

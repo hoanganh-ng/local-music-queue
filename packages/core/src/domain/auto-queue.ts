@@ -81,12 +81,17 @@ export class AutoQueue {
     };
   }
 
-  failPick(id: EntryId): void {
+  failPick(id: EntryId, isAway = false): void {
     if (this.askedPick !== id) return;
     const tried = this.triedSeeds;
     this.forget();
-    // Off or resting is not a failure, so that seed may be asked again.
-    if (!this.isAwake) this.#rememberTried(tried.slice(0, -1));
+    // Off, resting or the speaker away is not a failure, so that seed may be asked again.
+    if (!this.isAwake || isAway) this.#rememberTried(tried.slice(0, -1));
+  }
+
+  /** When the speaker comes back, every seed may be tried again. */
+  forgetTried(): void {
+    this.#rememberTried([]);
   }
 
   #rememberTried(triedSeeds: readonly VideoId[]): void {

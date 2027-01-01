@@ -91,7 +91,7 @@ export class RoomWork {
         const { person, id } = lookup;
         this.tellPerson(person, { type: "lookup-failed", lookup: id, reason: "timed-out" });
       }
-      // An overdue mix is a failed pick, unless auto queue is off or resting.
+      // An overdue mix is a failed pick, unless auto queue is off or resting, or the speaker is away.
       if (lookup.kind === "mix" && lookup.due <= this.now) this.room.autoPickFailed(lookup.id);
     }
     this.draft.lookups = this.draft.lookups.filter((lookup) => lookup.due > this.now);
@@ -104,6 +104,7 @@ export class RoomWork {
    */
   finish(pages: readonly Connection[]): Finished {
     if (!this.draft.isClosing) {
+      this.#forgetPickWithoutLookup();
       this.#startNextSong();
       this.#dropUnwantedMix();
       this.#askForMix();
@@ -132,6 +133,15 @@ export class RoomWork {
   /** The room decides whether a song is due. If none is, the new ID is stored nowhere. */
   #startNextSong(): void {
     this.room.startNext(playId(this.newId()), this.now);
+  }
+
+  /** A room saved before may name a pick with no lookup; forget it so the room can ask again. */
+  #forgetPickWithoutLookup(): void {
+    const { askedPick } = this.room.toSnapshot().autoQueue;
+    const isLookedFor = this.draft.lookups.some(
+      ({ kind, id }) => kind === "mix" && id === askedPick,
+    );
+    if (askedPick !== null && !isLookedFor) this.room.autoPickFailed(askedPick);
   }
 
   /** Only a mix the room asked for last can still be of use, even while the auto queue is off. */

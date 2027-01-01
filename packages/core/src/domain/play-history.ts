@@ -65,10 +65,6 @@ export class PlayHistory {
     return this.#rejected.has(id) || this.#recent.includes(id);
   }
 
-  get hasSeed(): boolean {
-    return this.#seeds.length > 0;
-  }
-
   takeSeed(tried: readonly VideoId[]): VideoId | null {
     const count = this.#seeds.length;
     for (let step = 0; step < count; step++) {

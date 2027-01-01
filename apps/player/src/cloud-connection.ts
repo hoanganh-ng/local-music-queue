@@ -12,6 +12,7 @@ import {
 import { FAILURE_REASONS, type FailureReason } from "@lmq/protocol/failure-reasons.ts";
 import type { FromPlayer } from "@lmq/protocol/from-player.ts";
 import { ToPlayer } from "@lmq/protocol/to-player.ts";
+import { NewestOnly } from "./newest-only.ts";
 import { ReportOutbox } from "./report-outbox.ts";
 import { type PlayReport, type Sound, type SoundEvent, Speaker } from "./speaker.ts";
 
@@ -59,6 +60,7 @@ class CloudConnection {
   #cancelCode: (() => void) | null = null;
   #announcedReady = false;
   #saidUnreachable = false;
+  readonly #mixes = new NewestOnly();
 
   constructor(deps: Parameters<typeof connect>[0]) {
     this.#deps = deps;
@@ -135,7 +137,8 @@ class CloudConnection {
     else if (message.type === "playback") this.#playback(message);
     else if (message.type === "resolve") void this.#resolve(message.lookup, message.videoId);
     else if (message.type === "search") void this.#search(message.lookup, message.text);
-    else if (message.type === "find-mix") void this.#findMix(message.lookup, message.seed);
+    else if (message.type === "find-mix")
+      this.#mixes.run(() => this.#findMix(message.lookup, message.seed));
     else if (message.type === "room-ended") this.#ended();
     else if (message.type === "received") this.#outbox.received(message.report);
   }
@@ -160,6 +163,7 @@ class CloudConnection {
     this.#speaker.forget();
     this.#outbox.empty();
     this.#room = null;
+    this.#mixes.dropWaiting();
     this.#cancelCode?.();
     this.#cancelCode = null;
   }
@@ -189,31 +193,31 @@ class CloudConnection {
     const room = this.#room;
     const id = parseVideoId(videoId);
     const found = id === null ? null : await this.#deps.lookUp(id).catch(() => null);
-    // Another room, or none, did not ask for this.
-    if (this.#room !== room) return;
-    this.#send({ type: "found", lookup, videos: found === null ? null : [found] });
+    this.#tellFound(room, lookup, found === null ? null : [found]);
   }
 
   async #search(lookup: string, text: string): Promise<void> {
     const room = this.#room;
     const found = await this.#deps.search(text).catch(() => null);
-    // Another room, or none, did not ask for this.
-    if (this.#room !== room) return;
-    this.#send({ type: "found", lookup, videos: found });
+    this.#tellFound(room, lookup, found);
   }
 
   async #findMix(lookup: string, seed: string): Promise<void> {
     const room = this.#room;
     const id = parseVideoId(seed);
     const found = id === null ? null : await this.#deps.findMix(id).catch(() => null);
-    // Another room, or none, did not ask for this.
-    if (this.#room !== room) return;
-    this.#send({ type: "found", lookup, videos: found });
+    this.#tellFound(room, lookup, found);
   }
 
   #ended(): void {
     this.#leaveRoom();
     this.#reconnectNow();
+  }
+
+  #tellFound(room: string | null, lookup: string, videos: readonly FoundVideo[] | null): void {
+    // Another room, or none, did not ask for this.
+    if (this.#room !== room) return;
+    this.#send({ type: "found", lookup, videos });
   }
 
   #onClose(code: number): void {

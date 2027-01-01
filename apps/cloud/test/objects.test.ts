@@ -6,6 +6,7 @@ import {
 } from "cloudflare:test";
 import { connectionId } from "@lmq/core/domain/ids.ts";
 import { CLEANUP_RETRY_MS, LOG_ENTRIES_KEPT, MAX_OPEN_ROOMS } from "@lmq/core/domain/limits.ts";
+import { parseVideoId } from "@lmq/core/domain/song.ts";
 import { closeRoom } from "@lmq/core/usecases/close-room.ts";
 import { saveAndSendRoomEvent } from "@lmq/core/usecases/run-room-event.ts";
 import { startRoom } from "@lmq/core/usecases/start-room.ts";
@@ -54,11 +55,27 @@ test("a room saved before tried songs were kept still loads", async () => {
   const { id } = input.place;
   const stub = room(id);
   await stub.create(input);
+  const seed = parseVideoId("triedseed01");
+  if (seed === null) throw new Error("Bad fixture video");
   await runInDurableObject(stub, (_object, { storage }) => {
     const record = createRoomStorage(storage).load();
     if (record === null) throw new Error("No room to rewrite");
-    const { triedSeeds: _, ...autoQueue } = record.room.autoQueue;
-    const older = { ...record, room: { ...record.room, autoQueue } };
+    const withTried = {
+      ...record,
+      room: {
+        ...record.room,
+        autoQueue: { ...record.room.autoQueue, triedSeeds: [seed] },
+      },
+    };
+    storage.sql.exec(
+      "INSERT OR REPLACE INTO room (one, record) VALUES (1, ?)",
+      JSON.stringify(withTried),
+    );
+    const loaded = createRoomStorage(storage).load();
+    if (loaded === null) throw new Error("No room to rewrite");
+    expect(loaded.room.autoQueue.triedSeeds).toEqual([seed]);
+    const { triedSeeds: _, ...autoQueue } = loaded.room.autoQueue;
+    const older = { ...loaded, room: { ...loaded.room, autoQueue } };
     storage.sql.exec(
       "INSERT OR REPLACE INTO room (one, record) VALUES (1, ?)",
       JSON.stringify(older),
@@ -66,6 +83,32 @@ test("a room saved before tried songs were kept still loads", async () => {
   });
   await evictDurableObject(stub);
   expect((await savedRoom(id)).record?.room.id).toBe(id);
+});
+
+test("a room keeps its tried songs when it is unloaded", async () => {
+  const input = newRoom("tried-unloaded");
+  const { id } = input.place;
+  const stub = room(id);
+  await stub.create(input);
+  const seed = parseVideoId("triedseed01");
+  if (seed === null) throw new Error("Bad fixture video");
+  await runInDurableObject(stub, (_object, { storage }) => {
+    const record = createRoomStorage(storage).load();
+    if (record === null) throw new Error("No room to rewrite");
+    const withTried = {
+      ...record,
+      room: {
+        ...record.room,
+        autoQueue: { ...record.room.autoQueue, triedSeeds: [seed] },
+      },
+    };
+    storage.sql.exec(
+      "INSERT OR REPLACE INTO room (one, record) VALUES (1, ?)",
+      JSON.stringify(withTried),
+    );
+  });
+  await evictDurableObject(stub);
+  expect((await savedRoom(id)).record?.room.autoQueue.triedSeeds).toEqual([seed]);
 });
 
 test("a room saved before unloading is the same after", async () => {

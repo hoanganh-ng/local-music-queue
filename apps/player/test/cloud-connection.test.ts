@@ -544,6 +544,43 @@ test("a mix that fails is answered with null", async () => {
   expect(messages(socket).slice(1)).toEqual([{ type: "found", lookup: "mix-1", videos: null }]);
 });
 
+test("one mix is looked for at a time, and the newest waiting one comes next", async () => {
+  server = await startStandIn();
+  const second = parseVideoId("B2c3D4e5F_6");
+  const third = parseVideoId("C3d4E5f6G_7");
+  if (second === null || third === null) throw new Error("Bad fixture video");
+  const found = { videoId: VIDEO, title: "A", channel: "B", durationSeconds: 9, isLive: false };
+  const started: VideoId[] = [];
+  const finish: ((videos: readonly FoundVideo[] | null) => void)[] = [];
+  startPlayer({
+    sound: soundStandIn().sound,
+    printed: [],
+    exited: [],
+    findMix: (seed) => {
+      started.push(seed);
+      return new Promise((resolve) => finish.push(resolve));
+    },
+  });
+  const socket = await connected();
+  await openRoom(socket);
+  send(socket, { type: "find-mix", lookup: "mix-1", seed: VIDEO });
+  await until(() => started.length === 1);
+  send(socket, { type: "find-mix", lookup: "mix-2", seed: second });
+  send(socket, { type: "find-mix", lookup: "mix-3", seed: third });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(started).toEqual([VIDEO]);
+  finish[0]?.([found]);
+  await until(() => messages(socket).some((message) => message.type === "found"));
+  await until(() => started.length === 2);
+  expect(started).toEqual([VIDEO, third]);
+  finish[1]?.([found]);
+  await until(() => messages(socket).filter((message) => message.type === "found").length === 2);
+  expect(messages(socket).slice(1)).toEqual([
+    { type: "found", lookup: "mix-1", videos: [found] },
+    { type: "found", lookup: "mix-3", videos: [found] },
+  ]);
+});
+
 test("a mix for a room that was left is not sent", async () => {
   server = await startStandIn();
   let finish: (videos: FoundVideo[] | null) => void = () => undefined;

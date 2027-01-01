@@ -618,7 +618,59 @@ test("a sixth person's song gets its turn when it starts while a mix is on its w
   }
   expect(seedsAsked(p, from)).toContain(video("six").videoId);
 });
-test("an old room whose asked pick has no lookup still says nothing-found", async () => {
+test("a speaker that is lost in the middle of a lookup does not silence the room", async () => {
+  const p = await asked();
+  const w = p.world;
+  await disconnectPlayer(w.deps, p.player());
+  await w.advance(LOOKUP_TIMEOUT_MS);
+  expect((await viewOf(p)).afterQueue).toBe("similar-songs");
+  await p.connect({ play: cur(p), state: "sounding", atSeconds: 5 }, PLAYER_2);
+  const again = w.to(PLAYER_2).filter((message) => message.type === "find-mix");
+  expect(again).toHaveLength(1);
+  await receiveLookup(w.deps, p.player(PLAYER_2), {
+    lookup: again[0]?.lookup ?? entryId("none"),
+    videos: [video("auto")],
+  });
+  expect(p.waiting).toEqual(["auto"]);
+});
+test("a speaker that comes back before the lookup is overdue, without its answer, is asked again", async () => {
+  const p = await asked();
+  const w = p.world;
+  await disconnectPlayer(w.deps, p.player());
+  await p.connect({ play: cur(p), state: "sounding", atSeconds: 5 }, PLAYER_2);
+  expect(w.to(PLAYER_2).filter((message) => message.type === "find-mix")).toEqual([]);
+  await w.advance(LOOKUP_TIMEOUT_MS);
+  const again = w.to(PLAYER_2).filter((message) => message.type === "find-mix");
+  expect(again).toHaveLength(1);
+  await receiveLookup(w.deps, p.player(PLAYER_2), {
+    lookup: again[0]?.lookup ?? entryId("none"),
+    videos: [video("auto")],
+  });
+  expect(p.waiting).toEqual(["auto"]);
+});
+test("a speaker that reconnects before its loss is noticed, without its answer, is asked again", async () => {
+  const p = await asked();
+  const w = p.world;
+  await p.connect({ play: cur(p), state: "sounding", atSeconds: 5 }, PLAYER_2);
+  await w.advance(LOOKUP_TIMEOUT_MS);
+  expect(w.to(PLAYER_2).filter((message) => message.type === "find-mix")).toHaveLength(1);
+});
+test("when the speaker comes back, a room that had gone quiet looks again", async () => {
+  const p = await asked();
+  const w = p.world;
+  await answer(p, newestMix(p), null);
+  expect((await viewOf(p)).afterQueue).toBe("nothing-found");
+  await disconnectPlayer(w.deps, p.player());
+  await p.connect({ play: cur(p), state: "sounding", atSeconds: 5 }, PLAYER_2);
+  const again = w.to(PLAYER_2).filter((message) => message.type === "find-mix");
+  expect(again).toHaveLength(1);
+  await receiveLookup(w.deps, p.player(PLAYER_2), {
+    lookup: again[0]?.lookup ?? entryId("none"),
+    videos: [video("auto")],
+  });
+  expect(p.waiting).toEqual(["auto"]);
+});
+test("a room saved with a pick nobody looks for asks again", async () => {
   const p = await asked();
   const saved = p.world.rooms.get(p.room);
   if (saved === undefined) throw new Error("No room");
@@ -628,7 +680,10 @@ test("an old room whose asked pick has no lookup still says nothing-found", asyn
     lookups: [],
     room: { ...saved.record.room, autoQueue },
   };
-  expect((await viewOf(p)).afterQueue).toBe("nothing-found");
+  await setVolume(p.world.deps, p.from(owner.id), 50);
+  expect(mixesOf(p)).toHaveLength(2);
+  await answer(p, newestMix(p), [video("auto")]);
+  expect(p.waiting).toEqual(["auto"]);
 });
 test("switching off and on while a mix is on its way asks again", async () => {
   const answered = await asked();

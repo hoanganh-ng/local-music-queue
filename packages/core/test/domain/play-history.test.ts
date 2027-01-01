@@ -77,7 +77,6 @@ test("auto picks and skipped songs are not seeds", () => {
   h.recordStarted(entry("x", "auto"));
   h.recordStarted(entry("a", ana));
   h.recordRejected(aSong("a").videoId);
-  expect(h.hasSeed).toBe(false);
   expect(h.takeSeed([])).toBeNull();
 });
 test("picks the first suitable song", () => {
