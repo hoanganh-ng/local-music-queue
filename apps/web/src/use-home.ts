@@ -2,18 +2,20 @@ import { useLayoutEffect, useMemo, useState } from "preact/hooks";
 import { type Api, createApi } from "./api.ts";
 import type { Environment } from "./environment.ts";
 import { rememberedRooms } from "./remembered-rooms.ts";
+import { type Speaker, speakerFrom } from "./speaker.ts";
+import { type Question, type Seen, SpeakerChange, type Stay } from "./speaker-change.ts";
 import { wordsFor } from "./wording.ts";
 
 const secondTryMs = 3000;
 
-export type Speaker =
-  // "looking" has not been found waiting yet. "offline" has been asked about often enough.
-  | { readonly status: "unpaired" | "looking" | "ready" | "offline" }
-  | { readonly status: "open"; readonly room: string; readonly code: string };
-
 export type Account =
   | { readonly phase: "loading" | "signed-out" | "unknown" }
-  | { readonly phase: "signed-in"; readonly name: string; readonly speaker: Speaker };
+  | {
+      readonly phase: "signed-in";
+      readonly name: string;
+      readonly speaker: Speaker;
+      readonly pairing: string | null; // null if unpaired, or if an older cloud does not say
+    };
 
 export type HomeState = {
   readonly account: Account;
@@ -22,16 +24,9 @@ export type HomeState = {
   readonly problem: string | null; // why something has not
   readonly pairingError: string | null;
   readonly isCheckingByHand: boolean; // Check again was pressed and has not been answered
+  readonly question: Question | null; // asked in a dialog
+  readonly moving: Seen | null; // the code for another speaker is being asked for
 };
-
-type SpeakerAnswer = Extract<Awaited<ReturnType<Api["speaker"]>>, { ok: true }>["value"];
-
-/** `absent` is what to make of a paired speaker that is not there. */
-function speakerFrom(answer: SpeakerAnswer, absent: "looking" | "offline"): Speaker {
-  if (!answer.isPaired) return { status: "unpaired" };
-  if (answer.room !== null) return { status: "open", room: answer.room.id, code: answer.room.code };
-  return { status: answer.isWaiting ? "ready" : absent };
-}
 
 /** One stay on the Home page: who is here, and what the cloud says about their speaker. */
 export class HomeVisit {
@@ -46,7 +41,10 @@ export class HomeVisit {
     problem: null,
     pairingError: null,
     isCheckingByHand: false,
+    question: null,
+    moving: null,
   };
+  readonly change: SpeakerChange;
   // Raised whenever earlier answers must no longer count.
   #generation = 0;
   #isAsking = false;
@@ -56,6 +54,7 @@ export class HomeVisit {
     this.#environment = environment;
     this.#api = createApi(environment.fetch);
     this.#open = open;
+    this.change = new SpeakerChange(this.#stay());
   }
 
   get state(): HomeState {
@@ -96,7 +95,9 @@ export class HomeVisit {
     this.#isAsking = false;
     if (me.ok && speaker.ok) {
       const found = speakerFrom(speaker.value, "looking");
-      this.#set({ account: { phase: "signed-in", name: me.value.name, speaker: found } });
+      const pairing = speaker.value.pairing ?? null;
+      const { name } = me.value;
+      this.#set({ account: { phase: "signed-in", name, speaker: found, pairing } });
       if (found.status === "looking") this.#trySoon();
       return;
     }
@@ -111,13 +112,15 @@ export class HomeVisit {
     if (this.#isAsking || account.phase !== "signed-in") return;
     this.#isAsking = true;
     const generation = this.#generation;
-    // With these two shown, the question is our own and a failure to ask it says nothing.
-    const isQuiet = account.speaker.status === "unpaired" || account.speaker.status === "open";
+    // With these shown, the question is our own and a failure to ask it says nothing.
+    const { status } = account.speaker;
+    const isQuiet = status === "unpaired" || status === "open" || this.#state.moving !== null;
     const reply = await this.#api.speaker();
     if (generation !== this.#generation) return;
     this.#isAsking = false;
-    if (reply.ok) this.#showChecked(speakerFrom(reply.value, "offline"));
-    else if (reply.reason === "signed-out") this.#signedOut();
+    if (reply.ok) {
+      this.#showChecked(speakerFrom(reply.value, "offline"), reply.value.pairing ?? null);
+    } else if (reply.reason === "signed-out") this.#signedOut();
     else if (!isQuiet) this.#set({ problem: wordsFor(reply.reason), isCheckingByHand: false });
   }
 
@@ -141,16 +144,13 @@ export class HomeVisit {
       return;
     }
     if (!speaker.ok && speaker.reason === "signed-out") return this.#signedOut();
-    // A check sent before the player was paired must not undo it.
-    this.#dropAnswers();
     // A player that has just been paired may need a moment to be back.
     const found: Speaker = speaker.ok
       ? speakerFrom(speaker.value, "looking")
       : { status: "looking" };
-    this.#show(found);
     const problem = speaker.ok ? null : wordsFor(speaker.reason);
-    this.#set({ isBusy: false, notice: "Player paired.", problem });
-    if (speaker.ok && found.status === "looking") this.#trySoon();
+    const changes = { isBusy: false, notice: "Player paired.", problem };
+    this.#arrive(found, speaker.ok ? (speaker.value.pairing ?? null) : null, changes);
   }
 
   async start(): Promise<void> {
@@ -195,15 +195,50 @@ export class HomeVisit {
     });
   }
 
-  #show(speaker: Speaker): void {
-    const { account } = this.#state;
-    if (account.phase === "signed-in") this.#set({ account: { ...account, speaker } });
+  #stay(): Stay {
+    return {
+      api: this.#api,
+      state: () => this.#state,
+      set: (changes) => this.#set(changes),
+      hold: () => {
+        const generation = this.#generation;
+        return () => generation === this.#generation;
+      },
+      arrive: (speaker, pairing, changes) => this.#arrive(speaker, pairing, changes),
+      signedOut: () => this.#signedOut(),
+    };
   }
 
-  #showChecked(speaker: Speaker): void {
+  /** What is known after a change of speaker, if anything is. */
+  #arrive(speaker: Speaker | null, pairing: string | null, changes: Partial<HomeState>): void {
+    // A check sent before the change must not undo it.
+    this.#dropAnswers();
+    if (speaker !== null) this.#show(speaker, pairing);
+    this.#set(changes);
+    // Not when the code was refused, which leaves the old speaker as it was.
+    if (speaker?.status === "looking" && changes.notice != null) this.#trySoon();
+  }
+
+  #show(speaker: Speaker, pairing?: string | null): void {
+    const { account } = this.#state;
+    if (account.phase !== "signed-in") return;
+    this.#forgetEnded(account.speaker, speaker);
+    const now = pairing === undefined ? account.pairing : pairing;
+    this.#set({ account: { ...account, speaker, pairing: now } });
+  }
+
+  /** A person has one room at most, so a room no longer shown has ended. */
+  #forgetEnded(before: Speaker, now: Speaker): void {
+    if (before.status !== "open" || (now.status === "open" && now.room === before.room)) return;
+    rememberedRooms(this.#environment.storage).forgetRoom(before.room);
+  }
+
+  #showChecked(speaker: Speaker, pairing: string | null): void {
     const { account, notice } = this.#state;
     const isSame = account.phase === "signed-in" && account.speaker.status === speaker.status;
-    this.#show(speaker);
+    this.#show(speaker, pairing);
+    // With no speaker left, there is none to move from or to keep.
+    if (speaker.status === "unpaired") this.#set({ moving: null });
     // What was just done is old news once the speaker has moved on from it.
     this.#set({ notice: isSame ? notice : null, problem: null, isCheckingByHand: false });
   }
@@ -212,6 +247,7 @@ export class HomeVisit {
     this.#dropAnswers();
     const account: Account = { phase: "signed-out" };
     const cleared = { notice: null, problem: null, pairingError: null, isCheckingByHand: false };
+    this.#set({ question: null, moving: null });
     this.#set({ account, isBusy: false, ...cleared });
   }
 

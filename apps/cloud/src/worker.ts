@@ -31,6 +31,10 @@ export default {
         return orTryAgain(() => roomEntry(request, env, "speaker"));
       case "POST /api/pair":
         return orTryAgain(() => roomEntry(request, env, "pair"));
+      case "POST /api/replace-player":
+        return orTryAgain(() => roomEntry(request, env, "replace"));
+      case "POST /api/unpair-player":
+        return orTryAgain(() => roomEntry(request, env, "unpair"));
       case "POST /api/rooms":
         return orTryAgain(() => roomEntry(request, env, "start"));
       case "POST /api/join":

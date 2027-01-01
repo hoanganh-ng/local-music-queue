@@ -7,10 +7,13 @@ import { type Join, joinRoom } from "@lmq/core/usecases/join-room.ts";
 import type { RegistryDeps } from "@lmq/core/usecases/messages.ts";
 import { offerPairingCode } from "@lmq/core/usecases/offer-pairing-code.ts";
 import { type Claim, pairPlayer } from "@lmq/core/usecases/pair-player.ts";
+import type { Confirmed } from "@lmq/core/usecases/read-pairing.ts";
 import { readSpeaker, type Speaker } from "@lmq/core/usecases/read-speaker.ts";
 import { releasePlace } from "@lmq/core/usecases/release-place.ts";
+import { replacePlayer } from "@lmq/core/usecases/replace-player.ts";
 import { routePlayer } from "@lmq/core/usecases/route-player.ts";
 import { startRoom } from "@lmq/core/usecases/start-room.ts";
+import { unpairPlayer } from "@lmq/core/usecases/unpair-player.ts";
 import { wakeRegistry } from "@lmq/core/usecases/wake-registry.ts";
 import { CLOSED, parseMessage } from "@lmq/protocol/connection.ts";
 import { FromPlayer } from "@lmq/protocol/from-player.ts";
@@ -31,6 +34,17 @@ export class RegistryObject extends DurableObject implements RegistrySteps {
     const result = await pairPlayer(this.#deps(), claim);
     if (result.ok) this.#waiting.paired(claim.code);
     return result;
+  }
+
+  async replace(claim: Claim, seen: Confirmed) {
+    const result = await replacePlayer(this.#deps(), claim, seen);
+    // The new player is waiting with this code, as after the first pairing.
+    if (result.ok) this.#waiting.paired(claim.code);
+    return result;
+  }
+
+  unpair(by: PersonId, seen: Confirmed) {
+    return unpairPlayer(this.#deps(), by, seen);
   }
 
   start(profile: Profile) {

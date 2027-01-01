@@ -610,3 +610,348 @@ test("going back from a room takes Home's own colour again", async () => {
   window.dispatchEvent(new PopStateEvent("popstate"));
   await until(() => document.documentElement.style.getPropertyValue("--h") === "195");
 });
+
+const paired = (pairing: string, room: Room | null = null, isWaiting = room === null): Answer => [
+  200,
+  { isPaired: true, isWaiting, room, pairing },
+];
+const old = paired("pairing-1");
+const ownRoom = { id: "room-1", code: "ABCDEF" };
+const inRoom = paired("pairing-1", ownRoom);
+const freed: Answer = [200, { isPaired: false, isWaiting: false, room: null, pairing: null }];
+const changed: Answer = [409, { refused: "stale-confirmation" }];
+const dialog = (page: Tab) => page.root.querySelector<HTMLDialogElement>("dialog[open]");
+const onHeading = (page: Tab) => document.activeElement === page.root.querySelector(".mine h2");
+const offered = (page: Tab) =>
+  ["Use another speaker", "Unpair"].filter((name) => page.button(name) !== undefined);
+
+/** Home with a paired speaker and an open room that this browser remembers. */
+async function owner(routes: Record<string, Answer | Promise<Answer>> = {}) {
+  localStorage.setItem("rooms", JSON.stringify([[ownRoom.code, ownRoom.id]]));
+  const page = tab("/", { "GET /api/speaker": inRoom, ...routes });
+  await until(() => page.button("Unpair") !== undefined);
+  return page;
+}
+
+/** As far as the steps for the new speaker. */
+async function moving(routes: Record<string, Answer | Promise<Answer>> = {}) {
+  const page = await owner(routes);
+  await page.click("Use another speaker");
+  await page.click("Continue", "dialog");
+  await until(() => heading(page) === "Connect another speaker");
+  return page;
+}
+
+test("another speaker is asked about first, then paired with its code", async () => {
+  const page = await owner({ "POST /api/replace-player": [200, {}] });
+  await page.click("Use another speaker");
+  await until(() => dialog(page) !== null);
+  expect(dialog(page)?.querySelector("h2")?.textContent).toBe("Use another speaker?");
+  expect(dialog(page)?.querySelector("p")?.textContent).toBe(
+    "This ends your open room, if you have one, and disconnects the speaker you use now.",
+  );
+  await page.click("Continue", "dialog");
+  await until(() => heading(page) === "Connect another speaker");
+  expect(dialog(page)).toBeNull();
+  await until(() => onHeading(page));
+  expect(page.requests.filter((each) => each.startsWith("POST"))).toEqual([]);
+  page.cloud.routes["GET /api/speaker"] = paired("pairing-2");
+  await page.submit("Pairing code", "ABCD2345", "Pair");
+  await until(() => status(page) === "Player paired.Speaker ready");
+  expect(heading(page)).toBe("Start a room");
+  expect(page.bodies).toEqual([{ code: "ABCD2345", pairing: "pairing-1", room: "room-1" }]);
+  expect(offered(page)).toEqual(["Use another speaker", "Unpair"]);
+  await until(() => onHeading(page));
+});
+
+test("keeping the speaker sends nothing", async () => {
+  const page = await moving();
+  await page.click("Keep the speaker I have");
+  await until(() => heading(page) === "Room ABCDEF");
+  expect(status(page)).toBe("Your room is open");
+  expect(page.requests.filter((each) => each.startsWith("POST"))).toEqual([]);
+  await until(() => onHeading(page));
+});
+
+test("a wrong code for another speaker keeps the old one and its room", async () => {
+  const page = await moving({ "POST /api/replace-player": [409, { refused: "wrong-code" }] });
+  await page.submit("Pairing code", "ABCD2345", "Pair");
+  await until(() => page.field("Pairing code")?.getAttribute("aria-invalid") === "true");
+  expect(described(page.field("Pairing code"))[1]).toBe(
+    "That code is not right. Use the newest one the player shows.",
+  );
+  expect(page.field("Pairing code")?.value).toBe("ABCD2345");
+  expect(heading(page)).toBe("Connect another speaker");
+  expect(localStorage.getItem("rooms")).toContain("room-1");
+  await page.click("Keep the speaker I have");
+  await until(() => heading(page) === "Room ABCDEF");
+});
+
+test("unpairing is asked about first, then shows the pairing steps", async () => {
+  const late = held();
+  const page = await owner({ "POST /api/unpair-player": late.answer });
+  await page.click("Unpair");
+  await until(() => dialog(page) !== null);
+  expect(dialog(page)?.querySelector("h2")?.textContent).toBe("Unpair this speaker?");
+  expect(dialog(page)?.querySelector("p")?.textContent).toBe(
+    "This ends your open room, if you have one. The speaker goes back to showing a pairing code.",
+  );
+  expect(sent(page, "POST /api/unpair-player")).toBe(0);
+  await page.click("Unpair", "dialog");
+  const buttons = () => [...(dialog(page)?.querySelectorAll("button") ?? [])];
+  await until(() => buttons().every((each) => each.getAttribute("aria-disabled") === "true"));
+  expect(buttons().map((each) => each.disabled)).toEqual([false, false]);
+  for (const button of buttons()) button.click();
+  await settled();
+  expect(dialog(page)).not.toBeNull();
+  expect(sent(page, "POST /api/unpair-player")).toBe(1);
+  page.cloud.routes["GET /api/speaker"] = freed;
+  late.give([200, {}]);
+  await until(() => heading(page) === "Connect your speaker");
+  expect(dialog(page)).toBeNull();
+  expect(status(page)).toBe("Speaker unpaired.");
+  expect(page.bodies).toEqual([{ pairing: "pairing-1", room: "room-1" }]);
+  await until(() => onHeading(page));
+});
+
+test("a change made meanwhile is shown, and nothing is lost", async () => {
+  const page = await owner({ "GET /api/speaker": old, "POST /api/unpair-player": changed });
+  await page.click("Unpair");
+  // A room started elsewhere after the question: what was seen then is what is sent.
+  page.cloud.routes["GET /api/speaker"] = inRoom;
+  comeBack();
+  await until(() => heading(page) === "Room ABCDEF");
+  await page.click("Unpair", "dialog");
+  const words = "Something has changed. Check it, then try again.";
+  await until(() => note(page) === words);
+  expect(page.bodies).toEqual([{ pairing: "pairing-1", room: null }]);
+  expect(dialog(page)).toBeNull();
+  expect(heading(page)).toBe("Room ABCDEF");
+  expect(localStorage.getItem("rooms")).toContain("room-1");
+
+  page.cloud.routes["POST /api/replace-player"] = changed;
+  await page.click("Use another speaker");
+  await page.click("Continue", "dialog");
+  await until(() => page.field("Pairing code") != null);
+  page.cloud.routes["GET /api/speaker"] = paired("pairing-2");
+  await page.submit("Pairing code", "ABCD2345", "Pair");
+  await until(() => note(page) === words);
+  expect(heading(page)).toBe("Start a room");
+  expect(status(page)).toBe("Speaker ready");
+  // This time the cloud says that no room is open any more.
+  expect(localStorage.getItem("rooms")).not.toContain("room-1");
+});
+
+test.each([
+  ["none", freed, "Connect your speaker"],
+  ["another one", paired("pairing-2"), "Start a room"],
+])("a lost answer is looked up: unpaired, and %s is there", async (_, now, then) => {
+  const page = await owner({ "POST /api/unpair-player": [503] });
+  await page.click("Unpair");
+  page.cloud.routes["GET /api/speaker"] = now;
+  await page.click("Unpair", "dialog");
+  await until(() => heading(page) === then);
+  expect(status(page)).toContain("Speaker unpaired.");
+  expect(dialog(page)).toBeNull();
+});
+
+test("a lost answer is looked up: an unpairing that did not happen can be tried again", async () => {
+  const page = await owner({ "POST /api/unpair-player": [503] });
+  await page.click("Unpair");
+  await page.click("Unpair", "dialog");
+  const failure = () => dialog(page)?.querySelector('[role="alert"]')?.textContent;
+  await until(() => failure() === "Something went wrong. Try again.");
+  page.cloud.routes["POST /api/unpair-player"] = [200, {}];
+  page.cloud.routes["GET /api/speaker"] = freed;
+  await page.click("Unpair", "dialog");
+  await until(() => status(page) === "Speaker unpaired.");
+});
+
+test("a lost answer is looked up: the new speaker is found paired", async () => {
+  const page = await moving({ "POST /api/replace-player": [503] });
+  await page.submit("Pairing code", "ABCD2345", "Pair");
+  await until(() => note(page) === undefined && page.field("Pairing code") != null);
+  await until(() => described(page.field("Pairing code"))[1] !== undefined);
+  expect(described(page.field("Pairing code"))[1]).toBe("Something went wrong. Try again.");
+  page.cloud.routes["GET /api/speaker"] = paired("pairing-2");
+  await page.submit("Pairing code", "ABCD2345", "Pair");
+  await until(() => status(page) === "Player paired.Speaker ready");
+  expect(localStorage.getItem("rooms")).not.toContain("room-1");
+});
+
+test.each(["Use another speaker", "Unpair"])(
+  "the ended room is not offered again: %s",
+  async (name) => {
+    const page = await owner({
+      "POST /api/replace-player": [200, {}],
+      "POST /api/unpair-player": [200, {}],
+    });
+    await page.click(name);
+    const replaces = name === "Use another speaker";
+    if (replaces) await page.click("Continue", "dialog");
+    page.cloud.routes["GET /api/speaker"] = replaces ? paired("pairing-2") : freed;
+    if (replaces) await page.submit("Pairing code", "ABCD2345", "Pair");
+    else await page.click("Unpair", "dialog");
+    await until(() => status(page)?.includes(replaces ? "Player paired." : "unpaired.") === true);
+    expect(page.text()).not.toContain("Back to your last room");
+    expect(localStorage.getItem("rooms")).not.toContain("room-1");
+  },
+);
+
+test("coming back while typing the new code keeps it", async () => {
+  const page = await moving();
+  const input = page.field("Pairing code");
+  if (input == null) throw new Error("No field");
+  input.value = "ABCD";
+  for (const answer of [[503], paired("pairing-1", null, false), old] as Answer[]) {
+    page.cloud.routes["GET /api/speaker"] = answer;
+    comeBack();
+    await settled();
+    expect(page.field("Pairing code")).toBe(input);
+    expect(input.value).toBe("ABCD");
+    expect(heading(page)).toBe("Connect another speaker");
+    expect(page.text()).not.toContain("Something went wrong.");
+  }
+});
+
+test.each([
+  ["Use another speaker", "Use another speaker?"],
+  ["Unpair", "Unpair this speaker?"],
+])("both questions keep and return the focus: %s", async (name, question) => {
+  const page = await owner();
+  const opener = page.button(name);
+  await page.click(name);
+  await until(() => dialog(page)?.open === true);
+  expect(dialog(page)?.querySelector("h2")?.textContent).toBe(question);
+  await page.click("Cancel", "dialog");
+  await until(() => dialog(page) === null);
+  expect(document.activeElement).toBe(opener);
+});
+
+test("both questions keep and return the focus: its button may be gone by then", async () => {
+  const page = await owner();
+  await page.click("Unpair");
+  await until(() => dialog(page) !== null);
+  dialog(page)?.querySelector("button")?.focus();
+  page.cloud.routes["GET /api/speaker"] = freed;
+  comeBack();
+  await until(() => heading(page) === "Connect your speaker");
+  await page.click("Cancel", "dialog");
+  await until(() => onHeading(page));
+});
+
+test("without a pairing from the cloud neither is offered", async () => {
+  const page = tab("/", { "GET /api/speaker": ready });
+  await until(() => status(page) === "Speaker ready");
+  expect(offered(page)).toEqual([]);
+  page.cloud.routes["GET /api/speaker"] = old;
+  comeBack();
+  await until(() => offered(page).length === 2);
+});
+
+// A right code can expire while the confirmed room is closing: the room is gone all the same.
+test("a code refused after the room had ended shows no room, and a new code still works", async () => {
+  const page = await moving({ "POST /api/replace-player": [409, { refused: "wrong-code" }] });
+  page.cloud.routes["GET /api/speaker"] = old;
+  await page.submit("Pairing code", "ABCD2345", "Pair");
+  await until(() => page.field("Pairing code")?.getAttribute("aria-invalid") === "true");
+  expect(localStorage.getItem("rooms")).not.toContain("room-1");
+  page.cloud.routes["POST /api/replace-player"] = [200, {}];
+  page.cloud.routes["GET /api/speaker"] = paired("pairing-2");
+  await page.submit("Pairing code", "WXYZ6789", "Pair");
+  await until(() => status(page) === "Player paired.Speaker ready");
+  expect(page.bodies.at(-1)).toEqual({ code: "WXYZ6789", pairing: "pairing-1", room: "room-1" });
+  expect(page.text()).not.toContain("ABCDEF");
+});
+
+// The cloud can close the room and then fail before it changes the pairing.
+test("a failed unpair shows that the room has ended, and can still be tried again", async () => {
+  const page = await owner({ "POST /api/unpair-player": [503] });
+  await page.click("Unpair");
+  page.cloud.routes["GET /api/speaker"] = old;
+  await page.click("Unpair", "dialog");
+  await until(() => heading(page) === "Start a room");
+  expect(dialog(page)?.querySelector('[role="alert"]')?.textContent).toBe(
+    "Something went wrong. Try again.",
+  );
+  expect(localStorage.getItem("rooms")).not.toContain("room-1");
+  await page.click("Unpair", "dialog");
+  await until(() => sent(page, "POST /api/unpair-player") === 2);
+  expect(page.bodies.at(-1)).toEqual({ pairing: "pairing-1", room: "room-1" });
+  await until(() => dialog(page)?.querySelector("[aria-disabled]") === null);
+  await page.click("Cancel", "dialog");
+  await until(() => dialog(page) === null);
+  expect(page.button("Open your room")).toBeUndefined();
+  expect(page.text()).not.toContain("Back to your last room");
+});
+
+test("a failed replacement shows that the room has ended", async () => {
+  const page = await moving({ "POST /api/replace-player": [503] });
+  page.cloud.routes["GET /api/speaker"] = old;
+  await page.submit("Pairing code", "ABCD2345", "Pair");
+  await until(() => described(page.field("Pairing code"))[1] !== undefined);
+  expect(localStorage.getItem("rooms")).not.toContain("room-1");
+  await page.click("Keep the speaker I have");
+  await until(() => heading(page) === "Start a room");
+});
+
+// A cloud from before a rollout names no pairing, which is no sign of another one.
+test("a reading without a pairing does not pass for an unpairing", async () => {
+  const page = await owner({ "POST /api/unpair-player": [503] });
+  await page.click("Unpair");
+  page.cloud.routes["GET /api/speaker"] = speaker(true, false, ownRoom);
+  await page.click("Unpair", "dialog");
+  await until(() => dialog(page)?.querySelector('[role="alert"]') != null);
+  expect(status(page)).toBe("Your room is open");
+  expect(localStorage.getItem("rooms")).toContain("room-1");
+});
+
+test.each([
+  ["the speaker is still paired", old, "Connect another speaker"],
+  ["the speaker is gone", freed, "Connect your speaker"],
+])("a room found ended on coming back is forgotten: %s", async (_, now, then) => {
+  const page = await moving();
+  page.cloud.routes["GET /api/speaker"] = now;
+  comeBack();
+  await until(() => !localStorage.getItem("rooms")?.includes("room-1"));
+  await until(() => heading(page) === then);
+  expect(page.text()).not.toContain("Back to your last room");
+});
+
+test("Escape is held back while unpairing, and a dialog closed anyway leaves a busy button", async () => {
+  const late = held();
+  const page = await owner({ "POST /api/unpair-player": late.answer });
+  await page.click("Unpair");
+  await until(() => dialog(page) !== null);
+  const pressEscape = () => {
+    const pressed = new Event("cancel", { cancelable: true });
+    dialog(page)?.dispatchEvent(pressed);
+    return pressed.defaultPrevented;
+  };
+  expect(pressEscape()).toBe(false);
+  await page.click("Unpair", "dialog");
+  await until(() => pressEscape());
+  // A second press of Escape closes it all the same in some browsers.
+  dialog(page)?.close();
+  await until(() => dialog(page) === null);
+  expect(page.button("Unpair")?.getAttribute("aria-disabled")).toBe("true");
+  page.cloud.routes["GET /api/speaker"] = freed;
+  late.give([200, {}]);
+  await until(() => status(page) === "Speaker unpaired.");
+});
+
+// The browser closes a dialog on Escape whatever the page would like.
+test("a question closed by Escape while unpairing still says what happened", async () => {
+  const late = held();
+  const page = await owner({ "POST /api/unpair-player": late.answer });
+  await page.click("Unpair");
+  await page.click("Unpair", "dialog");
+  await settled();
+  dialog(page)?.close();
+  await until(() => dialog(page) === null);
+  late.give([503]);
+  await until(() => note(page) === "Something went wrong. Try again.");
+  page.cloud.routes["POST /api/unpair-player"] = [200, {}];
+  await page.click("Unpair");
+  await until(() => dialog(page) !== null);
+});

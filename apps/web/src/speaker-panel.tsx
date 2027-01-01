@@ -3,7 +3,9 @@ import { CodeForm } from "./code-form.tsx";
 import type { Environment } from "./environment.ts";
 import { Icon } from "./icon.tsx";
 import { elsewhereHeading, SignIn, useHeldBack } from "./sign-in.tsx";
-import type { HomeState, HomeVisit, Speaker } from "./use-home.ts";
+import type { Speaker } from "./speaker.ts";
+import { SpeakerLinks, SpeakerQuestions, useOpeners } from "./speaker-questions.tsx";
+import type { HomeState, HomeVisit } from "./use-home.ts";
 
 type Props = {
   environment: Environment;
@@ -21,16 +23,20 @@ const states: Record<Speaker["status"], string> = {
 };
 
 export function SpeakerPanel({ environment, visit, hasFailedSignIn, openRoom }: Props) {
-  const { account, notice } = visit.state;
+  const { account, notice, question, moving } = visit.state;
   const speaker = account.phase === "signed-in" ? account.speaker : null;
-  const panel = useHeadingFocus(speaker?.status ?? account.phase);
+  const view = moving !== null ? "moving" : (speaker?.status ?? account.phase);
+  const panel = useHeadingFocus(view, question !== null);
+  const openers = useOpeners();
+  const isPaired = speaker !== null && speaker.status !== "unpaired";
   return (
     <section class="mine" ref={panel}>
       {/* Always here, so that a screen reader hears what changes in it. */}
       <div role="status">
         {notice !== null && <p class="done">{notice}</p>}
         {account.phase === "loading" && <p>Loading…</p>}
-        {speaker !== null && speaker.status !== "unpaired" && (
+        {/* Not over the steps, where it would seem to be about the new speaker. */}
+        {isPaired && moving === null && (
           <p class={`state is-${speaker.status}`}>{states[speaker.status]}</p>
         )}
       </div>
@@ -38,18 +44,55 @@ export function SpeakerPanel({ environment, visit, hasFailedSignIn, openRoom }: 
         <Invitation environment={environment} hasFailedSignIn={hasFailedSignIn} />
       )}
       {account.phase === "unknown" && <Unknown visit={visit} />}
-      {speaker?.status === "unpaired" && <Pairing visit={visit} state={visit.state} />}
-      {speaker?.status === "open" && (
-        <OpenRoom
-          code={speaker.code}
-          problem={visit.state.problem}
-          open={() => openRoom(speaker.room)}
-        />
+      {moving !== null && <Moving visit={visit} />}
+      {moving === null && speaker !== null && (
+        <Usual visit={visit} speaker={speaker} openRoom={openRoom} />
       )}
-      {speaker !== null && speaker.status !== "open" && speaker.status !== "unpaired" && (
-        <Start visit={visit} status={speaker.status} />
+      {moving === null && isPaired && account.phase === "signed-in" && account.pairing !== null && (
+        <SpeakerLinks visit={visit} openers={openers} />
       )}
+      <SpeakerQuestions visit={visit} openers={openers} />
     </section>
+  );
+}
+
+type UsualProps = { visit: HomeVisit; speaker: Speaker; openRoom: (room: string) => void };
+
+function Usual({ visit, speaker, openRoom }: UsualProps) {
+  if (speaker.status === "unpaired") {
+    return (
+      <>
+        <Heading>Connect your speaker</Heading>
+        <Pairing state={visit.state} send={(code) => void visit.pair(code)} />
+      </>
+    );
+  }
+  if (speaker.status !== "open") return <Start visit={visit} status={speaker.status} />;
+  return (
+    <OpenRoom
+      code={speaker.code}
+      problem={visit.state.problem}
+      open={() => openRoom(speaker.room)}
+    />
+  );
+}
+
+function Moving({ visit }: { visit: HomeVisit }) {
+  return (
+    <>
+      <Heading>Connect another speaker</Heading>
+      <Pairing state={visit.state} send={(code) => void visit.change.replace(code)} />
+      <div class="links">
+        <button
+          type="button"
+          class="btn plain"
+          aria-disabled={visit.state.isBusy || undefined}
+          onClick={() => visit.change.keep()}
+        >
+          Keep the speaker I have
+        </button>
+      </div>
+    </>
   );
 }
 
@@ -95,10 +138,9 @@ function Unknown({ visit }: { visit: HomeVisit }) {
   );
 }
 
-function Pairing({ visit, state }: { visit: HomeVisit; state: HomeState }) {
+function Pairing({ state, send }: { state: HomeState; send: (code: string) => void }) {
   return (
     <>
-      <Heading>Connect your speaker</Heading>
       <ol>
         <li>
           <p>Install the player on the Linux computer beside your speaker.</p>
@@ -118,7 +160,7 @@ function Pairing({ visit, state }: { visit: HomeVisit; state: HomeState }) {
         isEdged
         error={state.pairingError}
         value=""
-        send={(code) => void visit.pair(code)}
+        send={send}
       />
       <Problem text={state.problem} />
     </>
@@ -188,21 +230,28 @@ function Problem({ text }: { text: string | null }) {
   );
 }
 
-/** Moves the focus to the heading when what had it goes away as the panel changes. */
-function useHeadingFocus(shown: string) {
+/**
+ * Moves the focus to the heading when what had it goes away as the panel changes. After a question,
+ * and on the way to another speaker, it does so even where a click gave nothing the focus.
+ */
+function useHeadingFocus(view: string, isAsked: boolean) {
   const panel = useRef<HTMLElement>(null);
   const hadFocus = useRef(false);
-  const before = useRef(shown);
+  const before = useRef({ view, isAsked });
   // Read while drawing, which is before the old controls are taken away.
   const focused = document.activeElement;
   if (panel.current?.contains(focused)) hadFocus.current = true;
   else if (focused !== document.body) hadFocus.current = false;
   useLayoutEffect(() => {
-    if (before.current === shown) return;
-    before.current = shown;
+    const was = before.current;
+    if (was.view === view && was.isAsked === isAsked) return;
+    before.current = { view, isAsked };
     const now = document.activeElement;
-    const isKept = panel.current?.contains(now) && !now?.matches(":disabled");
-    if (hadFocus.current && !isKept) panel.current?.querySelector("h2")?.focus();
-  }, [shown]);
+    const isGone = now?.matches(":disabled") || now?.closest("dialog:not([open])");
+    const isKept = panel.current?.contains(now) && !isGone;
+    // A closing dialog has already given the focus back to its button, if that is still there.
+    const isOwed = hadFocus.current || (was.isAsked && !isAsked) || view === "moving";
+    if (isOwed && !isKept) panel.current?.querySelector("h2")?.focus();
+  }, [view, isAsked]);
   return panel;
 }

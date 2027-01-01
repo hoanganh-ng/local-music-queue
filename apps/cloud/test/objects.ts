@@ -90,6 +90,11 @@ export async function savedRegistry() {
   });
 }
 
+export async function pairingOf(by: Profile): Promise<string | null> {
+  const found = (await savedRegistry()).record.pairingIds.find(([id]) => id === by.id);
+  return found?.[1] ?? null;
+}
+
 export function roomDeps(
   storage: DurableObjectStorage,
   send: RoomDeps["delivery"]["send"],

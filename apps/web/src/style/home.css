@@ -280,6 +280,20 @@
   margin-top: 0;
 }
 
+/* The quieter ways out, under the main button. Their words line up with the column, not their
+   edges. */
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-4);
+  margin-top: var(--gap-24);
+  margin-left: calc(-1 * var(--gap-24));
+}
+
+.mine .links .btn {
+  color: var(--soft);
+}
+
 .sign-in {
   display: flex;
   flex-direction: column;

@@ -45,9 +45,9 @@ function signedIn(speaker: object, more: Scene["cloud"] = {}): Scene["cloud"] {
   };
 }
 
-const ready = { isPaired: true, isWaiting: true, room: null };
-const away = { isPaired: true, isWaiting: false, room: null };
-const unpaired = { isPaired: false, isWaiting: false, room: null };
+const ready = { isPaired: true, isWaiting: true, room: null, pairing: "pairing-1" };
+const away = { ...ready, isWaiting: false };
+const unpaired = { isPaired: false, isWaiting: false, room: null, pairing: null };
 const lastRoom = [["K7PX4M", "room-1"]] as const;
 
 const invite = "/r/K7PX4M";
@@ -91,6 +91,37 @@ export const scenes: readonly Scene[] = [
     cloud: signedIn(ready, { "POST /api/rooms": [409, { refused: "service-full" }] }),
     remembered: lastRoom,
     press: "Start room",
+  },
+  {
+    id: "ask-another-speaker",
+    name: "Use another speaker?",
+    cloud: signedIn(ready),
+    remembered: lastRoom,
+    press: "Use another speaker",
+  },
+  {
+    id: "ask-unpair",
+    name: "Unpair this speaker?",
+    cloud: signedIn(ready),
+    remembered: lastRoom,
+    press: "Unpair",
+  },
+  {
+    id: "another-speaker",
+    name: "Connecting another speaker",
+    cloud: signedIn(ready),
+    remembered: lastRoom,
+    press: "Use another speaker",
+    after: ["Continue"],
+  },
+  {
+    id: "another-speaker-wrong-code",
+    name: "Another speaker, wrong code",
+    cloud: signedIn(ready, { "POST /api/replace-player": [409, { refused: "wrong-code" }] }),
+    remembered: lastRoom,
+    typed: ["Pairing code", "H4TR9WQ3"],
+    press: "Use another speaker",
+    after: ["Continue", "Pair"],
   },
   {
     id: "wrong-code",

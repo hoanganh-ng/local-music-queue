@@ -7,12 +7,14 @@ import type { openVote } from "@lmq/core/usecases/open-vote.ts";
 import type { pairPlayer } from "@lmq/core/usecases/pair-player.ts";
 import type { pauseRoom } from "@lmq/core/usecases/pause-room.ts";
 import type { removeSong } from "@lmq/core/usecases/remove-song.ts";
+import type { replacePlayer } from "@lmq/core/usecases/replace-player.ts";
 import type { resolveLink } from "@lmq/core/usecases/resolve-link.ts";
 import type { resumeRoom } from "@lmq/core/usecases/resume-room.ts";
 import type { searchSongs } from "@lmq/core/usecases/search-songs.ts";
 import type { setVolume } from "@lmq/core/usecases/set-volume.ts";
 import type { skipSong } from "@lmq/core/usecases/skip-song.ts";
 import type { startRoom } from "@lmq/core/usecases/start-room.ts";
+import type { unpairPlayer } from "@lmq/core/usecases/unpair-player.ts";
 import type { ToPage } from "@lmq/protocol/to-page.ts";
 
 type Refusals<UseCase extends (...args: never[]) => Promise<{ readonly ok: boolean }>> = Extract<
@@ -30,12 +32,14 @@ export type Reason =
   | Refusals<typeof pairPlayer>
   | Refusals<typeof pauseRoom>
   | Refusals<typeof removeSong>
+  | Refusals<typeof replacePlayer>
   | Refusals<typeof resolveLink>
   | Refusals<typeof resumeRoom>
   | Refusals<typeof searchSongs>
   | Refusals<typeof setVolume>
   | Refusals<typeof skipSong>
   | Refusals<typeof startRoom>
+  | Refusals<typeof unpairPlayer>
   | Extract<ToPage, { type: "lookup-failed" }>["reason"]
   | "not-a-video-link" // answered by the cloud before the room's rules
   | "search-too-long" // found by the page, which must not send it
@@ -72,6 +76,7 @@ const words: Record<Reason, string> = {
   "room-ended": "The room has ended.",
   "search-again": "Search again, then add the song.",
   "service-full": "Every room is in use. Try again later, once another room has ended.",
+  "stale-confirmation": "Something has changed. Check it, then try again.",
   "stale-play": "That song is already over.",
   "start-failed": "The room could not be started. Try again.",
   "timed-out": "No answer from the speaker. Try again.",

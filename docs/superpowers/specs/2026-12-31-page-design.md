@@ -234,6 +234,8 @@ Asked for and approved by the Product Owner on 2027-01-01. It replaces the arran
 
 **5. Owner and invite**
 - Using another speaker and unpairing both ask first, and say that the open room ends.
+- Both are built before the QR code and before the player's installer, so that a new machine can take over. Decided by the Product Owner on 2027-01-01.
+- After **Continue**, the old speaker and the room stay until the new pairing code is right. **Keep the speaker I have** goes back. **(call)**
 - The QR code holds the invite link. It must scan from a laptop screen at arm's length.
 
 **The room must also tell pages** how many skip votes are needed, the result and totals of the last vote on this play, when the room closes if the speaker stays away, and whether auto queue is resting. Pages never work these out.
