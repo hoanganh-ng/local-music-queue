@@ -174,7 +174,7 @@ const codeForm = ({ id, label, hint, action, length, wrong, value = "", go }) =>
 
 function joinSide() {
   const isBack = ["back", "ready", "one", "offline", "fullup", "menu", "add"].includes(scene);
-  const back = isBack ? `<button class="back"><span><small>Back to your last room</small><b class="code">K7PX4M</b></span>${arrow}</button>` : "";
+  const back = isBack ? `<button class="back"><span><small>Back to your last room</small><b class="code" style="letter-spacing:0">IT</b></span>${arrow}</button>` : "";
   return `<section class="join">${sleeves}<h1>${isBack ? "Welcome back" : "Pick the music together"}</h1>
     <p class="lead">${isBack ? "Go straight back, or join another room." : "Enter the code on the big screen, or ask whoever has the speaker."}</p>${back}
     ${codeForm({ id: "room", label: isBack ? "Another room's code" : "Room code", hint: "ABC234", action: "Join", length: 6, go: "link", value: scene === "wrong" ? "K7PX4N" : "", wrong: scene === "wrong" ? "No open room has this code. Check it and try again." : "" })}</section>`;

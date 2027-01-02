@@ -69,6 +69,10 @@ test("the owner renames the room with the pencil, and everyone sees it", async (
   expect(roomName(page)).toBe("Room IT");
   socket.tell({ type: "room", view: roomView({ ...owner, name: "Kitchen" }) as never });
   await until(() => roomName(page) === "Room Kitchen");
+  // Home offers the way back by the new name.
+  expect(JSON.parse(localStorage.getItem("rooms") ?? "")).toEqual([
+    ["ABCDEF", "room-1", "Kitchen"],
+  ]);
 });
 
 test("a room without a name shows its code", async () => {

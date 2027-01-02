@@ -21,7 +21,7 @@ export function HomePage({ environment, open, refusal }: Props) {
   const speakers = account.phase === "signed-in" ? account.speakers : [];
   const last = rememberedRooms(environment.storage).last();
   // The speaker panel already offers the person's own open room.
-  const isOwnRoom = speakers.some((each) => each.room !== null && each.room.code === last);
+  const isOwnRoom = speakers.some((each) => each.room !== null && each.room.code === last?.code);
 
   return (
     <div class="home">
@@ -43,7 +43,7 @@ export function HomePage({ environment, open, refusal }: Props) {
       </header>
       <main>
         <JoinPanel
-          lastCode={isOwnRoom ? null : last}
+          last={isOwnRoom ? null : last}
           refusal={refusal}
           join={(code) => open({ code })}
         />

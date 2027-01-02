@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { CodeForm } from "./code-form.tsx";
 import { Icon } from "./icon.tsx";
+import type { LastRoom } from "./remembered-rooms.ts";
 import { Sleeves } from "./sleeves.tsx";
 import { wordsFor } from "./wording.ts";
 
@@ -8,13 +9,13 @@ import { wordsFor } from "./wording.ts";
 export type CodeRefusal = { readonly code: string; readonly reason: string };
 
 type Props = {
-  lastCode: string | null;
+  last: LastRoom | null;
   refusal: CodeRefusal | null;
   join: (code: string) => void;
 };
 
-export function JoinPanel({ lastCode, refusal, join }: Props) {
-  const isBack = lastCode !== null;
+export function JoinPanel({ last, refusal, join }: Props) {
+  const isBack = last !== null;
   const panel = useRef<HTMLElement>(null);
   // So that a screen reader reads the refused code and why. Only as Home opens.
   useLayoutEffect(() => {
@@ -32,10 +33,11 @@ export function JoinPanel({ lastCode, refusal, join }: Props) {
           ? "Go straight back, or join another room."
           : "Enter the room code, or ask whoever has the speaker."}
       </p>
-      {lastCode !== null && (
-        <button type="button" class="btn back" onClick={() => join(lastCode)}>
+      {last !== null && (
+        <button type="button" class="btn back" onClick={() => join(last.code)}>
           <span>
-            <small>Back to your last room</small> <b>{lastCode}</b>
+            <small>Back to your last room</small>{" "}
+            {last.name === null ? <b class="code">{last.code}</b> : <b dir="auto">{last.name}</b>}
           </span>
           <Icon name="arrow" />
         </button>

@@ -10,7 +10,7 @@ export type Scene = {
   /** Answers by request, such as "GET /api/me". Anything else is answered 404. */
   readonly cloud: Readonly<Record<string, readonly [status: number, body?: object]>>;
   /** Codes this browser remembers, each with its room. */
-  readonly remembered?: readonly (readonly [code: string, room: string])[];
+  readonly remembered?: readonly (readonly [code: string, room: string, name?: string])[];
   /** Typed into the field with this label, before pressing. */
   readonly typed?: readonly [label: string, text: string];
   /** Answers from the first request that changes something on, over those of `cloud`. */
@@ -59,7 +59,9 @@ const ownRoom = { isWaiting: false, room: { id: "room-1", code: "K7PX4M" } };
 const itOpen = { ...it, ...ownRoom };
 const two = signedIn([it, living]);
 const oneOpen = signedIn([itOpen, living]);
-const lastRoom = [["K7PX4M", "room-1"]] as const;
+const lastRoom = [["K7PX4M", "room-1", "IT"]] as const;
+const longLastRoom = [["K7PX4M", "room-1", "Phòng nghỉ tầng ba, cạnh cửa sổ lớn nhất"]] as const;
+const lastUnnamed = [["K7PX4M", "room-1"]] as const;
 const paired = { "POST /api/pair": [200, { pairing: "pairing-2" }] } as const;
 const listing = (...speakers: object[]) => ({ "GET /api/speakers": [200, { speakers }] }) as const;
 
@@ -229,6 +231,8 @@ const joined = joining(200, { room: "room-1" });
 export const scenes: readonly Scene[] = [
   { id: "signed-out", name: "Signed out", cloud: signedOut },
   { id: "coming-back", name: "Coming back", cloud: signedOut, remembered: lastRoom },
+  { id: "back-long", name: "Back to a long name", cloud: signedOut, remembered: longLastRoom },
+  { id: "back-code", name: "Back to no name", cloud: signedOut, remembered: lastUnnamed },
   ...homeScenes,
   {
     id: "wrong-code",
