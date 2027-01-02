@@ -571,6 +571,16 @@ test("with the speaker offline, nothing playing shows only its heading", async (
   expect(warning(page)).toContain("Check that its computer is on and connected. The room ends at");
 });
 
+test("songs that wait for an offline speaker say so", async () => {
+  const waiting = [song("Their Song", "Minh", "B1b2C3d4E_5")];
+  const { page, socket } = await room({ isSpeakerOnline: false, waiting });
+  expect(heading(page)).toBe("Waiting for the speaker");
+  show(socket, { isSpeakerOnline: false, waiting, pausedBecause: "owner" });
+  await until(() => heading(page) === "The music is paused");
+  show(socket, { waiting });
+  await until(() => heading(page) === "Pick a song");
+});
+
 test("the owner reads when the room ends, a guest does not", async () => {
   const endsAt = new Date(2027, 0, 2, 18, 40).getTime();
   const clock = { hour: "numeric", minute: "2-digit" } as const;
@@ -1463,11 +1473,23 @@ test("a kept song says so with its totals, and offers no other vote", async () =
   expect(offer(page)).toBeUndefined();
 });
 
-test("with too few guests the page says to ask the owner", async () => {
+test("with too few guests the vote is off, and says why to whoever reaches for it", async () => {
   const words = "Too few guests to vote. Ask the owner to skip.";
   const { page, socket } = await room({ current: first, voteBlocked: "too-few-guests" });
-  expect(one(page, ".now")?.textContent).toContain(words);
-  expect(offer(page)).toBeUndefined();
+  const button = offer(page);
+  expect(button?.getAttribute("aria-disabled")).toBe("true");
+  const note = one(page, `#${button?.getAttribute("aria-describedby")}`);
+  expect(note?.textContent).toBe(words);
+  expect(note?.classList.contains("is-asked")).toBe(false);
+  button?.click();
+  await until(() => note?.classList.contains("is-asked") === true);
+  expect(socket.actions).toEqual([]);
+  // The same button once a guest has come, so that it keeps the focus.
+  button?.focus();
+  show(socket, { current: first, actions: ["vote"] });
+  await until(() => offer(page)?.getAttribute("aria-disabled") === null);
+  expect(document.activeElement).toBe(offer(page) ?? null);
+  expect(page.text()).not.toContain(words);
   show(socket, { ...dj, current: first });
   await until(() => named(page, "Skip") !== undefined);
   expect(page.text()).not.toContain(words);

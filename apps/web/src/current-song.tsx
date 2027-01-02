@@ -112,10 +112,11 @@ function Haze({ current }: { current: PlayView }) {
 function NothingPlaying({ view, isConnected }: { view: RoomView; isConnected: boolean }) {
   const { pausedBecause } = view;
   const isReady = pausedBecause === null && view.isSpeakerOnline;
+  const isAwaited = !view.isSpeakerOnline && view.waiting.length > 0;
   return (
     <div class="first">
       {isReady && <Sleeves />}
-      <h1 tabIndex={-1}>{headings[pausedBecause ?? "none"]}</h1>
+      <h1 tabIndex={-1}>{headings[pausedBecause ?? (isAwaited ? "away" : "none")]}</h1>
       {pausedBecause !== null && <p>{whatResumeDoes(view)}</p>}
       {isReady && isConnected && <p>The speaker is ready. Whatever you add plays right away.</p>}
     </div>
@@ -124,6 +125,7 @@ function NothingPlaying({ view, isConnected }: { view: RoomView; isConnected: bo
 
 const headings = {
   none: "Pick a song",
+  away: "Waiting for the speaker",
   owner: "The music is paused",
   failures: "The music has stopped",
 };

@@ -146,6 +146,19 @@ button.side[aria-disabled="true"] {
   margin-left: var(--gap-8);
 }
 
+/* Its place is always kept, so that nothing moves when it shows. */
+.few {
+  justify-content: center;
+  margin-top: var(--gap-8);
+  text-align: center;
+  visibility: hidden;
+}
+
+.few.is-asked,
+.controls:has(> .opening:is(:hover, :focus-visible)) + .few {
+  visibility: visible;
+}
+
 /* The white field's ring, because the usual one is faint on the dark side. */
 .now h1:focus-visible,
 :is(.now, .voting) .side:focus-visible {

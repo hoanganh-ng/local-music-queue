@@ -1,5 +1,6 @@
 import type { VOTE_LENGTH_MS } from "@lmq/core/domain/limits.ts";
 import type { RoomView } from "@lmq/core/usecases/room-view.ts";
+import { useEffect, useId, useState } from "preact/hooks";
 import type { Environment } from "./environment.ts";
 import { Icon } from "./icon.tsx";
 import { onePress } from "./one-press.ts";
@@ -39,16 +40,45 @@ export function SkipVote(props: Props & { isVoteApart: boolean }) {
   const { current, vote, voteBlocked, actions } = view;
   if (current === null) return null;
   if (vote !== null) return isVoteApart ? null : <RunningVote {...props} />;
-  if (voteBlocked === "too-few-guests") return <p class="few">{wordsFor(voteBlocked)}</p>;
-  if (!actions.includes("vote") || voteBlocked !== null || view.kept !== null) return null;
+  const isTooFew = voteBlocked === "too-few-guests";
+  if (!isTooFew && (!actions.includes("vote") || voteBlocked !== null || view.kept !== null)) {
+    return null;
+  }
+  return <VoteOffer connection={connection} play={current.play} isTooFew={isTooFew} />;
+}
+
+type Offer = { connection: RoomConnection; play: string; isTooFew: boolean };
+
+/** With too few guests it is off, and only someone who reaches for it reads why. */
+function VoteOffer({ connection, play, isTooFew }: Offer) {
+  const noteId = useId();
+  // A touch screen has no mouse over the button to show the note, so a press does.
+  const [isAsked, setAsked] = useState(false);
+  useEffect(() => {
+    if (!isTooFew) setAsked(false);
+  }, [isTooFew]);
   const isAway = connection.state.status === "connecting";
-  const open = onePress(() => {
-    if (!isAway) connection.openVote(current.play);
+  const press = onePress(() => {
+    if (isTooFew) setAsked(true);
+    else if (!isAway) connection.openVote(play);
   });
   return (
-    <div class="controls is-only">
-      <OpeningButton icon="against" words="Vote to skip" isOff={isAway} {...open} />
-    </div>
+    <>
+      <div class="controls is-only">
+        <OpeningButton
+          icon="against"
+          words="Vote to skip"
+          isOff={isAway || isTooFew}
+          describedBy={isTooFew ? noteId : undefined}
+          {...press}
+        />
+      </div>
+      {isTooFew && (
+        <p id={noteId} class={isAsked ? "few is-asked" : "few"}>
+          {wordsFor("too-few-guests")}
+        </p>
+      )}
+    </>
   );
 }
 
