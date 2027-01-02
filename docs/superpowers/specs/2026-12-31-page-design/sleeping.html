@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mueue: sleeping rooms</title>
+<meta name="claude:search" content="Clickable drawings of a music app page where a speaker's room falls asleep and is woken again. Choose a state from the list at the top, or step through them, in a light or a dark look.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-20 -20 596 596' fill='%23006664'%3E%3Cpath d='M166 -2L314 12.8V446H166ZM312 12.6L540 35.4V137.4L312 114.6ZM312 184.6L554 208.8V310.8L312 286.6ZM312 356.6L540 379.4V481.4L312 458.6Z'/%3E%3Cellipse cx='152' cy='445' rx='152' ry='109' transform='rotate(-16 152 445)'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Nunito+Sans:wght@400;600;700&display=swap">
+<style>
+/* No song here, so the page wears the app's own colour: hue 195, as in an empty room. */
+:root{--h:195;--c:.07;--ink:#1b1b22;--soft:#53535f;--edge:#74747f;--on:#fff;--bad:#a3262a;--spring:cubic-bezier(.3,1.5,.5,1);
+ --bg:oklch(.975 calc(var(--c)*.14) var(--h));--card:oklch(.935 calc(var(--c)*.35) var(--h));
+ --next:oklch(.87 calc(var(--c)*.8) var(--h));--act:oklch(.42 calc(var(--c)*1.2) var(--h));--side:oklch(.34 var(--c) var(--h))}
+[data-mode=dark]{--ink:#f0f0f4;--soft:#b9b9c4;--edge:#8a8a97;--on:#15151a;--bad:#ffb4b0;
+ --bg:oklch(.17 calc(var(--c)*.22) var(--h));--card:oklch(.245 calc(var(--c)*.35) var(--h));
+ --next:oklch(.35 calc(var(--c)*.7) var(--h));--act:oklch(.85 calc(var(--c)*.9) var(--h))}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:17px/1.5 "Nunito Sans",system-ui,sans-serif}
+h1,h2,.code,.brand{font-family:"Bricolage Grotesque","Nunito Sans",system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.5}
+:focus-visible{outline:3px solid #5f86f0;outline-offset:3px}
+svg{width:24px;height:24px;flex:none}
+.line{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.top{display:flex;align-items:center;gap:12px;padding:12px 24px 8px 32px;min-height:76px}
+.brand{font-size:30px;line-height:1;margin-right:auto}
+.who{color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.page{flex:1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px;padding:0 12px 12px}
+.page>section{border-radius:36px;padding:44px 48px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.join{background:var(--side);color:#fff}
+.mine{background:var(--card)}
+.sleeves{position:relative;height:120px;margin-bottom:26px}
+.sleeves i{position:absolute;left:0;top:10px;width:160px;height:92px;border-radius:20px;background:oklch(.86 .09 195)}
+.sleeves i:nth-child(2){left:46px;background:oklch(.86 .09 75);transform:rotate(7deg)}
+.sleeves i:nth-child(3){left:96px;background:oklch(.86 .09 20);transform:rotate(-6deg)}
+h1{font-size:clamp(38px,4.6vw,64px);font-weight:800;line-height:1.03;letter-spacing:-.025em;text-wrap:balance}
+h2{font-size:clamp(28px,2.8vw,38px);font-weight:800;line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
+.lead{margin-top:10px;font-size:19px;max-width:32em}
+.join .lead{color:#eef6f6}
+.mine .lead{color:var(--soft)}
+form.codes{margin-top:28px;max-width:470px}
+label{display:block;font-weight:700;margin-bottom:8px}
+.pill{display:flex;align-items:center;background:#fff;color:#1b1b22;border-radius:38px;padding:7px}
+.pill input{flex:1;min-width:0;height:62px;border:0;background:transparent;outline:0;padding:0 8px 0 24px;font:800 32px "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.pill input::placeholder{color:#8b8b96;opacity:1;font-weight:600}
+.pill:focus-within{outline:3px solid #9fc0ff;outline-offset:3px}
+.mine .pill{border:2px solid var(--edge);padding:5px}
+.mine .pill input{font-size:26px;height:56px;letter-spacing:.08em}
+.pill.is-wrong{box-shadow:0 0 0 4px #ffb4b0}
+.mine .pill.is-wrong{border-color:var(--bad);box-shadow:none}
+.error{display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:700}
+.mine .error{color:var(--bad)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:32px;background:transparent;padding:0 22px;min-height:48px;font-weight:700;white-space:nowrap;transition:border-radius .25s var(--spring),transform .25s var(--spring),background .2s}
+.btn:hover:not(:disabled){background:color-mix(in srgb,currentColor 12%,transparent)}
+.btn:active:not(:disabled){border-radius:14px;transform:scale(.97)}
+.btn.main{background:var(--act);color:var(--on)}
+.btn.main:hover:not(:disabled){background:color-mix(in srgb,var(--act) 88%,var(--ink))}
+.pill .btn{min-height:62px;padding:0 30px;font-size:18px}
+.mine .pill .btn{min-height:56px;padding:0 24px}
+.join .pill .btn{background:oklch(.42 .084 195);color:#fff}
+.btn.huge{min-height:84px;border-radius:42px;padding:0 40px;font-size:23px;align-self:flex-start;margin-top:26px}
+.btn.line-btn{box-shadow:inset 0 0 0 2px var(--edge)}
+.google{background:#fff!important;color:#1f1f1f;box-shadow:inset 0 0 0 1px #747775;min-height:60px;font-size:18px;align-self:flex-start;margin-top:26px}
+.google:hover{background:#f3f6f6!important}
+.back{display:flex;align-items:center;gap:18px;width:100%;max-width:470px;text-align:left;margin-top:28px;border:0;background:#ffffff29;color:#fff;border-radius:28px;padding:16px 22px}
+.back:hover{background:#ffffff3b}
+.back span{flex:1;min-width:0}
+.back small{display:block;font-size:15px}
+.back .code{font-size:30px;font-weight:800;letter-spacing:.08em;line-height:1.1}
+.back+form{margin-top:20px}
+.state{display:flex;align-items:center;gap:10px;font-weight:700;margin-bottom:16px}
+.dot{width:14px;height:14px;border-radius:50%;background:oklch(.62 .15 150)}
+.dot.off{background:transparent;box-shadow:inset 0 0 0 3px var(--bad)}
+.links{display:flex;flex-wrap:wrap;gap:4px;margin:22px 0 0 -22px}
+.links .btn{color:var(--soft)}
+ol{list-style:none;padding:0;margin-top:20px;display:grid;gap:14px;counter-reset:n}
+ol li{counter-increment:n;display:grid;grid-template-columns:36px minmax(0,1fr);gap:14px;align-items:start}
+ol li::before{content:counter(n);width:36px;height:36px;border-radius:50%;background:var(--next);font-weight:700;display:grid;place-items:center}
+ol p{padding-top:5px}
+.notice{display:flex;align-items:center;gap:14px;background:var(--next);border-radius:26px;padding:16px 20px;margin-top:22px}
+.alone{grid-template-columns:minmax(0,1fr)}
+.alone .join{align-items:center;text-align:center}
+.alone .sleeves{width:256px}
+.alone .google{align-self:center}
+.small{font-size:16px;margin-top:18px;max-width:34em;color:#e3efef}
+dialog{margin:auto;border:0;border-radius:36px;padding:30px;background:var(--bg);color:var(--ink);width:min(460px,calc(100vw - 32px))}
+dialog::backdrop{background:#0009}
+dialog p{margin-top:10px}
+dialog form{display:flex;justify-content:flex-end;gap:8px;margin-top:24px;flex-wrap:wrap}
+.review{background:#22262b;color:#fff;padding:10px 20px;display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;font:14px/1.5 system-ui,sans-serif}
+.review button,.review select{background:#22262b;color:#fff;border:1px solid #6b737c;border-radius:6px;padding:7px 12px}
+.review button[aria-pressed=true]{background:#fff;color:#22262b}
+.review p{color:#c9ced4;flex:1;min-width:240px}
+@media(max-width:860px){
+ .page{grid-template-columns:minmax(0,1fr);padding:0 8px 8px;gap:8px}
+ .page>section{border-radius:30px;padding:30px 22px}
+ .page:not(.alone){align-content:start}
+ .top{padding:8px 12px 4px 20px;min-height:64px}
+ .page:not(.alone) .sleeves{display:none}
+ .pill .btn{padding:0 22px}.pill input{font-size:27px;padding-left:18px}
+ .mine .pill input{font-size:21px;letter-spacing:.05em}
+ .btn.huge{align-self:stretch}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.word{display:inline-block;white-space:nowrap;line-height:1;font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:800;letter-spacing:-.02em}
+/* drawn to the font's own measures: same height as the u, same stroke width, flat cuts */
+.word .n{width:.556em;height:.555em;vertical-align:-.013em;margin:0 .05em 0 .035em;fill:var(--note,var(--act));stroke:none;overflow:visible}
+.starting{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:28px}
+.starting .btn{margin:0}
+.cards{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:24px}
+.card{position:relative;display:flex;align-items:center;gap:8px;background:var(--bg);border-radius:30px;padding:16px 12px 16px 24px}
+.card .what{flex:1;min-width:0}
+.card b{display:block;font:800 26px/32px "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:-.01em;overflow-wrap:anywhere}
+.card .state{margin:4px 0 0;font-weight:600;font-size:16px;line-height:24px;color:var(--soft)}
+.card .go{min-height:60px;padding:0 28px;font-size:19px}
+.card .go.quiet{background:var(--next)}
+.round{width:48px;padding:0;flex:none}
+.card .menu{position:absolute;z-index:2;right:12px;top:calc(100% - 12px);background:var(--card);border-radius:24px;padding:8px;box-shadow:0 12px 24px #0004;display:grid}
+.card .menu .btn{justify-content:flex-start}
+.add{align-self:flex-start;margin:12px 0 0 -2px;color:var(--soft)}
+dialog label{width:100%;text-align:left}
+dialog input{margin-bottom:12px}
+dialog input{width:100%;height:60px;border:2px solid var(--edge);border-radius:30px;background:#fff;color:#1b1b22;padding:0 24px;font:700 22px "Bricolage Grotesque",system-ui,sans-serif}
+@media(max-width:860px){.card{padding:12px 8px 12px 18px}.card .go{padding:0 20px}}
+.card.tall{flex-wrap:wrap}
+.card .line-moon{width:18px;height:18px;margin:0 -1px 0 -2px}
+.ask{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 12px 4px 0;padding-top:12px;border-top:2px solid var(--card)}
+.ask p{flex:1 1 200px;min-width:0;font-weight:700;overflow-wrap:anywhere}
+.rest{--h:195}
+.rest .moon{width:84px;height:84px;color:oklch(.86 .09 75);margin-bottom:18px}
+.rest .go-row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:28px}
+.rest .go-row .btn{min-height:60px;padding:0 30px;font-size:19px}
+.rest .white{background:#fff;color:#1b1b22}
+.rest .white:hover:not(:disabled){background:#e9f3f3}
+.rest .asked{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 12px;background:#ffffff29;border-radius:28px;padding:16px 16px 16px 24px;margin-top:28px;max-width:560px}
+.rest .asked p{font-weight:700;font-size:19px;flex:1 1 220px;text-align:left}
+.rest .plain{color:#e3efef;margin-top:10px}
+.rest .lead+.lead{margin-top:4px}
+.step{font-weight:700}
+</style>
+</head>
+<body>
+<div class="review">
+  <label>State <select id="scene"></select></label>
+  <button id="next">Next state</button>
+  <button id="mode" aria-pressed="false">Dark</button>
+  <p id="why"></p>
+</div>
+<header class="top" id="top"></header>
+<main class="page" id="page"></main>
+<dialog id="box"></dialog>
+<script>
+// Robin owns the speakers IT and Living room. Minh works beside IT.
+const scenes = {
+  swap: ["1. Owner, Home: starting the other speaker", "Going home. The office room is no longer ended: it goes to sleep."],
+  home: ["1. Owner, Home: one sleeps, one plays", "Start on IT would continue the same room, and put Living room to sleep."],
+  mine: ["1. Owner, page of the sleeping room", "The same link as always. End room is the way to get an empty room and a new link."],
+  theirs: ["1. Someone else, first step", "How it looks until the second step, hosts, is built."],
+  stranger: ["1. Someone who was never in it", "New people join when it is awake."],
+  wake: ["2. Minh, page of the sleeping room", "Minh was in this room before, and can ask."],
+  wait: ["2. Minh has asked", "Minh tells Robin in their own chat. The page waits, and opens the room by itself."],
+  no: ["2. Minh got a no", "Asking again is one press."],
+  off: ["2. The speaker is off", "Nothing can play, so nothing is asked."],
+  asked: ["2. Owner, page of the sleeping room", "The request shows at once if Robin has this page open."],
+  request: ["2. Owner, Home: a request", "Robin comes back to Home and sees who asks."],
+  host: ["2. Owner, Home: Minh is the host", "Two rooms play at once, because two people run them."]
+};
+const arrow = '<svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+const dots = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+const plus = '<svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const sleeves = '<div class="sleeves" aria-hidden="true"><i></i><i></i><i></i></div>';
+const moon = kind => `<svg class="line ${kind}" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/></svg>`;
+const el = id => document.getElementById(id);
+let scene;
+
+const kept = "4 songs are kept until 4 February.";
+const rest = {
+  mine: [`<p class="lead">${kept}</p>`, `<button class="btn white" data-go="open">Start the room</button><button class="btn" data-ask="end">End room</button>`],
+  theirs: [`<p class="lead">${kept}</p><p class="lead">Ask Robin to start it.</p>`, ""],
+  stranger: [`<p class="lead">Try again when it is awake.</p>`, `<button class="btn white">Back to Home</button>`, "This room is sleeping"],
+  wake: [`<p class="lead">${kept}</p>`, `<button class="btn white" data-go="wait">Wake room</button>`],
+  wait: [`<p class="lead">Ask Robin to open Mueue and press <b>Allow</b>.</p><p class="plain">This page then opens the room. Your request lasts until 10:40.</p>`, `<button class="btn" data-go="wake">Cancel</button>`, "Waiting for Robin"],
+  no: [`<p class="lead">Robin said not now.</p>`, `<button class="btn white" data-go="wait">Ask again</button>`],
+  off: [`<p class="lead">Its speaker is not connected. Check that its computer is on and online.</p>`, `<button class="btn white" data-go="wake">Check again</button>`],
+  asked: [`<p class="lead">${kept}</p><div class="asked" role="status"><p>Minh wants to wake this room</p><button class="btn" data-go="mine">Not now</button><button class="btn white" data-go="host">Allow</button></div>`, `<button class="btn" data-go="open">Start the room</button><button class="btn" data-ask="end">End room</button>`]
+};
+const cards = {
+  swap: [["IT", "open"], ["Living room", "ready", true]],
+  home: [["IT", "sleeping", true], ["Living room", "open"]],
+  request: [["IT", "sleeping", true, true], ["Living room", "open"]],
+  host: [["IT", "hosted"], ["Living room", "open"]],
+  open: [["IT", "open"], ["Living room", "sleeping", true]]
+};
+function card(name, now, isQuiet, isAsked) {
+  const isOpen = now === "open" || now === "hosted";
+  const words = { ready: "Ready", open: "Room open", sleeping: "Sleeping", hosted: "Room open, hosted by Minh" };
+  const sign = now === "sleeping" ? moon("line-moon") : '<span class="dot"></span>';
+  return `<div class="card ${isAsked ? "tall" : ""}"><div class="what"><b>${name}</b><p class="state">${sign}${words[now]}</p></div>
+    ${isOpen ? `<button class="btn main go">Open${arrow}</button>` : `<button class="btn go ${isQuiet ? "quiet" : "main"}" data-start="${name}">Start</button>`}
+    <button class="btn round" aria-label="More for ${name}" title="More">${dots}</button>
+    ${isAsked ? `<div class="ask"><p>Minh wants to wake this room</p><button class="btn" data-go="home">Not now</button><button class="btn main" data-go="host">Allow</button></div>` : ""}</div>`;
+}
+const home = () => `<section class="join">${sleeves}<h1>Pick the music together</h1><p class="lead">Enter the room code, or ask whoever has the speaker.</p>
+    <form class="codes"><label for="room">Room code</label><div class="pill"><input id="room" autocomplete="off" maxlength="7" placeholder="ABC234"><button class="btn main">Join</button></div></form></section>
+  <section class="mine"><h2>Your speakers</h2><p class="lead">You run one room at a time.</p><div class="cards">${cards[scene].map(each => card(...each)).join("")}</div><button class="btn add">${plus}Add a speaker</button></section>`;
+function draw() {
+  const isHome = scene in cards, who = ["theirs", "stranger", "wake", "wait", "no", "off"].includes(scene) ? "Minh" : "Robin";
+  el("top").innerHTML = `<span class="brand"><span class="word" role="img" aria-label="Mueue">Mu<svg class="n" viewBox="0 0 556 555" aria-hidden="true"><path d="M166 -2L314 12.8V446H166ZM312 12.6L540 35.4V137.4L312 114.6ZM312 184.6L554 208.8V310.8L312 286.6ZM312 356.6L540 379.4V481.4L312 458.6Z"/><ellipse cx="152" cy="445" rx="152" ry="109" transform="rotate(-16 152 445)"/></svg>ue</span></span><span class="who">Signed in as ${who}</span><button class="btn">Sign out</button>`;
+  el("page").classList.toggle("alone", !isHome);
+  if (isHome) el("page").innerHTML = home();
+  else {
+    const [text, buttons, title = "IT is sleeping"] = rest[scene];
+    el("page").innerHTML = `<section class="join rest">${moon("moon")}<h1>${title}</h1>${text}${buttons ? `<div class="go-row">${buttons}</div>` : ""}</section>`;
+  }
+  if (scene in scenes) { el("scene").value = scene; el("why").textContent = scenes[scene][1]; }
+}
+const questions = {
+  swap: ["Start Living room?", "The room at IT goes to sleep. Its songs are kept.", "Start Living room", "home"],
+  back: ["Start IT?", "The room at Living room goes to sleep. Its songs are kept.", "Start IT", "open"],
+  end: ["End this room?", "Its songs, its activity and its link are gone for good. The next start makes an empty room with a new link.", "End room", "swap"]
+};
+function ask(which) {
+  const [title, text, action, to] = questions[which];
+  el("box").innerHTML = `<h2>${title}</h2><p>${text}</p><form method="dialog"><button class="btn">Cancel</button><button class="btn main" data-go="${to}">${action}</button></form>`;
+  el("box").showModal();
+}
+const enter = to => { const from = scene; scene = to; el("box").close(); draw(); if (to === "swap" && from !== "mine") ask("swap"); };
+document.addEventListener("click", event => {
+  const go = event.target.closest("button[data-go]"), asked = event.target.closest("[data-ask]"), start = event.target.closest("[data-start]");
+  if (go) enter(go.dataset.go);
+  if (asked) ask(asked.dataset.ask);
+  if (start) ask(start.dataset.start === "IT" ? "back" : "swap");
+});
+document.addEventListener("submit", event => { if (event.target.method !== "dialog") event.preventDefault(); });
+const names = Object.keys(scenes);
+el("scene").innerHTML = names.map(n => `<option value="${n}">${scenes[n][0]}</option>`).join("");
+el("scene").addEventListener("change", event => enter(event.target.value));
+el("next").addEventListener("click", () => enter(names[(names.indexOf(scene) + 1) % names.length]));
+const dark = on => { document.documentElement.dataset.mode = on ? "dark" : "light"; el("mode").setAttribute("aria-pressed", on); };
+el("mode").addEventListener("click", () => dark(document.documentElement.dataset.mode !== "dark"));
+const q = new URLSearchParams(location.search);
+dark(q.has("dark"));
+enter(q.get("s") || "home");
+</script>
+</body>
+</html>
