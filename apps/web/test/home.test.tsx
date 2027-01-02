@@ -89,6 +89,14 @@ test("coming back takes one press", async () => {
   expect(page.requests).not.toContain("POST /api/join");
 });
 
+test("the last room is called by its name, if it has one", async () => {
+  localStorage.setItem("rooms", JSON.stringify([["ABCDEF", "old-room", "IT"]]));
+  const page = tab("/", signedOut);
+  expect(page.text()).not.toContain("ABCDEF");
+  await page.click("Back to your last room IT");
+  expect((await page.socket()).room).toBe("old-room");
+});
+
 test("an owner's open room is offered with its code, not twice", async () => {
   localStorage.setItem("rooms", JSON.stringify([["ABCDEF", "room-1"]]));
   const page = tab("/", { "GET /api/speakers": lists(itOpen) });

@@ -3,13 +3,16 @@ import * as v from "valibot";
 
 const key = "rooms";
 const kept = 20;
-const saved = v.array(v.tuple([v.string(), v.string()]));
+// Code, room and the name it had. A room without a name, or saved before names, has only two.
+const saved = v.array(v.tupleWithRest([v.string(), v.string()], v.string()));
+
+export type LastRoom = { readonly code: string; readonly name: string | null };
 
 export type RememberedRooms = {
   get(code: string): string | null;
-  /** The code opened most recently. */
-  last(): string | null;
-  remember(code: string, room: string): void;
+  /** The one opened most recently. */
+  last(): LastRoom | null;
+  remember(code: string, room: string, name: string | null): void;
   forget(code: string): void;
   /** For a room whose code is not known. */
   forgetRoom(room: string): void;
@@ -22,7 +25,7 @@ export function rememberedRooms(storage: Storage): RememberedRooms {
   const plain = (code: string) => code.replace(/[\s-]/g, "").toUpperCase();
   const read = () => parseMessage(saved, storage.getItem(key) ?? "[]") ?? [];
   const without = (code: string) => read().filter(([other]) => other !== plain(code));
-  const write = (rooms: readonly (readonly [string, string])[]) => {
+  const write = (rooms: v.InferOutput<typeof saved>) => {
     try {
       storage.setItem(key, JSON.stringify(rooms));
     } catch {
@@ -31,9 +34,15 @@ export function rememberedRooms(storage: Storage): RememberedRooms {
   };
   return {
     get: (code) => read().find(([other]) => other === plain(code))?.[1] ?? null,
-    last: () => read()[0]?.[0] ?? null,
-    remember: (code, room) =>
-      write([[plain(code), room] as const, ...without(code)].slice(0, kept)),
+    last: () => {
+      const [newest] = read();
+      return newest === undefined ? null : { code: newest[0], name: newest[2] ?? null };
+    },
+    remember: (code, room, name) => {
+      const newest: [string, string, ...string[]] = [plain(code), room];
+      if (name !== null) newest.push(name);
+      write([newest, ...without(code)].slice(0, kept));
+    },
     forget: (code) => write(without(code)),
     forgetRoom: (room) => write(read().filter(([, other]) => other !== room)),
     clear: () => storage.removeItem(key),
