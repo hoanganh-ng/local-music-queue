@@ -10,8 +10,8 @@ export const FAILURES_BEFORE_PAUSE = 3;
 export const RECENT_SONGS_AVOIDED = 50;
 export const AUTO_PICK_MAX_SECONDS = 600;
 export const AUTO_QUEUE_IDLE_MS = 10_800_000;
-export const ROOM_INACTIVE_MS = 43_200_000;
-export const PLAYER_AWAY_MS = 14_400_000;
+export const ROOM_INACTIVE_MS = 259_200_000; // 3 days, so a room outlives a weekend
+export const PLAYER_AWAY_MS = 259_200_000;
 export const PAIRING_CODE_LIFETIME_MS = 600_000;
 
 export const SEED_POOL = 5;

@@ -1,7 +1,7 @@
 import type { RoomView } from "@lmq/core/usecases/room-view.ts";
 import { Icon } from "./icon.tsx";
 import type { RoomState } from "./room-connection.ts";
-import { timeOfDay } from "./time-of-day.ts";
+import { dayAndTime } from "./time-of-day.ts";
 
 /** One warning at a time, the one that explains the others first. */
 export function RoomWarnings({ status, view }: { status: RoomState["status"]; view: RoomView }) {
@@ -52,5 +52,5 @@ function ownerAdvice(endsAt: RoomView["endsAt"]) {
   const check = "Check that its computer is on and connected.";
   // The room sends a time whenever the speaker is away; the type alone cannot say so.
   if (endsAt === null) return check;
-  return `${check} The room ends at ${timeOfDay(endsAt)} if it stays away.`;
+  return `${check} The room ends ${dayAndTime(endsAt, Date.now())} if it stays away.`;
 }

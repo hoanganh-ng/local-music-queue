@@ -92,7 +92,7 @@ test("an evening plays through, with the room unloaded before every step", () =>
   now += MINUTE;
   step(() => room.reportEnded(playId("x")));
 
-  now += 12 * HOUR;
+  now += 72 * HOUR;
   step();
 
   expect(startedTitles(log)).toEqual(["a1", "a2", "b1", "x"]);
