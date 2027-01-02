@@ -13,14 +13,24 @@ const ring = /^(?:inset )?0 0 0 \d+px var\(--[a-z-]+\)$/;
 const height = /^var\(--shadow-(?:card|menu|dialog)\)$/;
 
 function otherShadows(css: string): string[] {
-  const found = css.replace(comments, "").matchAll(/(?:box-shadow|drop-shadow)\s*[:(]([^;}]*)/gi);
+  const found = css
+    .replace(comments, "")
+    .matchAll(/(?:box-shadow|text-shadow|drop-shadow|--shadow-[a-z]+)\s*[:(]([^;}]*)/gi);
   return [...found]
     .map(([, value = ""]) => value.trim())
     .filter((value) => value !== "none" && !ring.test(value) && !height.test(value));
 }
 
 test("every shadow is one of the three heights", () => {
-  expect(Object.values(sheets).flatMap(otherShadows)).toEqual([]);
+  // The theme sets the three, which the next test reads. Nothing else may set them again.
+  const all = Object.entries(sheets).map(([file, css]) =>
+    file.endsWith("/theme.css")
+      ? css.replace(/--shadow-(?:card|menu|dialog): 0 \d+px \d+px light-dark[^;]*;/g, "")
+      : css,
+  );
+  expect(all.flatMap(otherShadows)).toEqual([]);
+  expect(otherShadows("a { text-shadow: 0 1px 2px #000; }")).toHaveLength(1);
+  expect(otherShadows("a { --shadow-card: 0 -4px 8px #000; }")).toHaveLength(1);
   expect(otherShadows("a { box-shadow: 0 2px 14px var(--shade); }")).toHaveLength(1);
   expect(otherShadows("a { box-shadow: 0 0 9px 4px var(--side) }")).toHaveLength(1);
   expect(otherShadows("a { filter: drop-shadow(0 4px 8px #000); }")).toHaveLength(1);

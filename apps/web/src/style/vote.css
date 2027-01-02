@@ -141,21 +141,20 @@ button.side[aria-disabled="true"] {
   font-weight: 700;
 }
 
-.icon.is-hand {
+.icon.is-skip-note {
   width: 36px;
   height: 28px;
   /* The bar leaves its box when it is pushed. */
   overflow: visible;
-  fill: none;
-  stroke-linecap: round;
+  fill: currentColor;
 }
 
-.controls .opening .icon.is-hand {
-  /* Off the scale: centres the hand in the round of 64. */
+.controls .opening .icon.is-skip-note {
+  /* Off the scale: centres the note in the round of 64. */
   margin-inline: 14px;
 }
 
-/* Reached for, the hand draws back and pushes the bar. */
+/* Reached for, the note draws back and pushes the bar. */
 .opening:is(:hover, :focus-visible):not([aria-disabled="true"]) .pushes {
   animation: push 0.9s cubic-bezier(0.3, 0, 0.2, 1);
 }
@@ -166,11 +165,11 @@ button.side[aria-disabled="true"] {
 
 @keyframes push {
   30% {
-    transform: translateX(-10px);
+    transform: translateX(-66px);
   }
 
   55% {
-    transform: translateX(6px);
+    transform: translateX(50px);
   }
 }
 
@@ -180,8 +179,13 @@ button.side[aria-disabled="true"] {
   }
 
   62% {
-    transform: translateX(7px);
+    transform: translateX(48px);
   }
+}
+
+/* Off, but there to be read by someone who reaches for it. */
+.controls .opening[aria-describedby][aria-disabled="true"] {
+  opacity: 0.75;
 }
 
 /* Its place is always kept, so that nothing moves when it shows. */
@@ -307,8 +311,8 @@ button.side[aria-disabled="true"] {
 
 /* On a phone the vote is a row of its own, between what scrolls and the field. */
 @media (max-width: 860px) {
-  .controls .opening .icon.is-hand {
-    /* Off the scale: centres the hand in the round of 56. */
+  .controls .opening .icon.is-skip-note {
+    /* Off the scale: centres the note in the round of 56. */
     margin-inline: 10px;
   }
 

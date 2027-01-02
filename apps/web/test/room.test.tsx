@@ -571,6 +571,14 @@ test("with the speaker offline, nothing playing shows only its heading", async (
   expect(warning(page)).toContain("Check that its computer is on and connected. The room ends at");
 });
 
+test("with the speaker offline, only a song that plays may keep playing", async () => {
+  const { page, socket } = await room({ isSpeakerOnline: false, current: play() });
+  expect(warning(page)).toContain("This song may keep playing. You can add songs again");
+  show(socket, { isSpeakerOnline: false });
+  await until(() => !warning(page).includes("may keep playing"));
+  expect(warning(page)).toContain("You can add songs again once the speaker is back.");
+});
+
 test("songs that wait for an offline speaker say so", async () => {
   const waiting = [song("Their Song", "Minh", "B1b2C3d4E_5")];
   const { page, socket } = await room({ isSpeakerOnline: false, waiting });
@@ -1482,6 +1490,9 @@ test("with too few guests the vote is off, and says why to whoever reaches for i
   button?.click();
   await until(() => note?.classList.contains("is-asked") === true);
   expect(socket.actions).toEqual([]);
+  // A press elsewhere puts the note away again.
+  one(page, "h1")?.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  await until(() => note?.classList.contains("is-asked") === false);
   // The same button once a guest has come, so that it keeps the focus.
   button?.focus();
   show(socket, { current: first, actions: ["vote"] });
@@ -2666,12 +2677,16 @@ test("the record stays upright where motion is reduced", async () => {
     return box(0, this.matches(".slot") ? 100 : 0, 52);
   });
   const { page, socket } = await room();
-  expect(record(page)?.style.transform).toMatch(/^translateX\(100px\) rotate\([1-9]/);
+  const disc = one(page, ".record .disc") as HTMLElement;
+  // The record itself never turns, so its shadow falls straight down.
+  expect(record(page)?.style.transform).toBe("translateX(100px)");
+  expect(disc.style.transform).toMatch(/^rotate\([1-9]/);
   const animate = vi.spyOn(HTMLElement.prototype, "animate");
   vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true } as MediaQueryList);
   activityTab(page).click();
   await until(() => shownTabs(page).open[0] === "activity");
-  expect(record(page)?.style.transform).toBe("translateX(100px) rotate(0deg)");
+  expect(record(page)?.style.transform).toBe("translateX(100px)");
+  expect(disc.style.transform).toBe("rotate(0deg)");
   expect(animate).not.toHaveBeenCalled();
   socket.drop();
 });

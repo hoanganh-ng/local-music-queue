@@ -27,9 +27,13 @@
   justify-self: start;
 }
 
+/* Its icon stays in the middle while the words open beside it. */
 .controls.is-only > .opening {
-  grid-column: 2;
-  justify-self: center;
+  --half: 32px;
+  grid-column: 1 / -1;
+  justify-self: start;
+  /* Off the scale: half the round button before the middle. */
+  margin-left: calc(50% - var(--half));
 }
 
 .controls .btn {
@@ -132,6 +136,10 @@
   .controls .btn {
     min-width: 56px;
     min-height: 56px;
+  }
+
+  .controls.is-only > .opening {
+    --half: 28px;
   }
 
   .controls .btn.big {

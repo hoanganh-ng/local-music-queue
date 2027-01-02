@@ -94,7 +94,7 @@ Rings and outlines are not shadows, and are exempt.
 | The **Skip** and **Keep** votes, answers in dialogs, everything on Home | Icon and words, or words |
 
 - An icon stands alone only if it is widely known, or if pressing it opens something that explains itself. Touch screens have no hover, so nothing may depend on it.
-- **Vote to skip** is a hand that points at a bar, so that the hand itself makes the skip sign. It pushes the bar when someone reaches for the button. The Product Owner chose it on 2027-01-02 from drawings, in place of a thumb down. It is never the owner's skip icon: that one promises an immediate skip.
+- **Vote to skip** is the note of the Mueue logo in front of a bar, so that together they make a skip sign. The note pushes the bar when someone reaches for the button. Chosen by the Product Owner on 2027-01-02, in place of a thumb down. It is never the owner's skip icon: that one promises an immediate skip.
 - In the vote, the two sides say **Skip** and **Keep** in words, without icons, under the question "Skip this song?". Icons there confused the Product Owner.
 - Auto queue is the sign for "endless", two joined loops, wherever it appears. **(call)**
 - Every icon-only button has a spoken name, and its name as a tooltip unless it opens to show it. When one opens, nothing moves under the mouse.
@@ -202,7 +202,7 @@ The room rules for all of these exist. What is missing is their messages, their 
 - While a vote runs, the current song shrinks and the vote takes its place: 30 seconds counting down, and two blocks, **Skip** and **Keep**, that grow with their votes. The person's own choice is marked with a tick and a border, and can be changed.
 - Casting a vote does not close the results panel. On phones the vote stays at the bottom of the screen.
 - The owner sees the vote without voting, and has **Skip now**.
-- After a vote that kept the song, the page says so with the totals. With too few guests, **Vote to skip** is off. A note says to ask the owner, but only to someone who reaches for the button: with the mouse over it, with the keyboard's focus on it, or by pressing it. Its place is kept, so nothing moves.
+- After a vote that kept the song, the page says so with the totals. With too few guests, **Vote to skip** is off. A note says to ask the owner, but only to someone who reaches for the button: with the mouse over it, with the keyboard's focus on it, or by pressing it. Its place is kept, so nothing moves when it shows.
 - A vote can also be started while the music is paused, as the room's rules already allow. **(call)**
 - The volume is sent when the slider is let go, not while it moves. **(call)**
 - A skip while the music is paused leaves it paused, as the room's rules say: the next song waits. The page then says "The music is paused" and offers the owner **Resume**. In the mockup, a skip also resumes; this text wins. **(call)**

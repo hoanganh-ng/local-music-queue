@@ -13,7 +13,7 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/remind-after-merge.mjs\"",
-            "timeout": 30
+            "timeout": 15
           }
         ]
       }

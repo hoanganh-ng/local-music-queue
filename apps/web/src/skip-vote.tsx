@@ -1,6 +1,6 @@
 import type { VOTE_LENGTH_MS } from "@lmq/core/domain/limits.ts";
 import type { RoomView } from "@lmq/core/usecases/room-view.ts";
-import { useEffect, useId, useState } from "preact/hooks";
+import { useId, useLayoutEffect, useState } from "preact/hooks";
 import type { Environment } from "./environment.ts";
 import { Icon } from "./icon.tsx";
 import { onePress } from "./one-press.ts";
@@ -44,7 +44,9 @@ export function SkipVote(props: Props & { isVoteApart: boolean }) {
   if (!isTooFew && (!actions.includes("vote") || voteBlocked !== null || view.kept !== null)) {
     return null;
   }
-  return <VoteOffer connection={connection} play={current.play} isTooFew={isTooFew} />;
+  return (
+    <VoteOffer key={current.play} connection={connection} play={current.play} isTooFew={isTooFew} />
+  );
 }
 
 type Offer = { connection: RoomConnection; play: string; isTooFew: boolean };
@@ -52,11 +54,18 @@ type Offer = { connection: RoomConnection; play: string; isTooFew: boolean };
 /** With too few guests it is off, and only someone who reaches for it reads why. */
 function VoteOffer({ connection, play, isTooFew }: Offer) {
   const noteId = useId();
-  // A touch screen has no mouse over the button to show the note, so a press does.
+  // A touch screen has no mouse over the button to show the note, so a press does, until the next
+  // press anywhere or until the focus moves on.
   const [isAsked, setAsked] = useState(false);
-  useEffect(() => {
-    if (!isTooFew) setAsked(false);
-  }, [isTooFew]);
+  useLayoutEffect(() => {
+    if (!isAsked) return;
+    const forget = () => setAsked(false);
+    const events = ["pointerdown", "focusout"] as const;
+    for (const each of events) document.addEventListener(each, forget);
+    return () => {
+      for (const each of events) document.removeEventListener(each, forget);
+    };
+  }, [isAsked]);
   const isAway = connection.state.status === "connecting";
   const press = onePress(() => {
     if (isTooFew) setAsked(true);
@@ -66,7 +75,7 @@ function VoteOffer({ connection, play, isTooFew }: Offer) {
     <>
       <div class="controls is-only">
         <OpeningButton
-          icon="hand"
+          icon="skip-note"
           words="Vote to skip"
           isOff={isAway || isTooFew}
           describedBy={isTooFew ? noteId : undefined}

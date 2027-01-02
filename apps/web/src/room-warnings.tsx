@@ -29,9 +29,7 @@ function warningFor(status: RoomState["status"], view: RoomView) {
   if (!view.isSpeakerOnline) {
     return [
       "The speaker is offline",
-      isOwner
-        ? ownerAdvice(view.endsAt)
-        : "This song may keep playing. You can add songs again once the speaker is back.",
+      isOwner ? ownerAdvice(view.endsAt) : guestAdvice(view),
     ] as const;
   }
   if (view.pausedBecause === "failures") {
@@ -43,6 +41,11 @@ function warningFor(status: RoomState["status"], view: RoomView) {
     ] as const;
   }
   return null;
+}
+
+function guestAdvice({ current }: RoomView) {
+  const back = "You can add songs again once the speaker is back.";
+  return current === null ? back : `This song may keep playing. ${back}`;
 }
 
 function ownerAdvice(endsAt: RoomView["endsAt"]) {

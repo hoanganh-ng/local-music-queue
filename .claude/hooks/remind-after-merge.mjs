@@ -6,10 +6,11 @@ import { readFileSync } from "node:fs";
 
 const mayBringAMerge = /\bgh\s+pr\s+merge\b|\bgit\s+(?:-C\s+\S+\s+)?pull\b/;
 const keep = new Set(["main", "dev"]);
+const isCommit = /^[0-9a-f]{40}$/;
 const justMergedMs = 15 * 60 * 1000;
 
 function run(command, args) {
-  const options = { encoding: "utf8", maxBuffer: 2 ** 26, stdio: ["ignore", "pipe", "ignore"] };
+  const options = { encoding: "utf8", maxBuffer: 2 ** 26, timeout: 8000, stdio: ["ignore", "pipe", "ignore"] };
   return execFileSync(command, args, options);
 }
 
@@ -25,16 +26,19 @@ function branches(text) {
 function worktrees() {
   // The first one is the main folder, which stays.
   const [, ...others] = run("git", ["worktree", "list", "--porcelain"]).trim().split("\n\n");
-  return others.map((block) => ({
-    tip: /^HEAD (.+)$/m.exec(block)?.[1],
-    name: /^worktree (.+)$/m.exec(block)?.[1],
-  }));
+  return others
+    .filter((block) => !keep.has(/^branch refs\/heads\/(.+)$/m.exec(block)?.[1]))
+    .map((block) => ({
+      tip: /^HEAD (.+)$/m.exec(block)?.[1],
+      name: /^worktree (.+)$/m.exec(block)?.[1],
+    }));
 }
 
 function mergedPullRequests() {
   const fields = "number,title,body,headRefName,headRefOid,mergedAt";
   const args = ["pr", "list", "--state", "merged", "--limit", "200", "--json", fields];
-  return JSON.parse(run("gh", args)).sort((a, b) => b.mergedAt.localeCompare(a.mergedAt));
+  const all = JSON.parse(run("gh", args)).filter(({ headRefOid }) => isCommit.test(headRefOid));
+  return all.sort((a, b) => b.mergedAt.localeCompare(a.mergedAt));
 }
 
 // Squash merging leaves no trace of the branch in dev, so `git branch --merged` misses it.
@@ -52,15 +56,16 @@ function issueLines(latest) {
   const numbers = open.map(({ number }) => `#${number}`);
   const hits = numbers.filter((number) => named.has(number));
   return [
-    `- Issues: close or update the ones pull request #${latest.number} finished or changed. Open now: ${numbers.join(", ")}.` +
+    `- Issues: close or update the ones that pull request #${latest.number} finished or changed. Open now: ${numbers.join(", ")}.` +
       (hits.length > 0 ? ` It names ${hits.join(", ")}.` : "") +
-      ' GitHub does not do this by itself: "Closes #1" only works for merges into the default branch, and we merge into dev.',
+      " GitHub closes an issue by itself only if the pull request says so, as in \"Closes #1\".",
   ];
 }
 
-function reminder() {
+function reminder(command) {
   const merged = mergedPullRequests();
-  const [latest] = merged;
+  const named = Number(/\bgh\s+pr\s+merge\s+(\d+)/.exec(command)?.[1]);
+  const latest = merged.find(({ number }) => number === named) ?? merged[0];
   if (!latest) return undefined;
 
   const done = commitsIn(merged);
@@ -98,7 +103,7 @@ try {
   const { cwd, tool_input: input } = JSON.parse(readFileSync(0, "utf8"));
   if (mayBringAMerge.test(input.command)) {
     process.chdir(cwd);
-    const text = reminder();
+    const text = reminder(input.command);
     if (text) {
       console.log(
         JSON.stringify({
