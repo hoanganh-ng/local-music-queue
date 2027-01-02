@@ -68,7 +68,6 @@ label{display:block;font-weight:700;margin-bottom:8px}
 .back span{flex:1;min-width:0}
 .back small{display:block;font-size:15px}
 .back .code{font-size:30px;font-weight:800;letter-spacing:.08em;line-height:1.1}
-.back .named{letter-spacing:0}
 .back+form{margin-top:20px}
 .state{display:flex;align-items:center;gap:10px;font-weight:700;margin-bottom:16px}
 .dot{width:14px;height:14px;border-radius:50%;background:oklch(.62 .15 150)}
@@ -149,10 +148,10 @@ const scenes = {
   one: ["One speaker", "The same card as with several, so nothing moves when a second one comes."],
   ready: ["Two speakers, nothing playing", "Both stay paired. Start the one where you are."],
   open: ["Two speakers, one playing", "Open is the big one. Start on the other asks first."],
-  swap: ["Starting the other one", "One speaker plays at a time, so the open room ends. This is said before."],
+  swap: ["Starting the other one", "One room is open at a time, so this one ends. This is said before."],
   menu: ["The three dots", "Rename and unpair belong to one speaker, so they are on its card."],
   offline: ["A speaker is away", "Only its own Start is off. The others can be used."],
-  noname: ["A speaker without a name", "It is called New speaker here, and its room shows the code, as today."],
+  noname: ["A speaker without a name", "It is called Speaker here, and its room shows the code, as today."],
   add: ["Adding a speaker", "The same steps as the first time. Nothing ends while adding."],
   fullup: ["Service full", "20 rooms are open. Trying again later is all anyone can do."]
 };
@@ -175,7 +174,7 @@ const codeForm = ({ id, label, hint, action, length, wrong, value = "", go }) =>
 
 function joinSide() {
   const isBack = ["back", "ready", "one", "offline", "fullup", "menu", "add"].includes(scene);
-  const back = isBack ? `<button class="back"><span><small>Back to your last room</small><b class="code named">IT</b></span>${arrow}</button>` : "";
+  const back = isBack ? `<button class="back"><span><small>Back to your last room</small><b class="code">K7PX4M</b></span>${arrow}</button>` : "";
   return `<section class="join">${sleeves}<h1>${isBack ? "Welcome back" : "Pick the music together"}</h1>
     <p class="lead">${isBack ? "Go straight back, or join another room." : "Enter the code on the big screen, or ask whoever has the speaker."}</p>${back}
     ${codeForm({ id: "room", label: isBack ? "Another room's code" : "Room code", hint: "ABC234", action: "Join", length: 6, go: "link", value: scene === "wrong" ? "K7PX4N" : "", wrong: scene === "wrong" ? "No open room has this code. Check it and try again." : "" })}</section>`;
@@ -189,16 +188,16 @@ function speakerSide() {
   if (scene === "add") return `<h2>Add a speaker</h2><ol><li><p>Install the player on the Linux computer beside that speaker.</p></li><li><p>It shows a pairing code. Later, <b>mueue status</b> shows it again.</p></li><li><p>Enter that code here.</p></li></ol>
     ${codeForm({ id: "pairing", label: "Pairing code", hint: "ABCD2345", action: "Pair", length: 8, go: "naming" })}<div class="links"><button class="btn" data-go="ready">Cancel</button></div>`;
   const words = { ready: "Ready", open: "Room open", away: "Not connected" };
-  const card = (name, now, hasOther) => `<div class="card"><div class="what"><b>${name ?? "New speaker"}</b><p class="state"><span class="dot ${now === "away" ? "off" : ""}"></span>${now === "open" && !name ? 'Room K7PX4M' : words[now]}</p></div>
+  const card = (name, now, hasOther) => `<div class="card"><div class="what"><b>${name ?? "Speaker"}</b><p class="state"><span class="dot ${now === "away" ? "off" : ""}"></span>${now === "open" && !name ? 'Room K7PX4M' : words[now]}</p></div>
     ${now === "open" ? `<button class="btn main go">Open${arrow}</button>` : `<button class="btn go ${hasOther ? "quiet" : "main"}" ${now === "away" ? "disabled" : ""} data-start="${name ?? ""}">Start</button>`}
-    <button class="btn round" aria-label="More for ${name ?? "New speaker"}" title="More">${dots}</button>
+    <button class="btn round" aria-label="More for ${name ?? "Speaker"}" title="More">${dots}</button>
     ${scene === "menu" && name === "IT" ? `<div class="menu"><button class="btn" data-ask="name">${pencil}Rename</button><button class="btn" data-ask="unpair">${unlink}Unpair</button></div>` : ""}</div>`;
   const cards = {
     naming: [[null, "ready"]], one: [["IT", "ready"]], noname: [[null, "open"]],
     open: [["IT", "open"], ["Living room", "ready", true]], swap: [["IT", "open"], ["Living room", "ready", true]],
     offline: [["IT", "away"], ["Living room", "ready"]]
   }[scene] ?? [["IT", "ready"], ["Living room", "ready"]];
-  return `<h2>Your speaker${cards.length > 1 ? "s" : ""}</h2><p class="lead">${cards.length > 1 ? "One plays at a time." : "Start a room, and people around you add songs."}</p>
+  return `<h2>Your speaker${cards.length > 1 ? "s" : ""}</h2><p class="lead">${cards.length > 1 ? "One room open at a time." : "Start a room, and people around you add songs."}</p>
     <div class="cards">${cards.map(each => card(...each)).join("")}</div>
     ${scene === "fullup" ? `<div class="notice" role="alert">${alert}<span>All rooms are in use right now. Try again later.</span></div>` : ""}
     <button class="btn add" data-go="add">${plus}Add a speaker</button>`;
@@ -221,7 +220,7 @@ const questions = {
 };
 function ask(which) {
   const [title, text, action, to, value] = questions[which];
-  const field = value === undefined ? "" : `<label for="name">Where does it stand?</label><input id="name" maxlength="40" placeholder="Living room" autocomplete="off" value="${value}">`;
+  const field = value === undefined ? "" : `<label for="name">Where does it stand?</label><input id="name" placeholder="Living room" autocomplete="off" value="${value}">`;
   el("box").innerHTML = `<h2>${title}</h2><p>${text}</p><form method="dialog">${field}<button class="btn">${which === "naming" ? "Not now" : "Cancel"}</button><button class="btn main" data-go="${to}">${action}</button></form>`;
   el("box").showModal();
 }

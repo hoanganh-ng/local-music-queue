@@ -124,7 +124,7 @@ Two panels: joining on the left, the speaker on the right. On phones, joining co
 | Situation | Joining panel | Speaker panel |
 |---|---|---|
 | Signed out | Room code field | "Have a speaker?" and **Continue with Google** |
-| This browser remembers a room | Adds **Back to your last room** with its name, or its code if it has none; the field says "Another room's code" | |
+| This browser remembers a room | Adds **Back to your last room** with its code; the field says "Another room's code" | |
 | Signed in, no speaker | | Three steps and the pairing code field |
 | One speaker or more | | A card for each, see group 6 in section 7 |
 | Own room open | Leaves out "Back" if it is the same room | **Open** on its card |
@@ -243,7 +243,7 @@ Asked for and approved by the Product Owner on 2027-01-01. It replaces the arran
 - Activity is never read out by itself. It would interrupt at every song. **(call)**
 
 **5. Owner and invite**
-- Unpairing asks first, and says that the open room ends.
+- Unpairing asks first, and says that the room on that speaker ends, if it has one.
 - The QR code holds the invite link.
 - It stands in the **Invite** window, for the owner and for guests, above the room code. The window says "Scan this, or share the link. Nothing to install."
 - **It looks like Mueue.** Asked for and chosen by the Product Owner on 2027-01-02 from four drawings: neighbouring squares flow together into rounded shapes, the three corner marks are rounded, and a disc with the note stands in the middle. All of it is in a dark version of the song's colour, on a white field in the light and the dark look, because some phones do not read a light code on a dark field. It carries enough spare information to be read although the disc covers its middle.
@@ -258,10 +258,11 @@ Asked for by the Product Owner on 2027-01-02. The Home mockup shows every state.
 
 - **Every speaker has a card:** its name, what it is doing, one button, and three dots with **Rename** and **Unpair**. With one speaker it is the same card. **(call)**
 - A card says "Ready", "Room open", "Not connected" or "Looking for it…". Its button is **Start**, or **Open** while its room is open. A speaker that is not connected has **Start** switched off, and the line above the cards says what to check, with **Check again**.
-- While one room is open, its **Open** is the strong button and the other cards have a quieter **Start**. That one asks first: "Start Living room? This ends the room at IT, with its waiting songs."
-- **Right after pairing, one window asks for the name.** **Not now** leaves it out. The card of a speaker without a name says "New speaker", and "Room K7PX4M" in place of "Room open". **(call)**
+- While one room is open, its **Open** is the strong button and the other cards have a quieter **Start**. That one asks first: "Start Living room? This ends the room at IT, with its waiting songs." If the new room then cannot start, a line under the cards says "The room at IT has ended, but Living room could not start. Try again."
+- **Right after pairing, one window asks for the name.** **Not now** leaves it out. The card of a speaker without a name says "Speaker", and "Room K7PX4M" in place of "Room open". With two or more of them they are "Speaker 1", "Speaker 2" and so on, in the order they were paired, on Home and in its questions only. **(call)**
 - **Add a speaker** shows the three steps and the pairing code field. **Cancel** goes back to the cards. Nothing ends.
 - In the room, the owner has a small pencil beside the name on a laptop, and **Rename** in the phone's menu. Everyone sees a new name at once.
+- **Back to your last room** on Home keeps the code. Home would show a name before it is known who is looking. **(call)**
 - **Invite** says "Invite people to IT", and keeps the code, the QR code and the link.
 - A name too long for its place ends in "…" in the room, and takes more lines on a card. **(call)**
 

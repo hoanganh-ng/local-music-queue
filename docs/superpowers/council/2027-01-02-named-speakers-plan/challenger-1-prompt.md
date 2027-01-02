@@ -1,0 +1,12 @@
+STAGE: PLAN. You remain the Architecture Challenger; read-only except your answer, no delegation, no implementing.
+
+Artifact: docs/superpowers/plans/2027-01-02-named-speakers-implementation.md (sha256 440d124108587eaa656a6483cffb275282611b9bb635b960611253ae1f64f898), for the accepted design changes docs/superpowers/council/2027-01-02-named-speakers-spec/spec-changes-r2.patch (sha256 17f0680a8608a1d9d57efdef928791d3e904c65645a9baa3a603b50ff125086c), which are frozen. Facts and the Product Owner's words are in docs/superpowers/council/2027-01-02-named-speakers-spec/request.md. Read the plan against the actual code and tests in packages/core, packages/protocol, apps/cloud (src, test, probe) and apps/web (src, gallery, test).
+
+Check requirement-to-task coverage, dependencies between tasks, paths, interfaces and types against the real code, feasibility, bounded changes, whether the named tests would catch the failures they claim to, and product or architecture choices left to the Builder. Look closely at: reading the registry and an open room as they are saved today, including a room that is still starting, during a deploy in which Worker, Registry and Rooms do not change in the same second; switching speakers when a step fails or is repeated; a name reaching the room, and two quick names; Home with a lost answer and with a tab from before the deploy; what each task leaves working. By this project's convention bodies, private helpers and test bodies are left to the Builder; do not demand them. If a finding needs a change of the design, say so.
+
+Severity: blocker or major ONLY when a finding breaks a stated hard invariant, or occurs in normal single-actor use, or would stop the Builder. State the trigger: who does what, how often. Races needing two independent rare events are minor. Residual C5 is closed. Do not invent objections. Prefer the smallest fix, and prefer removing something over adding a mechanism. Name what could be cut without losing something the design promises.
+
+Give each finding a stable ID (P1, P2, ...), severity, evidence with file and line, trigger, and smallest fix. Write the answer to docs/superpowers/council/2027-01-02-named-speakers-plan/challenger-1.md. End it with exactly one line:
+VERDICT: ACCEPTED 440d124108587eaa656a6483cffb275282611b9bb635b960611253ae1f64f898   (only if zero open blocker or major)
+or
+VERDICT: CHANGES REQUIRED 440d124108587eaa656a6483cffb275282611b9bb635b960611253ae1f64f898

@@ -118,8 +118,11 @@ The owner can unpair a player, after confirmation. That ends its open room, if i
 
 - The player stays connected while idle. The owner chooses a player on the site and starts it, and that player joins the new room. This lets a headless machine stay on permanently without a room being open permanently. **(call)**
 - A player that starts up or reconnects asks the Registry where to go: to its open room if there is one, otherwise it waits there. It uses one of the two connections at a time. **(call)**
-- One open room per owner, so one of their players plays at a time. Starting the player whose room is already open leads to that room. **(call)**
-- Starting another player ends the open room first, after confirmation. If the chosen player is offline, nothing ends. **(call)**
+- One open room per owner, so only one of their players is given songs at a time. Starting the player whose room is already open leads to that room. **(call)**
+- Starting another player ends the open room first, after confirmation. Both stay paired and keep their names. **(call)**
+  - On confirmation the room is checked again: it must still be the one the owner was asked about, and the chosen player must be connected. Otherwise nothing ends.
+  - Once the first room has ended it stays ended. If the new one then cannot start, the owner is told both and can start again.
+  - A player that was offline when its room ended may finish its current song, as in any ended room.
 - Every room starts empty and with a new code, also on the same player.
 - At most 20 rooms are open at once across the service. Beyond that, Start room explains that the service is full.
 - There is no waiting list for a full service; the owner tries again later, and it works as soon as another room has ended. **(call)**
