@@ -715,6 +715,20 @@ test("Invite shows the code and copies the link", async () => {
   const code = generate(invite, { minCorrectionLevel: correction.Q });
   const drawing = flowingPath(code.size, (x, y) => code.get(x, y));
   expect(image?.querySelector("path")?.getAttribute("d")).toBe(drawing);
+  // Without its three corner marks no phone finds the code.
+  const at = (selector: string) =>
+    [...(image?.querySelectorAll(selector) ?? [])].map((each) =>
+      ["x", "y", "width"].map((name) => Number(each.getAttribute(name))),
+    );
+  const far = code.size - 7;
+  const corners = [
+    [0, 0],
+    [far, 0],
+    [0, far],
+  ] as const;
+  expect(at("rect.qr-ring")).toEqual(corners.map(([x, y]) => [x + 0.5, y + 0.5, 6]));
+  expect(at("rect:not(.qr-ring)")).toEqual(corners.map(([x, y]) => [x + 2, y + 2, 3]));
+  expect(image?.querySelector("circle")?.getAttribute("cx")).toBe(String(code.size / 2));
   await page.click("Copy link");
   await until(() => page.text().includes("Link copied."));
   expect(page.copied).toEqual([`${window.location.origin}/r/ABCDEF`]);
