@@ -54,10 +54,11 @@ export class SpeakerChange {
     const found = await this.#stay.api.speakers();
     if (!isCurrent()) return;
     if (isSignedOut(reply) || isSignedOut(found)) return this.#stay.signedOut();
-    // The answer to pairing may have been lost after it had paired the player.
-    const pairing = reply.ok
-      ? reply.value.pairing
-      : listed(found)?.find((each) => !before.has(each.pairing))?.pairing;
+    // The answer to pairing may have been lost after it had paired the player. A refusal is one,
+    // whatever else has appeared meanwhile.
+    const fresh = listed(found)?.filter((each) => !before.has(each.pairing)) ?? [];
+    const only = !reply.ok && lost(reply) && fresh.length === 1 ? fresh[0] : undefined;
+    const pairing = reply.ok ? reply.value.pairing : only?.pairing;
     if (pairing === undefined) {
       const refused = wordsFor(reply.ok ? "try-again" : reply.reason);
       return this.#stay.arrive(listed(found), { isBusy: false, pairingError: refused });
@@ -90,7 +91,18 @@ export class SpeakerChange {
     if (!reply.ok) return this.#failed(listed(found), wordsFor(reply.reason));
     const changes = { isBusy: false, question: null };
     const problem = found.ok ? null : wordsFor(found.reason);
-    this.#stay.arrive(listed(found), { ...changes, problem });
+    this.#stay.arrive(listed(found) ?? this.#renamed(question.pairing, name), {
+      ...changes,
+      problem,
+    });
+  }
+
+  /** What is shown, with a name that the cloud has taken, made one line as the cloud does. */
+  #renamed(pairing: string, typed: string): readonly Speaker[] | null {
+    const { account } = this.#stay.state();
+    if (account.phase !== "signed-in") return null;
+    const name = typed.replace(/[\s\p{Cc}]+/gu, " ").trim() || null;
+    return account.speakers.map((each) => (each.pairing === pairing ? { ...each, name } : each));
   }
 
   async unpair(): Promise<void> {

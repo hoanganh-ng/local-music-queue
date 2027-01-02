@@ -15,6 +15,22 @@
   fill: currentColor;
 }
 
+/* A speaker's name must not push the code out of sight: two lines, and "…". */
+dialog h2:has(bdi):has(~ .qr) {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  /* Room for the marks and tails of letters, so that none is cut and none of a third line shows. */
+  line-height: 40px;
+  overflow-wrap: anywhere;
+}
+
+/* Such a heading may take the second line. */
+dialog h2:has(bdi) ~ .qr {
+  --rest: 342px;
+}
+
 .qr-ring {
   fill: none;
   stroke: currentColor;
@@ -29,6 +45,10 @@
 @media (max-width: 420px) {
   .qr {
     --rest: 322px;
+  }
+
+  dialog h2:has(bdi) ~ .qr {
+    --rest: 366px;
   }
 }
 
@@ -86,5 +106,11 @@ dialog .copy-link p:has(.link) {
 
   dialog .choices:has(.copy-link) {
     align-self: end;
+  }
+
+  /* The column beside the code is short: smaller letters, so that both lines of a name fit. */
+  dialog h2:has(bdi):has(~ .qr) {
+    font-size: 24px;
+    line-height: 32px;
   }
 }

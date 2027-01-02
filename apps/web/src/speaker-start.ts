@@ -57,8 +57,16 @@ export class SpeakerStart {
       this.#stay.open(room.id);
       return;
     }
-    const again = reason === "other-room-open" && speakers && switchQuestion(speakers, pairing);
-    const changes = again ? { question: again } : { problem: why(reason, switching) };
+    const isOtherRoom = reason === "other-room-open";
+    // Never asked yet, so it is asked now. A question that named another room is not put again
+    // with the same words: the person starts anew, and sees the cards first.
+    const first = isOtherRoom && switching === null && speakers;
+    const again = first && switchQuestion(speakers, pairing);
+    const problem =
+      isOtherRoom && switching !== null
+        ? "The open room changed. Try again."
+        : why(reason, switching);
+    const changes = again ? { question: again } : { problem };
     this.#stay.arrive(speakers, { ...done, ...changes }, false);
   }
 }

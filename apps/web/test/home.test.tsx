@@ -616,18 +616,29 @@ test("a wrong pairing code is explained at its field", async () => {
   expect(page.field("Room code")?.hasAttribute("aria-invalid")).toBe(false);
 });
 
-test("pairing again after a lost answer finds the player paired", async () => {
+test("a refused code is a refusal, whatever else has appeared meanwhile", async () => {
   const page = tab("/", {
-    "GET /api/speakers": unpaired,
+    "GET /api/speakers": ready,
     "POST /api/pair": [409, { refused: "wrong-code" }],
   });
+  await page.click("Add a speaker");
+  // Paired from another device since Home last asked.
+  page.cloud.routes["GET /api/speakers"] = lists(it, living);
   await page.submit("Pairing code", "ABCD2345", "Pair");
-  await until(() => page.text().includes("That code is not right."));
-  page.cloud.routes["GET /api/speakers"] = ready;
+  await until(() => page.field("Pairing code")?.getAttribute("aria-invalid") === "true");
+  expect(page.root.querySelector("dialog[open]")).toBeNull();
+  expect(notice(page)).toBeUndefined();
+  await page.click("Cancel");
+  await until(() => page.root.querySelectorAll(".card").length === 2);
+});
+
+test("a lost answer to pairing names nobody when two speakers are new", async () => {
+  const page = tab("/", { "GET /api/speakers": ready, "POST /api/pair": [503] });
+  await page.click("Add a speaker");
+  page.cloud.routes["GET /api/speakers"] = lists(it, living, speaker("p3", null));
   await page.submit("Pairing code", "ABCD2345", "Pair");
-  await until(() => page.button("Start") !== undefined);
-  await until(() => notice(page) === "Player paired.");
-  expect(page.text()).not.toContain("That code is not right.");
+  await until(() => page.field("Pairing code")?.getAttribute("aria-invalid") === "true");
+  expect(page.root.querySelector("dialog[open]")).toBeNull();
 });
 
 test("signing out in one tab closes the other", async () => {
@@ -1044,4 +1055,50 @@ test("coming back to the tab keeps the typed name and the open menu", async () =
   await until(() => names(page)[0] === "Office");
   expect(nameField(page)).toBe(input);
   expect(input.value).toBe("Kit");
+});
+
+test("a saved name is shown although the list cannot be read", async () => {
+  const page = tab("/", { "GET /api/speakers": ready, "POST /api/name-speaker": [200, {}] });
+  await choose(page, "IT", "Rename");
+  const input = nameField(page);
+  if (input == null) throw new Error("No field");
+  input.value = "  Big   kitchen ";
+  page.cloud.routes["GET /api/speakers"] = [503];
+  await page.click("Save", "dialog");
+  await until(() => dialog(page) === null);
+  expect(names(page)).toEqual(["Big kitchen"]);
+});
+
+test("a failed check while a room is open ends the looking, and can be tried again", async () => {
+  const attic = speaker("p2", "Attic", { isWaiting: false });
+  const page = tab("/", { "GET /api/speakers": lists(itOpen, attic) });
+  await until(() => states(page)[1] === "Attic: Looking for it…");
+  page.cloud.routes["GET /api/speakers"] = [503];
+  page.clock.advance(3000);
+  await until(() => states(page)[1] === "Attic: Not connected");
+  expect(named(page, "Open IT")?.disabled).toBe(false);
+  expect(note(page)).toBeUndefined();
+  page.cloud.routes["GET /api/speakers"] = lists(itOpen, { ...attic, isWaiting: true });
+  await page.click("Check again");
+  await until(() => states(page)[1] === "Attic: Ready");
+});
+
+test("another room than the one asked about is never ended unasked", async () => {
+  const page = tab("/", {
+    "GET /api/speakers": lists(itOpen, living),
+    "POST /api/rooms": [409, { refused: "other-room-open" }],
+  });
+  await press(page, "Start Living room");
+  await until(() => dialog(page) !== null);
+  const next = { ...itOpen, room: { id: "room-7", code: "PQRSTV" } };
+  page.cloud.routes["GET /api/speakers"] = lists(next, living);
+  await page.click("Start Living room", "dialog");
+  await until(() => note(page) === "The open room changed. Try again.");
+  expect(dialog(page)).toBeNull();
+  expect(sent(page, "POST /api/rooms")).toBe(1);
+  page.cloud.routes["POST /api/rooms"] = [200, { room: "room-2" }];
+  await press(page, "Start Living room");
+  await page.click("Start Living room", "dialog");
+  await page.socket();
+  expect(page.bodies.at(-1)).toEqual({ pairing: "p2", ends: "room-7" });
 });

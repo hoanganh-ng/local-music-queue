@@ -212,6 +212,15 @@ dialog::backdrop {
   background: var(--shade);
 }
 
+/* A button that holds a speaker's name takes more lines, and stays inside. */
+dialog .choices .btn {
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
 dialog h2 {
   margin-bottom: var(--gap-8);
   line-height: 36px;

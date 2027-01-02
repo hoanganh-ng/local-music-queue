@@ -167,6 +167,14 @@ export class HomeVisit {
     if (reply.ok) this.#showChecked(reply.value.speakers);
     else if (reply.reason === "signed-out") this.#signedOut();
     else if (!isQuiet) this.#set({ problem: wordsFor(reply.reason), isCheckingByHand: false });
+    else this.#stopLooking();
+  }
+
+  /** Where a failure is not said, the card and Check again have to tell what is missing. */
+  #stopLooking(): void {
+    const { account } = this.#state;
+    if (account.phase !== "signed-in") return;
+    this.#set({ account: { ...account, isLooking: false }, isCheckingByHand: false });
   }
 
   async checkAgain(): Promise<void> {

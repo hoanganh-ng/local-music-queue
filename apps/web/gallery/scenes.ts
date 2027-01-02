@@ -188,6 +188,28 @@ const homeScenes: readonly Scene[] = [
     ]),
   },
   {
+    id: "long-name-switch",
+    name: "Starting a speaker with a name of 40 letters",
+    cloud: signedIn([itOpen, speaker("pairing-2", "W".repeat(40))]),
+    press: `Start ${"W".repeat(40)}`,
+  },
+  {
+    id: "long-name-switch-vietnamese",
+    name: "Starting a speaker with a long Vietnamese name",
+    cloud: signedIn([itOpen, speaker("pairing-2", "Phòng nghỉ tầng ba, cạnh cửa sổ lớn nhất")]),
+    press: "Start Phòng nghỉ tầng ba, cạnh cửa sổ lớn nhất",
+  },
+  {
+    id: "long-name-failed",
+    name: "A name of 40 letters could not start",
+    cloud: signedIn([itOpen, speaker("pairing-2", "W".repeat(40))], {
+      "POST /api/rooms": [409, { refused: "start-failed-after-end" }],
+    }),
+    onceChanged: listing(it, speaker("pairing-2", "W".repeat(40))),
+    press: `Start ${"W".repeat(40)}`,
+    after: [`Start ${"W".repeat(40)}`],
+  },
+  {
     id: "long-name-asked",
     name: "A question about a name of 40 letters",
     cloud: signedIn([it, speaker("pairing-2", "W".repeat(40), ownRoom)]),

@@ -37,6 +37,21 @@ export function nameScenes({ scene, guest, owner }: Made): readonly Scene[] {
       },
     ),
     scene(
+      "room-invite-long",
+      "Room, Invite with a name of 40 letters",
+      { ...guest, ...long },
+      {
+        press: "More",
+        after: ["Invite people"],
+      },
+    ),
+    scene(
+      "room-invite-vietnamese",
+      "Room, Invite with a long Vietnamese name",
+      { ...guest, name: "Phòng nghỉ tầng ba, cạnh cửa sổ lớn nhất" },
+      { press: "More", after: ["Invite people"] },
+    ),
+    scene(
       "room-invite-named",
       "Room, Invite with a name",
       { ...guest, ...short },

@@ -291,6 +291,8 @@
 
 .mine .notice {
   margin-top: var(--gap-24);
+  /* It may name a speaker, in one long word. */
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 860px) {
