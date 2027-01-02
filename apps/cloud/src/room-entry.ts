@@ -22,7 +22,7 @@ const unpairBody = v.object({ pairing, room: roomOrNone });
 const startBody = v.object({ pairing, ends: roomOrNone });
 const nameBody = v.object({ pairing, name: v.pipe(v.string(), v.maxLength(NAME_REQUEST_MAX)) });
 
-type Action = "speaker" | "speakers" | "pair" | "start" | "join" | "name" | "unpair";
+type Action = "speakers" | "pair" | "start" | "join" | "name" | "unpair";
 
 export function registryOf(env: Env) {
   return env.REGISTRY.get(env.REGISTRY.idFromName("registry"));
@@ -34,14 +34,17 @@ export async function roomEntry(request: Request, env: Env, action: Action): Pro
   const { profile } = session;
 
   switch (action) {
-    case "speaker":
-    case "speakers":
-      return readSpeakers(env, profile, action);
+    case "speakers": {
+      const speakers = await registryOf(env).speakersOf(profile.id);
+      return Response.json({ speakers }, { headers: { "Cache-Control": "no-store" } });
+    }
     case "pair":
     case "join":
       return enterCode(request, env, profile, action);
-    case "start":
-      return start(request, env, profile);
+    case "start": {
+      const wanted = parseMessage(startBody, await request.text());
+      return wanted === null ? badRequest() : respond(await registryOf(env).start(profile, wanted));
+    }
     case "name":
       return nameSpeaker(request, env, profile);
     case "unpair": {
@@ -50,31 +53,6 @@ export async function roomEntry(request: Request, env: Env, action: Action): Pro
       return seen === null ? badRequest() : respond(await registryOf(env).unpair(profile.id, seen));
     }
   }
-}
-
-async function readSpeakers(
-  env: Env,
-  by: Profile,
-  action: "speaker" | "speakers",
-): Promise<Response> {
-  const headers = { "Cache-Control": "no-store" };
-  const speakers = await registryOf(env).speakersOf(by.id);
-  if (action === "speakers") return Response.json({ speakers }, { headers });
-  const [first] = speakers;
-  const { isWaiting, room, pairing } = first ?? { isWaiting: false, room: null, pairing: null };
-  return Response.json({ isPaired: first !== undefined, isWaiting, room, pairing }, { headers });
-}
-
-async function start(request: Request, env: Env, by: Profile): Promise<Response> {
-  const registry = registryOf(env);
-  const text = await request.text();
-  if (text === "") {
-    const [first] = await registry.speakersOf(by.id);
-    if (first === undefined) return refuse("no-player", 409);
-    return respond(await registry.start(by, { pairing: first.pairing, ends: null }));
-  }
-  const wanted = parseMessage(startBody, text);
-  return wanted === null ? badRequest() : respond(await registry.start(by, wanted));
 }
 
 async function nameSpeaker(request: Request, env: Env, by: Profile): Promise<Response> {

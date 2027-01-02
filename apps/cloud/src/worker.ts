@@ -27,8 +27,6 @@ export default {
         return new Response(null, { status: 204, headers: { "Set-Cookie": clearSessionCookie() } });
       case "GET /api/me":
         return readMe(request, env.SESSION_KEY);
-      case "GET /api/speaker":
-        return orTryAgain(() => roomEntry(request, env, "speaker"));
       case "POST /api/pair":
         return orTryAgain(() => roomEntry(request, env, "pair"));
       case "GET /api/speakers":

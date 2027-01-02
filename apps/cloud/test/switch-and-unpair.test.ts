@@ -160,7 +160,7 @@ test("a new name reaches the open room's pages, and its next room has it from th
 
 const bodies = {
   "/api/name-speaker": ['{"pairing":"x"}', `{"pairing":"x","name":"${"a".repeat(1_001)}"}`],
-  "/api/rooms": ['{"pairing":"x"}', '{"ends":null}'],
+  "/api/rooms": ["", '{"pairing":"x"}', '{"ends":null}'],
   "/api/unpair-player": ['{"pairing":"x"}'],
 } as const;
 test.each(["/api/name-speaker", "/api/rooms", "/api/unpair-player"] as const)(
