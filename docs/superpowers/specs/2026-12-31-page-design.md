@@ -111,7 +111,7 @@ Rings and outlines are not shadows, and are exempt.
 
 **Sizes to support.** Laptop 1366 by 768 is the reference. Also 1920 by 1080, and phones from 360 pixels wide. At 860 pixels and below the page becomes one column. Current Chrome, Edge, Firefox and Safari. **(call)**
 
-**Pictures and the security header.** Pictures load straight from YouTube, so the pages' `Content-Security-Policy` allows images from our own site and `https://i.ytimg.com`, and nothing else new. YouTube therefore sees each visitor's internet address and, because the page reads the picture's colours, our site's address. It is not told the room or the person. **(call)** Passing pictures through our own cloud would hide both, but would use the free allowance. If a picture does not load, its space keeps a plain colour.
+**Pictures and the security header.** Pictures load straight from YouTube, so the pages' `Content-Security-Policy` allows images from our own site and `https://i.ytimg.com`, and nothing else new. YouTube therefore sees each visitor's internet address and, because the page reads the picture's colours, our site's address. It is not told the room or the person. **(call)** Passing pictures through our own cloud would hide both, but would use the free allowance. If a picture does not load, its space keeps a plain colour. The current song's large picture is shown in YouTube's common size first, and then in its sharp size if the video has one.
 
 ## 6. Part 1: the look
 
@@ -222,6 +222,7 @@ Asked for and approved by the Product Owner on 2027-01-01. It replaces the arran
 
 *Laptop*
 - **A dock on the left edge** holds the logo, which leads to Home, **Invite**, and at the bottom, apart from it, the owner's **End room**. Closed, it shows the note and the icons. It opens under the mouse or with the keyboard's focus, and then shows the whole logo and the words. It opens over the page, so nothing moves. Without a mouse it stays closed: pressing an icon opens a dialog that explains itself.
+- **The song's side has most of the window,** asked for and approved by the Product Owner on 2027-01-02. The right side is 40% of the page, but at least 560 and at most 720 pixels wide; in windows too narrow for that it has 57%. The song's picture grows with the window's height. While a vote runs, the song and the vote keep their width.
 - **The room** stands at the top of the song's side, in the middle, whether or not a song plays: its name, such as "IT". Without a name it says "Room K7PX4M".
 - **The adding field** is at the top of the right side, above the tabs, because adding is possible from both. It is exactly as wide as what is below it, and the results open under it.
 - **Two tabs, Queue and Activity.** A record with the song's picture lies on the open tab and rolls to the other one when it is chosen. It turns while music plays and rests when it does not. Activity has a dot when someone else did something new. **(call)**
