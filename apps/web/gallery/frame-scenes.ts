@@ -1,3 +1,4 @@
+import { nameScenes } from "./name-scenes.ts";
 import type { Scene } from "./scenes.ts";
 
 /** What the Room scenes are built from. */
@@ -12,6 +13,7 @@ type Room = {
 /** What stands around the song and the queue: the dock, the menu, their dialogs and the sound. */
 export function frameScenes({ scene, guest, owner, heard }: Room): readonly Scene[] {
   return [
+    ...nameScenes({ scene, guest, owner }),
     scene("room-ending", "Room, ending", owner, { press: "End room" }),
     scene("room-invite", "Room, invite", guest, { press: "Invite" }),
     // A wide window opens the dock by focus; a narrow one has a menu instead.

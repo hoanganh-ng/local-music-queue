@@ -4,10 +4,11 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "preact/
 import { EndRoom } from "./end-room.tsx";
 import type { Environment } from "./environment.ts";
 import { Invite } from "./invite.tsx";
+import { RenameRoom } from "./rename-room.tsx";
 import type { RoomConnection } from "./room-connection.ts";
 
 /** "peek" is the drawer pulled into view and not yet open: nothing in it counts as read. */
-export type Dialog = "invite" | "end" | "activity" | "peek";
+export type Dialog = "invite" | "end" | "name" | "activity" | "peek";
 
 /** Opens a dialog of the room. The focus goes back to `from` when it closes. */
 export const DialogOpener = createContext<(dialog: Dialog, from: HTMLElement | null) => void>(
@@ -29,9 +30,12 @@ export const isDrawer = (dialog: Dialog | null) => dialog === "activity" || dial
  */
 export function useOpenDialog(view: RoomView, isNarrow: boolean) {
   const [asked, show] = useState<Dialog | null>(null);
-  // Only the one who may end the room has that dialog, and only a phone has the drawer.
+  // Only the one who may end the room or name its speaker has those dialogs, and only a phone has
+  // the drawer.
   const isGone =
-    (asked === "end" && !view.actions.includes("end-room")) || (isDrawer(asked) && !isNarrow);
+    (asked === "end" && !view.actions.includes("end-room")) ||
+    (asked === "name" && view.speaker == null) ||
+    (isDrawer(asked) && !isNarrow);
   // Forgotten, so that nothing opens by itself when the window narrows again.
   useLayoutEffect(() => {
     if (!isNarrow) show((each) => (isDrawer(each) ? null : each));
@@ -42,7 +46,6 @@ export function useOpenDialog(view: RoomView, isNarrow: boolean) {
 export type BarProps = {
   connection: RoomConnection;
   view: RoomView;
-  copy: Environment["copy"];
 };
 
 /**
@@ -52,10 +55,11 @@ export type BarProps = {
 export function RoomDialogs({
   connection,
   view,
-  copy,
+  environment,
   dialog: { shown, show },
   children,
 }: BarProps & {
+  environment: Environment;
   dialog: ReturnType<typeof useOpenDialog>;
   children: preact.ComponentChildren;
 }) {
@@ -69,11 +73,22 @@ export function RoomDialogs({
       </DialogOpener.Provider>
       <Invite
         code={view.code}
-        copy={copy}
+        name={view.name ?? null}
+        copy={environment.copy}
         isOpen={shown === "invite"}
         opener={opener}
         close={close}
       />
+      {view.speaker != null && (
+        <RenameRoom
+          speaker={view.speaker}
+          name={view.name ?? null}
+          fetch={environment.fetch}
+          isOpen={shown === "name"}
+          opener={opener}
+          close={close}
+        />
+      )}
       {view.actions.includes("end-room") && (
         <EndRoom connection={connection} isOpen={shown === "end"} opener={opener} close={close} />
       )}
@@ -97,7 +112,8 @@ function useOpener(show: (dialog: Dialog) => void) {
       get current() {
         if (from.current?.isConnected) return from.current as HTMLButtonElement;
         // It went with the dock or the header: the one that does the same takes its place.
-        const same = `.frame [data-opens~="${asked.current}"]`;
+        const mark = `[data-opens~="${asked.current}"]`;
+        const same = `.frame ${mark}, .room-name ${mark}`;
         return document.querySelector<HTMLButtonElement>(same);
       },
     }),

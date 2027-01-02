@@ -36,53 +36,53 @@ export function RoomContents({ connection, view, environment }: Props) {
   useFrameFocus(isNarrow, frame);
   useFocusInView(isNarrow);
   const dialog = useOpenDialog(view, isNarrow);
-  const bar = { connection, view, copy: environment.copy };
+  const bar = { connection, view };
   return (
     <div class={isFinding ? "room is-finding" : "room"}>
       {/* Only the dock or the header changes with the width. The rest stays the same elements,
           so that nothing typed or open is lost. The style sheets do the arranging. */}
-      <RoomDialogs {...bar} dialog={dialog}>
+      <RoomDialogs {...bar} environment={environment} dialog={dialog}>
         <div class="frame" ref={frame}>
           {isNarrow ? <PhoneHeader {...bar} /> : <Dock {...bar} />}
         </div>
         {isNarrow && <ActivityDrawer connection={connection} view={view} />}
-      </RoomDialogs>
-      <main class="page">
-        <div class="adding">
-          {view.actions.includes("search") && (
-            <AddSong connection={connection} view={view} field={field} />
-          )}
-        </div>
-        {/* A browser lets Tab reach what only scrolls: not while all of it is covered. */}
-        <div class="halves" tabIndex={isCovered ? -1 : undefined}>
-          <RoomWarnings status={connection.state.status} view={view} />
-          <CurrentSong
-            connection={connection}
-            view={view}
-            environment={environment}
-            isNarrow={isNarrow}
-            isCovered={isCovered}
-            field={field}
-            voting={voting}
-          />
-          <div class="list" ref={list}>
-            <RoomTabs
+        <main class="page">
+          <div class="adding">
+            {view.actions.includes("search") && (
+              <AddSong connection={connection} view={view} field={field} />
+            )}
+          </div>
+          {/* A browser lets Tab reach what only scrolls: not while all of it is covered. */}
+          <div class="halves" tabIndex={isCovered ? -1 : undefined}>
+            <RoomWarnings status={connection.state.status} view={view} />
+            <CurrentSong
               connection={connection}
               view={view}
+              environment={environment}
               isNarrow={isNarrow}
-              isCovered={isFinding}
-              isBehindDialog={dialog.shown !== null}
-              isDrawerOpen={dialog.shown === "activity"}
-              isDrawerHeld={isDrawerHeld}
+              isCovered={isCovered}
+              field={field}
+              voting={voting}
             />
+            <div class="list" ref={list}>
+              <RoomTabs
+                connection={connection}
+                view={view}
+                isNarrow={isNarrow}
+                isCovered={isFinding}
+                isBehindDialog={dialog.shown !== null}
+                isDrawerOpen={dialog.shown === "activity"}
+                isDrawerHeld={isDrawerHeld}
+              />
+            </div>
           </div>
-        </div>
-        {isNarrow && (
-          <div class="voting" ref={voting}>
-            <RunningVote connection={connection} view={view} environment={environment} />
-          </div>
-        )}
-      </main>
+          {isNarrow && (
+            <div class="voting" ref={voting}>
+              <RunningVote connection={connection} view={view} environment={environment} />
+            </div>
+          )}
+        </main>
+      </RoomDialogs>
     </div>
   );
 }
