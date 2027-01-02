@@ -161,7 +161,7 @@ The room enforces these. Hiding a button is not enforcement.
 - A pasted link shows its song first; the person then adds it.
 - A search is at most 200 characters. Its results leave out channels, playlists and live streams, which cannot be added. If nothing is left, the page says that live streams are left out. **(call)**
 - A search shows at most 10 results. A person can add only from the newest search they made that was answered, for 10 minutes. An older search answered later is still shown but does not replace it.
-- Each person, including the owner, can have at most **5 songs waiting**. The sixth is refused with "You have 5 waiting. A slot opens when one plays." The current song does not count (see 7.10).
+- Each person, including the owner, can have at most **5 songs waiting**. The sixth is refused with "You have 5 waiting. A slot opens when one plays." The current song does not count (see 7.10). Without a free slot a person cannot search or look up a link either.
 - People's songs play in the order added, unless the owner reorders them.
 - A song already waiting is refused as a duplicate, unless it is only waiting as an auto pick, which the person's song then replaces. Live streams are refused. There is no length limit on songs people add. **(call)**
 - A playlist link adds only the single song it points at. **(call)**

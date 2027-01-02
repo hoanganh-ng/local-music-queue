@@ -102,7 +102,7 @@ test("sign in, open a link, join, paste, add, and see the song waiting", async (
   show(socket, { waiting: [theirs, mine], ownWaiting: { count: 1, limit: 5 } });
   answerAdd(socket);
 
-  await until(() => page.button("Added") !== undefined); // the results stay open
+  await until(() => page.button("Added") !== undefined); // the results close a moment later
   expect(rows(page)[0]?.textContent).toContain("Added, 2nd in line");
   expect(page.button("Added")?.getAttribute("aria-disabled")).toBe("true");
   expect(page.button("Added")?.disabled).toBe(false);
@@ -309,9 +309,72 @@ test("the words about searching", () => {
   expect(wordsFor("too-many-lookups")).toBe("Too many searches. Wait a minute.");
 });
 
-test("at the limit Add is off and the page says why", async () => {
-  const { page, socket } = await room({ ownWaiting: { count: 3, limit: 3 } });
+test("without a free slot nothing can be searched, until one opens", async () => {
+  const full = { ownWaiting: { count: 3, limit: 3 } };
+  const { page, socket } = await room(full);
+  const search = () => page.button("Search")?.getAttribute("aria-disabled");
+  expect(field(page)?.placeholder).toBe("You have 3 songs waiting");
+  expect([field(page)?.readOnly, search()]).toEqual([true, "true"]);
+  await page.submit("Add a song", link, "Search");
+  expect(socket.actions).toEqual([]);
+  show(socket, { ownWaiting: { count: 2, limit: 3 } });
+  await until(() => field(page)?.readOnly === false);
+  expect(search()).toBeNull();
+  await ask(page, socket);
+  expect(socket.actions).toHaveLength(1);
+});
+
+test("the results close by themselves once the check has been seen", async () => {
+  const { page, socket } = await room();
   await found(page, socket);
+  await page.click("Add");
+  page.clock.advance(5000);
+  expect(rows(page)).toHaveLength(1); // not before the room has answered
+  answerAdd(socket);
+  await until(() => page.button("Added") !== undefined);
+  page.clock.advance(899);
+  await settle();
+  expect(rows(page)).toHaveLength(1);
+  page.clock.advance(1);
+  await until(() => rows(page).length === 0);
+  expect(field(page)?.value).toBe("");
+});
+
+test("words typed while the results close are kept", async () => {
+  const { page, socket } = await room();
+  await found(page, socket);
+  await page.click("Add");
+  answerAdd(socket);
+  await until(() => page.button("Added") !== undefined);
+  await settle();
+  const input = field(page);
+  if (input != null) input.value = "the next one";
+  page.clock.advance(900);
+  await until(() => rows(page).length === 0);
+  expect(field(page)?.value).toBe("the next one");
+});
+
+test("results stay open for a second song that is refused", async () => {
+  const { page, socket } = await room();
+  await found(page, socket, [video("One"), video("Two", "B1b2C3d4E_5")]);
+  named(page, "Add One")?.click();
+  answerAdd(socket);
+  await until(() => named(page, "Added One") !== undefined);
+  named(page, "Add Two")?.click();
+  await until(() => named(page, "Add Two")?.getAttribute("aria-disabled") === "true");
+  page.clock.advance(900);
+  answerAdd(socket, "already-waiting");
+  await until(() => rows(page)[1]?.textContent?.includes("already waiting") === true);
+  page.clock.advance(5000);
+  await settle();
+  expect(rows(page)).toHaveLength(2);
+});
+
+test("a slot taken elsewhere turns Add off and the page says why", async () => {
+  const { page, socket } = await room({ ownWaiting: { count: 2, limit: 3 } });
+  await found(page, socket);
+  show(socket, { ownWaiting: { count: 3, limit: 3 } });
+  await until(() => panel(page).includes("waiting"));
   expect(page.button("Add")?.getAttribute("aria-disabled")).toBe("true");
   expect(panel(page)).toContain("You have 3 waiting. A slot opens when one plays.");
   page.button("Add")?.click();
@@ -1158,9 +1221,11 @@ test("the heading and what the search says stay above the rows together", async 
   );
   let height = 90;
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(() => height);
-  const { page, socket } = await room({ ownWaiting: { count: 5, limit: 5 } });
+  const { page, socket } = await room({ ownWaiting: { count: 4, limit: 5 } });
   const status = one(page, '.field [role="status"]');
   await found(page, socket);
+  show(socket, { ownWaiting: { count: 5, limit: 5 } });
+  await until(() => status?.textContent?.includes("waiting") === true);
   const top = one(page, ".results .stays");
   expect(top?.querySelector(".head h2")).not.toBeNull();
   expect(top?.querySelector('[role="status"]')).toBe(status);

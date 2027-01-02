@@ -73,10 +73,21 @@ test("adds only what the speaker found for this person", async () => {
 
 test("with one song playing, five wait and the sixth is refused", async () => {
   const p = await party();
-  for (const name of ["playing", "1", "2", "3", "4", "5"]) {
+  const w = p.world;
+  for (const name of ["playing", "1", "2", "3", "4"]) {
     expect(await p.add(owner.id, name)).toEqual({ ok: true });
   }
-  expect(await p.add(owner.id, "6")).toEqual({ ok: false, reason: "limit-reached" });
+  // Found while there was still a slot, because without one a search is refused.
+  const ask = p.from(owner.id);
+  await searchSongs(w.deps, ask, "a");
+  await receiveLookup(w.deps, p.player(), {
+    lookup: ask.command,
+    videos: [video("5"), video("6")],
+  });
+  const add = (name: string) =>
+    addSong(w.deps, p.from(owner.id), { lookup: ask.command, videoId: video(name).videoId });
+  expect(await add("5")).toEqual({ ok: true });
+  expect(await add("6")).toEqual({ ok: false, reason: "limit-reached" });
   expect(playing(p)).toBe("playing");
   expect(p.waiting).toEqual(["1", "2", "3", "4", "5"]);
 });

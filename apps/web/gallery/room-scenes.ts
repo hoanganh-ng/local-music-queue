@@ -314,7 +314,7 @@ export const roomScenes: readonly Scene[] = [
   scene("room-ten", "Room, ten results", guest, { ...search, heard: answering(ten) }),
   scene("room-none", "Room, no results", guest, { ...search, heard: answering([]) }),
   scene("room-added", "Room, song added", guest, { ...asking, after: ["Add"] }),
-  scene("room-limit", "Room, at the limit", full, asking),
+  scene("room-limit", "Room, at the limit", full),
   scene("room-empty", "Room, nothing playing", { ...guest, ...quiet }),
   scene("room-empty-owner", "Room, nothing playing, owner", { ...owner, ...quiet }),
   scene("room-offline", "Room, speaker offline", { ...guest, ...away }),

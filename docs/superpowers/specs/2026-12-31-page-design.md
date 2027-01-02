@@ -190,7 +190,8 @@ The room rules for all of these exist. What is missing is their messages, their 
 | 6. Names and several speakers | A name for each speaker, and choosing which one plays |
 
 **1. Finding and arranging**
-- The adding field takes words or a link, with the hint "Search or paste a link" and the button **Search**. Up to 10 results. The panel stays open after **Add**, so several can be added.
+- The adding field takes words or a link, with the hint "Search or paste a link" and the button **Search**. Up to 10 results. After **Add** the plus turns into a check, and a moment later the results close by themselves. They stay open while another song is being added, or to say why one was refused.
+- Someone without a free slot cannot search: the field is off and says "You have 5 songs waiting". It is on again as soon as one of their songs plays or is removed.
 - The cloud decides whether the text is a link: one piece of text with `://` in it, or beginning with a YouTube address. Everything else is words. A link that names no song is refused as today, never searched for. **(call)**
 - Remove shows only on songs the room says this person may remove. It acts at once, without a question. **(call)**
 - The owner reorders with up and down arrows. Remove stands apart from them, so it is not pressed by mistake.
