@@ -1,9 +1,8 @@
 import type { LogLine } from "@lmq/protocol/log-line.ts";
 import { authorOf, sentenceOf, wordsOf } from "./log-words.ts";
 import { SongPicture } from "./song-picture.tsx";
+import { timeOfDay } from "./time-of-day.ts";
 
-// The reader's own way of writing the time, in their own time zone.
-const timeOfDay = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const letters = new Intl.Segmenter();
 
 type Props = {
@@ -18,7 +17,7 @@ type Props = {
 export function ChatLine({ line, isTimed, isFirst, isLast }: Props) {
   const author = authorOf(line);
   const time = isTimed && (
-    <time dateTime={new Date(line.at).toISOString()}>{timeOfDay.format(line.at)}</time>
+    <time dateTime={new Date(line.at).toISOString()}>{timeOfDay(line.at)}</time>
   );
   if (author === null) {
     return (

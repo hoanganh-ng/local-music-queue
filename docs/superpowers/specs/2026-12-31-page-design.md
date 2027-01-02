@@ -236,7 +236,13 @@ Asked for and approved by the Product Owner on 2027-01-01. It replaces the arran
 - Using another speaker and unpairing both ask first, and say that the open room ends.
 - Both are built before the QR code and before the player's installer, so that a new machine can take over. Decided by the Product Owner on 2027-01-01.
 - After **Continue**, the old speaker and the room stay until the new pairing code is right. **Keep the speaker I have** goes back. **(call)**
-- The QR code holds the invite link. It must scan from a laptop screen at arm's length.
+- The QR code holds the invite link.
+- It stands in the **Invite** window, for the owner and for guests, above the room code. The window says "Scan this, or share the link. Nothing to install."
+- **It looks like Mueue.** Asked for and chosen by the Product Owner on 2027-01-02 from four drawings: neighbouring squares flow together into rounded shapes, the three corner marks are rounded, and a disc with the note stands in the middle. All of it is in a dark version of the song's colour, on a white field in the light and the dark look, because some phones do not read a light code on a dark field. It carries enough spare information to be read although the disc covers its middle.
+- It is 328 pixels wide at most, larger than in the mockup. People hold their phone close to scan it, so reading from far away is not needed. In a low or narrow window it shrinks so that the window fits without scrolling. On a phone held sideways it stands beside the rest. **(call)**
+- It is drawn on the page itself. The link is not sent to any other service to make a picture of it.
+- Screen readers hear "QR code with the invite link". The code and **Copy link** stay for everyone who cannot scan.
+- With the speaker offline, the owner's warning says when the room ends: "Check that its computer is on and connected. The room ends at 18:40 if it stays away." This replaces "if it stays away too long". Guests do not see the time, because they can do nothing about it. **(call)**
 
 **The room must also tell pages** how many skip votes are needed, the result and totals of the last vote on this play, when the room closes if the speaker stays away, and whether auto queue is resting. Pages never work these out.
 

@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import type { LogLine } from "@lmq/protocol/log-line.ts";
+import { correction, generate } from "lean-qr";
 import { afterEach, expect, test, vi } from "vitest";
+import { flowingPath } from "../src/qr-shape.ts";
 import { wordsFor } from "../src/wording.ts";
 import { play, roomView, type StandInSocket, song, until, video } from "./stand-ins.ts";
 import { type Answer, tab } from "./tab.tsx";
@@ -562,12 +564,23 @@ test("one warning at a time: a lost connection, then the speaker, then failures"
 });
 
 test("with the speaker offline, nothing playing shows only its heading", async () => {
-  const { page } = await room({ ...owner, isSpeakerOnline: false });
+  const endsAt = new Date(2027, 0, 2, 18, 40).getTime();
+  const { page } = await room({ ...owner, isSpeakerOnline: false, endsAt });
   expect(heading(page)).toBe("Pick a song");
   expect(page.text()).not.toContain("The speaker is ready.");
-  expect(warning(page)).toContain(
-    "Check that its computer is on and connected. The room ends if it stays away too long.",
-  );
+  expect(warning(page)).toContain("Check that its computer is on and connected. The room ends at");
+});
+
+test("the owner reads when the room ends, a guest does not", async () => {
+  const endsAt = new Date(2027, 0, 2, 18, 40).getTime();
+  const clock = { hour: "numeric", minute: "2-digit" } as const;
+  const time = new Intl.DateTimeFormat(undefined, clock).format(endsAt);
+  const away = { isSpeakerOnline: false, endsAt };
+  const { page: theirs } = await room({ ...owner, ...away });
+  expect(warning(theirs)).toContain(`The room ends at ${time} if it stays away.`);
+  const { page: guests } = await room(away);
+  expect(warning(guests)).toContain("You can add songs again once the speaker is back.");
+  expect(warning(guests)).not.toContain(time);
 });
 
 test("after three failures the owner is told to check the player and resume", async () => {
@@ -697,6 +710,25 @@ test("Invite shows the code and copies the link", async () => {
   await page.click("Invite");
   await until(() => page.button("Copy link") !== undefined);
   expect(one(page, "dialog[open]")?.textContent).toContain("ABCDEF");
+  const image = one(page, '[role="img"][aria-label="QR code with the invite link"]');
+  const invite = `${window.location.origin}/r/ABCDEF`;
+  const code = generate(invite, { minCorrectionLevel: correction.Q });
+  const drawing = flowingPath(code.size, (x, y) => code.get(x, y));
+  expect(image?.querySelector("path")?.getAttribute("d")).toBe(drawing);
+  // Without its three corner marks no phone finds the code.
+  const at = (selector: string) =>
+    [...(image?.querySelectorAll(selector) ?? [])].map((each) =>
+      ["x", "y", "width"].map((name) => Number(each.getAttribute(name))),
+    );
+  const far = code.size - 7;
+  const corners = [
+    [0, 0],
+    [far, 0],
+    [0, far],
+  ] as const;
+  expect(at("rect.qr-ring")).toEqual(corners.map(([x, y]) => [x + 0.5, y + 0.5, 6]));
+  expect(at("rect:not(.qr-ring)")).toEqual(corners.map(([x, y]) => [x + 2, y + 2, 3]));
+  expect(image?.querySelector("circle")?.getAttribute("cx")).toBe(String(code.size / 2));
   await page.click("Copy link");
   await until(() => page.text().includes("Link copied."));
   expect(page.copied).toEqual([`${window.location.origin}/r/ABCDEF`]);

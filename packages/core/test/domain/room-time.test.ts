@@ -6,6 +6,7 @@ import type { Profile } from "../../src/domain/members.ts";
 import { Play } from "../../src/domain/play.ts";
 import { Room } from "../../src/domain/room.ts";
 import type { Events } from "../../src/domain/room-event.ts";
+import { endsWithoutSpeakerAt } from "../../src/domain/room-schedule.ts";
 import { aSong, HOUR, MINUTE, roundTrip, SECOND, T0 } from "./builders.ts";
 
 const owner: Profile = { id: personId("owner"), name: "Owner", picture: null };
@@ -234,4 +235,26 @@ test("ticking twice does no harm", () => {
   const before = room.toSnapshot();
   expect(room.tick(T0 + 60 * SECOND).events).toEqual([]);
   expect(room.toSnapshot()).toEqual(before);
+});
+
+test("tells no end while the speaker is there", () => {
+  expect(endsWithoutSpeakerAt({ lastActivityAt: T0, playerLostAt: null })).toBeNull();
+});
+
+test("ends 4 hours after the speaker was lost", () => {
+  const lost = { lastActivityAt: T0, playerLostAt: T0 + HOUR };
+  expect(endsWithoutSpeakerAt(lost)).toBe(T0 + 5 * HOUR);
+});
+
+test("ends earlier when nobody did anything for 12 hours", () => {
+  const quiet = { lastActivityAt: T0, playerLostAt: T0 + 10 * HOUR };
+  expect(endsWithoutSpeakerAt(quiet)).toBe(T0 + 12 * HOUR);
+});
+
+test("counts again from a new loss", () => {
+  room.playerLost(T0 + HOUR);
+  room.playerReturned(null, T0 + 2 * HOUR);
+  expect(endsWithoutSpeakerAt(room.toSnapshot())).toBeNull();
+  room.playerLost(T0 + 3 * HOUR);
+  expect(endsWithoutSpeakerAt(room.toSnapshot())).toBe(T0 + 7 * HOUR);
 });

@@ -60,6 +60,7 @@ const guest = {
   isAutoQueueOn: true,
   afterQueue: "similar-songs",
   isSpeakerOnline: true,
+  endsAt: null as number | null,
   ownWaiting: { count: 1, limit: 5 },
 };
 const owner = {
@@ -77,6 +78,8 @@ const owner = {
   ],
   waiting: waiting.map(mayGo),
 };
+/** The speaker was lost this moment. */
+const away = { isSpeakerOnline: false, endsAt: sceneNow + 4 * 60 * 60 * 1000 };
 const quiet = {
   current: null,
   waiting: [],
@@ -238,12 +241,12 @@ const voteScenes: readonly Scene[] = [
   scene("room-vote-long-warning", "Room, vote on a long title and a warning, guest", {
     ...longView,
     vote: vote(2, 1, "skip"),
-    isSpeakerOnline: false,
+    ...away,
   }),
   scene("room-vote-long-owner", "Room, vote on a long title and a warning, owner", {
     ...longOwner,
     vote: vote(30, 0),
-    isSpeakerOnline: false,
+    ...away,
   }),
   scene("room-kept", "Room, song kept", kept),
   scene("room-kept-owner", "Room, song kept, owner", { ...owner, ...keptSong }),
@@ -285,12 +288,12 @@ export const roomScenes: readonly Scene[] = [
   scene("room-skip-open", "Room, Skip in focus", owner, { focus: "Skip" }),
   scene("room-long-warning", "Room, long title and a warning, owner", {
     ...longOwner,
-    isSpeakerOnline: false,
+    ...away,
   }),
   scene(
     "room-long-refused",
     "Room, long title, warning and refusal, owner",
-    { ...longOwner, isSpeakerOnline: false },
+    { ...longOwner, ...away },
     { heard: over, press: "Skip" },
   ),
   scene("room-arrange-refused", "Room, remove refused", owner, {
@@ -314,10 +317,10 @@ export const roomScenes: readonly Scene[] = [
   scene("room-limit", "Room, at the limit", full, asking),
   scene("room-empty", "Room, nothing playing", { ...guest, ...quiet }),
   scene("room-empty-owner", "Room, nothing playing, owner", { ...owner, ...quiet }),
-  scene("room-offline", "Room, speaker offline", { ...guest, isSpeakerOnline: false }),
+  scene("room-offline", "Room, speaker offline", { ...guest, ...away }),
   scene("room-offline-owner", "Room, speaker offline, owner", {
     ...owner,
-    isSpeakerOnline: false,
+    ...away,
   }),
   scene("room-lost", "Room, connection lost", guest, { drops: true }),
   scene("room-failed", "Room, three failures", failed),
