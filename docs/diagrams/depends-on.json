@@ -32,7 +32,13 @@
     "packages/core/src/usecases/disconnect-player.ts",
     "packages/core/src/usecases/end-room.ts",
     "packages/core/src/usecases/close-room.ts",
-    "packages/core/src/usecases/close-own-room.ts",
-    "packages/core/src/usecases/finish-closing.ts"
+    "packages/core/src/usecases/end-own-room.ts",
+    "packages/core/src/usecases/finish-closing.ts",
+    "packages/core/src/usecases/sleep-own-room.ts",
+    "packages/core/src/usecases/finish-sleeping.ts",
+    "packages/core/src/usecases/sleep-place.ts",
+    "packages/core/src/usecases/wake-sleeping-room.ts",
+    "packages/core/src/usecases/settle-turn.ts",
+    "packages/core/src/usecases/unpair-player.ts"
   ]
 }

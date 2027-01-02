@@ -12,7 +12,7 @@ The five views show what is built today. The state diagrams show the rules in th
 | [Physical](4-physical.svg) | Where everything runs |
 | [Scenario](5-scenarios.svg) | From a chat link to the first song heard. Start here |
 | [States of a song](6-song-states.svg) | From waiting to ended, skipped, failed or removed |
-| [States of a room](7-room-states.svg) | From a reserved place to closed |
+| [States of a room](7-room-states.svg) | From a reserved place to open, sleeping and gone |
 
 ## Keeping them up to date
 

@@ -95,6 +95,7 @@ Big screen   ──┘                              │           ^
 - Everyone signs in with Google. The Google account ID (`sub`) is the person's identity. Songs, votes and log entries belong to it, so someone who leaves and returns, even on another device, is the same person.
 - Store only account ID, display name and picture. Do not store email. **(call)**
 - There is no user database. A signed session cookie carries the identity; each room keeps its own members. The Registry stores an account ID only for someone who has paired a player or has a room open. **(call)**
+- The names and pictures of a room's people, with its songs and its activity, stay until the room is gone (7.3): at most 30 days after it was last used. The clock is the room's, not each person's. The page that asks people to sign in says so. **(call)**
 - Google refuses sign-in inside the built-in browsers of chat apps. The page must detect this and tell the guest to open the link in their normal browser.
 
 ### 7.2 Speaker setup
@@ -112,29 +113,41 @@ An account can have several paired players, up to 10 **(call)**, for example one
 - It is one line of up to 40 characters. It may be left out, and two players may have the same name. **(call)**
 - It is a label. People still join with the room's code or link, and someone who has not joined does not see the name. **(call)**
 
-The owner can unpair a player, after confirmation. That ends its open room, if it has one, and the confirmation says so. Its name is forgotten, its credentials stop working at once, and it goes back to showing a pairing code. Whoever pairs it next gives it a name of their own. **(call)**
+The owner can unpair a player, after confirmation. Its room is then gone, open or sleeping, and the confirmation says so. Its name is forgotten, its credentials stop working at once, and it goes back to showing a pairing code. Whoever pairs it next gives it a name of their own. **(call)**
 
 ### 7.3 Starting, joining and ending a room
 
+**A room is open, sleeping or gone.** Each player has at most one. Decided by the Product Owner on 2027-01-02. Why, and what holds if a step stops halfway, is in the [sleeping rooms design](2027-01-02-sleeping-rooms-design.md).
+
+| | Open | Sleeping | Gone |
+|---|---|---|---|
+| Holds one of the 20 places | Yes | No | No |
+| Code, link and QR code | Let people in | Kept, and let nobody new in | Lead nowhere |
+| Songs, activity, people and settings | In use | Kept | Deleted |
+| Its player | Plays | Waits | Waits |
+
 - The player stays connected while idle. The owner chooses a player on the site and starts it, and that player joins the new room. This lets a headless machine stay on permanently without a room being open permanently. **(call)**
-- A player that starts up or reconnects asks the Registry where to go: to its open room if there is one, otherwise it waits there. It uses one of the two connections at a time. **(call)**
+- A player that starts up or reconnects asks the Registry where to go: to its room if that is open, otherwise it waits there. It uses one of the two connections at a time. **(call)**
 - One open room per owner, so only one of their players is given songs at a time. Starting the player whose room is already open leads to that room. **(call)**
-- Starting another player ends the open room first, after confirmation. Both stay paired and keep their names. **(call)**
-  - On confirmation the room is checked again: it must still be the one the owner was asked about, and the chosen player must be connected. Otherwise nothing ends.
-  - Once the first room has ended it stays ended. If the new one then cannot start, the owner is told both and can start again.
-  - A player that was offline when its room ended may finish its current song, as in any ended room.
-- Every room starts empty and with a new code, also on the same player.
+- Starting another player puts the open room to sleep first, after confirmation. Both stay paired and keep their names. **(call)**
+  - On confirmation the room is checked again: it must still be open as it was when the owner was asked, and the chosen player must be connected. Otherwise nothing changes.
+  - If the other room then cannot start, the first one stays asleep. The owner is told both and can start again.
+  - A player that was offline when its room fell asleep may finish its current song, as in a room that has ended.
+- A player without a sleeping room gets a new one, empty and with a new code. A player with one wakes it.
 - At most 20 rooms are open at once across the service. Beyond that, Start room explains that the service is full.
-- There is no waiting list for a full service; the owner tries again later, and it works as soon as another room has ended. **(call)**
+- There is no waiting list for a full service; the owner tries again later, and it works as soon as another room has ended or fallen asleep. **(call)**
 - If the player is offline, Start room says so and does not create a room. If the player drops out just as the room opens, the room is treated like any other with its speaker offline.
-- If starting a room fails, the owner is told and can simply tap again. A failed start, or a room that has ended, must never keep holding one of the 20 places, the owner's one room, or a code.
+- If starting a room fails, the owner is told and can simply tap again. A failed start, or a room that is asleep or has ended, must never keep holding one of the 20 places or the owner's one open room. A failed start and a room that has ended keep no code either.
 - Each room has a short code and a QR code containing the join link with that code. The code is the same for every guest; it identifies the room, never a person.
 - Codes are random, avoid look-alike characters, and are long enough that guessing is impractical. Failed join attempts are rate limited. A code that is wrong and one whose room has ended give the same message. **(call)**
 - Guest flow: scan, sign in with Google, in the room.
-- The owner can end the room at any time.
-- If the player disconnects, the room survives for 3 days so it can return, then ends. Changed from 4 hours by the Product Owner on 2027-01-02.
-- A room with no human activity for 3 days ends, even if the player is connected, so a room outlives a weekend. Changed from 12 hours by the Product Owner on 2027-01-02.
-- Ending a room takes effect at once: it deletes all the room's data and frees its place and its code. A connected player stops the music immediately and returns to waiting. A player that is offline cannot be told, so it may finish the current song, but it plays nothing after that; when it reconnects it stops, drops the old room and returns to waiting. Ending a room does not remove the pairing.
+- **A room falls asleep** after 3 days without human activity, even if the player is connected, or after 3 days without its player.
+- **While it sleeps** nobody can change the music, and nobody new can join. A running vote, searches and their results are dropped. Opening its page is not use.
+- **Its owner wakes it,** from Home or from its page. Like any start, this needs its player connected and a free place; otherwise it sleeps on and loses nothing.
+  - The song that was playing goes on from where it stopped, also if someone had paused it. Then the queue follows. **(call)**
+  - Waking counts as activity, so the 3 days begin again.
+- **A room is gone** 30 days after its last use, when its owner ends it, open or sleeping, or when its player is unpaired. Last use is the last time someone did something in it while it was open. Ending is also how an owner gets a new link.
+- Ending a room takes effect at once, also while it sleeps: it deletes all the room's data and frees its place and its code. A connected player stops the music immediately and returns to waiting. A player that is offline cannot be told, so it may finish the current song, but it plays nothing after that; when it reconnects it stops, drops the old room and returns to waiting. Ending a room does not remove the pairing.
 
 ### 7.4 Permissions
 
@@ -211,7 +224,7 @@ Further rules:
 
 Visible to everyone in the room, live, shown as a chat with the newest at the bottom. It lasts as long as the room and keeps the latest 500 entries. **(call)**
 
-It records: people joining for the first time; songs added, removed, reordered; songs started; pauses and resumes; direct skips and who did them; votes opened and their result with totals; auto picks; auto queue switched on, off or paused; songs that failed; playback paused after repeated failures; player disconnected and returned.
+It records: people joining for the first time; songs added, removed, reordered; songs started; pauses and resumes; direct skips and who did them; votes opened and their result with totals; auto picks; auto queue switched on, off or paused; songs that failed; playback paused after repeated failures; player disconnected and returned; the room woken and by whom. Falling asleep is not recorded.
 
 Totals are shown, but not who voted which way, so people vote honestly. **(call)**
 
@@ -222,7 +235,7 @@ Totals are shown, but not who voted which way, so people vote honestly. **(call)
 | Owner's internet drops | The player keeps playing what it can of the current song. The room shows "speaker offline". On reconnect the player reports its real state and the room continues from there. |
 | Player restarts mid-song | The room resumes the same song from its last known position. **(call)** |
 | Song cannot be played | Skipped automatically, with the reason in the log. After 3 failures in a row the room pauses itself, because something is probably wrong with the player. Everyone sees why, and the owner is told to check the player. **(call)** |
-| Room paused itself after failures | Waiting songs are kept and people can still add more. It stays paused until the owner taps **Resume**, which starts the next song. The failure count returns to zero on Resume and whenever a song starts successfully. **(call)** |
+| Room paused itself after failures | Waiting songs are kept and people can still add more. It stays paused until the owner taps **Resume**, which starts the next song. The failure count returns to zero on Resume and whenever a song starts successfully. If the room sleeps meanwhile, it is still paused when it wakes, and still says why. **(call)** |
 | `yt-dlp` breaks | The player tries updating it, then retries once. Meanwhile search and auto queue fail, but songs already waiting still play. **(call)** |
 | The browser crashes or stops responding | The player restarts it and plays the same song again from its last known position. **(call)** |
 | Guest loses connection | The page reconnects by itself and reloads full room state. |
@@ -244,8 +257,8 @@ There is one deciding moment: when the room tells the player to play a song. **(
 
 ## 8. Screens
 
-- **Home:** sign in, enter a room code, pair and name players, start a room on one of them.
-- **Room (laptop first, phones fully supported):** current song, next songs with who added each, search and add, skip vote, activity log. The owner sees extra controls on the same page.
+- **Home:** sign in, enter a room code, pair and name players, start a room on one of them or wake the one it has.
+- **Room (laptop first, phones fully supported):** current song, next songs with who added each, search and add, skip vote, activity log. The owner sees extra controls on the same page. While the room sleeps, one panel takes the place of all this: how many songs are kept and until when, and for the owner **Wake room** and **End room**.
 - **Big screen:** for a TV or laptop. QR and code, current song, next few songs, active vote with countdown, and whether the music is paused or the speaker is offline. Read-only.
 
 With a monitor attached, the player shows the big screen in its own browser window, with YouTube's player visible on it. Until the big screen is built, the player's window is always on a screen in memory; step 6 decides how it moves to a monitor without the music depending on that window. The big screen opens from the owner's signed-in browser, or from the player through a view-only link for that room. **(call)**

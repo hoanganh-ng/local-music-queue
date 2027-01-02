@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg viewBox="0 0 1267 814" data-reader-fit="width-first" data-reader-fit-cards="" data-reader-min-text="10" data-reader-primary-text="12" data-lifecycle-layout="main-path-v3" role="img" lang="en" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-motion-choreography="walk" style="--flow-cycle: 11.400s; width: 1267px; height: 814px; min-width: 0px;" width="1267" height="814" xmlns="http://www.w3.org/2000/svg"><style>
+<svg viewBox="0 0 1343 899" data-reader-fit="width-first" data-reader-fit-cards="" data-reader-min-text="10" data-reader-primary-text="12" data-lifecycle-layout="main-path-v3" role="img" lang="en" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-motion-choreography="walk" style="--flow-cycle: 11.410s; width: 1343px; height: 899px; min-width: 0px;" width="1343" height="899" xmlns="http://www.w3.org/2000/svg"><style>
 /*
 JetBrains Mono variable WOFF2 subsets from Google Fonts service revision v24.
 These fixed bytes are shared by the viewer and its SVG/raster exports.
@@ -506,81 +506,81 @@ svg[data-preset="editorial"] { --flow-halo-peak: 0.07; --flow-glow-peak: 0.28; -
 }
 @keyframes archify-relay-ripple { 
   0% { r: 2px; opacity: var(--flow-peak, 0.6); }
-  11.962%, 100% { r: 20px; opacity: 0; }
+  11.951%, 100% { r: 20px; opacity: 0; }
 }
 @keyframes archify-relay-comet-0 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.34% { opacity: var(--flow-peak, 0.9); }
-  6.699% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  9.25%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.338% { opacity: var(--flow-peak, 0.9); }
+  6.692% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  9.242%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-0 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  6.699% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  21.053%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  6.692% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  21.033%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-2 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.527% { opacity: var(--flow-peak, 0.9); }
-  7.633% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  10.185%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.525% { opacity: var(--flow-peak, 0.9); }
+  7.626% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  10.175%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-2 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  7.633% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  21.987%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  7.626% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  21.967%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-4 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.39% { opacity: var(--flow-peak, 0.9); }
-  6.949% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  9.501%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.338% { opacity: var(--flow-peak, 0.9); }
+  6.692% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  9.242%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-4 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  6.949% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  21.303%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  6.692% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  21.033%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
-@keyframes archify-relay-comet-6 { 
+@keyframes archify-relay-comet-7 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.39% { opacity: var(--flow-peak, 0.9); }
-  6.949% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  9.501%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.457% { opacity: var(--flow-peak, 0.9); }
+  7.284% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  9.834%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
-@keyframes archify-relay-wake-6 { 
+@keyframes archify-relay-wake-7 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  6.949% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  21.303%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  7.284% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  21.625%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-node-0 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
   0% { filter: var(--ambient-node-base-filter, none); }
-  1.914%, 8.772% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 14px var(--arrow-emphasis)); }
-  21.212% { filter: var(--ambient-node-base-filter, none); }
+  1.912%, 8.764% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 14px var(--arrow-emphasis)); }
+  21.193% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-1 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  15.47% { filter: var(--ambient-node-base-filter, none); }
-  17.384%, 24.242% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 14px var(--arrow-emphasis)); }
-  36.683% { filter: var(--ambient-node-base-filter, none); }
+  15.456% { filter: var(--ambient-node-base-filter, none); }
+  17.369%, 24.22% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 14px var(--arrow-emphasis)); }
+  36.649% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-2 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  31.875% { filter: var(--ambient-node-base-filter, none); }
-  33.789%, 40.647% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 14px var(--arrow-emphasis)); }
-  53.087% { filter: var(--ambient-node-base-filter, none); }
+  31.846% { filter: var(--ambient-node-base-filter, none); }
+  33.758%, 40.61% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 14px var(--arrow-emphasis)); }
+  53.039% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-3 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  47.596% { filter: var(--ambient-node-base-filter, none); }
-  49.51%, 56.368% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 14px var(--arrow-emphasis)); }
-  68.808% { filter: var(--ambient-node-base-filter, none); }
+  47.303% { filter: var(--ambient-node-base-filter, none); }
+  49.215%, 56.066% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 14px var(--arrow-emphasis)); }
+  68.495% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-4 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  63.317% { filter: var(--ambient-node-base-filter, none); }
-  65.231%, 82.456% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 14px var(--arrow-emphasis)); }
-  94.896% { filter: var(--ambient-node-base-filter, none); }
+  63.351% { filter: var(--ambient-node-base-filter, none); }
+  65.263%, 82.472% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 14px var(--arrow-emphasis)); }
+  94.901% { filter: var(--ambient-node-base-filter, none); }
 }
 svg[data-lifecycle-layout] [data-legend-count-badge] text { font-size: 10px; }
 :root, svg { --bg: #020617; --grid: #1e293b; --canvas-dot: rgba(148,163,184,0.16); --text: #ffffff; --text-muted: #94a3b8; --text-dim: #475569; --text-faint: #7d8da1; --text-heading: color-mix(in srgb,#94a3b8 70%,#ffffff); --panel: rgba(15,23,42,0.5); --panel-border: #1e293b; --lane-fill: rgba(15,23,42,0.22); --lane-stroke: #334155; --arrow: #94a3b8; --arrow-emphasis: #34d399; --arrow-security: #e28295; --arrow-dashed: #9d8df1; --edge-label: #94a3b8; --mask: #0f172a; --sigil-fill-mix: 25%; --sigil-stroke-mix: 95%; --frontend-fill: rgba(8,51,68,0.4); --frontend-stroke: #22d3ee; --backend-fill: rgba(6,78,59,0.4); --backend-stroke: #34d399; --database-fill: rgba(76,29,149,0.4); --database-stroke: #a78bfa; --cloud-fill: rgba(120,53,15,0.3); --cloud-stroke: #fbbf24; --security-fill: rgba(136,19,55,0.4); --security-stroke: #fb7185; --messagebus-fill: rgba(251,146,60,0.3); --messagebus-stroke: #fb923c; --external-fill: rgba(30,41,59,0.5); --external-stroke: #94a3b8; --frontend-card-fill: rgba(8,51,68,0.4); --backend-card-fill: rgba(6,78,59,0.4); --database-card-fill: rgba(76,29,149,0.4); --cloud-card-fill: rgba(120,53,15,0.3); --security-card-fill: rgba(136,19,55,0.4); --messagebus-card-fill: rgba(251,146,60,0.3); --external-card-fill: rgba(30,41,59,0.5); --toolbar-bg: rgba(15,23,42,0.8); --toolbar-border: #334155; --toolbar-text: #e2e8f0; --toolbar-hover: rgba(15,23,42,0.95); --toolbar-menu-bg: #0f172a; --reader-accent: #077f9c; --sketch-region-fill: ; --sketch-region-stroke: ; --sketch-sg-fill: ; --sketch-sg-stroke: ; --sketch-hachure-opacity: ; --sketch-hachure-fill-opacity: ; --sketch-hachure-extra-display: ; --sketch-hachure-extra-fill-opacity: ; --sketch-edge-width: ; --sketch-soft-shadow-color: ; --sketch-soft-shadow-opacity: ; --sketch-shadow: ; --sketch-ink: ; --archify-active-label-clip: ; --archify-read-pill: ; --flow-cycle: ; --flow-halo-peak: ; --flow-glow-peak: ; --flow-tail-peak: ; --flow-head-peak: ; --flow-wake-peak: ; --flow-ripple-peak: ; --flow-peak: ; }
@@ -588,7 +588,7 @@ svg[data-lifecycle-layout] [data-legend-count-badge] text { font-size: 10px; }
 svg[data-theme="light"] { --bg: #f4f5f7; --grid: #e9edf2; --canvas-dot: #e2e7ec; --text: #111827; --text-muted: #5b6474; --text-dim: #9aa3b2; --text-faint: #6b7280; --text-heading: color-mix(in srgb,#5b6474 70%,#111827); --panel: #ffffff; --panel-border: #e5e7eb; --lane-fill: rgba(248,250,252,0.65); --lane-stroke: #cbd5e1; --arrow: #64748b; --arrow-emphasis: #059669; --arrow-security: #b43b57; --arrow-dashed: #6d4fc2; --edge-label: #5b6474; --mask: #ffffff; --sigil-fill-mix: 11%; --sigil-stroke-mix: 88%; --frontend-fill: rgba(34,211,238,0.15); --frontend-stroke: #0891b2; --backend-fill: rgba(52,211,153,0.18); --backend-stroke: #059669; --database-fill: rgba(167,139,250,0.2); --database-stroke: #7c3aed; --cloud-fill: rgba(251,191,36,0.18); --cloud-stroke: #d97706; --security-fill: rgba(251,113,133,0.15); --security-stroke: #e11d48; --messagebus-fill: rgba(251,146,60,0.15); --messagebus-stroke: #ea580c; --external-fill: rgba(148,163,184,0.18); --external-stroke: #64748b; --frontend-card-fill: color-mix(in srgb,#0891b2 6%,#ffffff); --backend-card-fill: color-mix(in srgb,#059669 6%,#ffffff); --database-card-fill: color-mix(in srgb,#7c3aed 5%,#ffffff); --cloud-card-fill: color-mix(in srgb,#d97706 5%,#ffffff); --security-card-fill: color-mix(in srgb,#e11d48 5%,#ffffff); --messagebus-card-fill: color-mix(in srgb,#ea580c 6%,#ffffff); --external-card-fill: color-mix(in srgb,#64748b 6%,#ffffff); --toolbar-bg: rgba(255,255,255,0.92); --toolbar-border: #cbd5e1; --toolbar-text: #334155; --toolbar-hover: #ffffff; --toolbar-menu-bg: #ffffff; --reader-accent: #077f9c; --sketch-region-fill: ; --sketch-region-stroke: ; --sketch-sg-fill: ; --sketch-sg-stroke: ; --sketch-hachure-opacity: ; --sketch-hachure-fill-opacity: ; --sketch-hachure-extra-display: ; --sketch-hachure-extra-fill-opacity: ; --sketch-edge-width: ; --sketch-soft-shadow-color: ; --sketch-soft-shadow-opacity: ; --sketch-shadow: ; --sketch-ink: ; --archify-active-label-clip: ; --archify-read-pill: ; --flow-cycle: ; --flow-halo-peak: ; --flow-glow-peak: ; --flow-tail-peak: ; --flow-head-peak: ; --flow-wake-peak: ; --flow-ripple-peak: ; --flow-peak: ; }
 svg[data-theme="dark"] { --bg: #020617; --grid: #1e293b; --canvas-dot: rgba(148,163,184,0.16); --text: #ffffff; --text-muted: #94a3b8; --text-dim: #475569; --text-faint: #7d8da1; --text-heading: color-mix(in srgb,#94a3b8 70%,#ffffff); --panel: rgba(15,23,42,0.5); --panel-border: #1e293b; --lane-fill: rgba(15,23,42,0.22); --lane-stroke: #334155; --arrow: #94a3b8; --arrow-emphasis: #34d399; --arrow-security: #e28295; --arrow-dashed: #9d8df1; --edge-label: #94a3b8; --mask: #0f172a; --sigil-fill-mix: 25%; --sigil-stroke-mix: 95%; --frontend-fill: rgba(8,51,68,0.4); --frontend-stroke: #22d3ee; --backend-fill: rgba(6,78,59,0.4); --backend-stroke: #34d399; --database-fill: rgba(76,29,149,0.4); --database-stroke: #a78bfa; --cloud-fill: rgba(120,53,15,0.3); --cloud-stroke: #fbbf24; --security-fill: rgba(136,19,55,0.4); --security-stroke: #fb7185; --messagebus-fill: rgba(251,146,60,0.3); --messagebus-stroke: #fb923c; --external-fill: rgba(30,41,59,0.5); --external-stroke: #94a3b8; --frontend-card-fill: rgba(8,51,68,0.4); --backend-card-fill: rgba(6,78,59,0.4); --database-card-fill: rgba(76,29,149,0.4); --cloud-card-fill: rgba(120,53,15,0.3); --security-card-fill: rgba(136,19,55,0.4); --messagebus-card-fill: rgba(251,146,60,0.3); --external-card-fill: rgba(30,41,59,0.5); --toolbar-bg: rgba(15,23,42,0.8); --toolbar-border: #334155; --toolbar-text: #e2e8f0; --toolbar-hover: rgba(15,23,42,0.95); --toolbar-menu-bg: #0f172a; --reader-accent: #077f9c; --sketch-region-fill: ; --sketch-region-stroke: ; --sketch-sg-fill: ; --sketch-sg-stroke: ; --sketch-hachure-opacity: ; --sketch-hachure-fill-opacity: ; --sketch-hachure-extra-display: ; --sketch-hachure-extra-fill-opacity: ; --sketch-edge-width: ; --sketch-soft-shadow-color: ; --sketch-soft-shadow-opacity: ; --sketch-shadow: ; --sketch-ink: ; --archify-active-label-clip: ; --archify-read-pill: ; --flow-cycle: ; --flow-halo-peak: ; --flow-glow-peak: ; --flow-tail-peak: ; --flow-head-peak: ; --flow-wake-peak: ; --flow-ripple-peak: ; --flow-peak: ; }
 rect.c-bg-rect { fill: var(--bg); }
-</style><rect x="0" y="0" width="1267" height="814" class="c-bg-rect"/><metadata id="archify-software-notices">NOTICE
+</style><rect x="0" y="0" width="1343" height="899" class="c-bg-rect"/><metadata id="archify-software-notices">NOTICE
 Archify
 Copyright (c) 2026 tt-a1i (Archify)
 Copyright (c) 2025 Cocoon AI
@@ -970,18 +970,20 @@ opened. The complete license is preserved in
         <title id="archify-diagram-title">States of a room</title>
         <desc id="archify-diagram-description">A lifecycle diagram generated by Archify.
 reserved · Place reserved — The Registry holds a place and a code. Nobody can use the room yet.
-offline · Open, no speaker — Every new room starts here. No new song starts.
+offline · Open, no speaker — A new room and a woken one start here. No new song starts.
 online · Open, speaker on — The owner's speaker is connected.
-closing · Closing — Pages and speaker are told that the room ended.
-closed · Closed — A room ID is never used again.
+sleeping · Sleeping — Its link, songs, activity and people stay. Nobody can change the music, and its speaker waits.
+gone · Gone — Its code leads nowhere. The next start on that speaker makes an empty room.
 released · Not started — The owner may try again, which makes a new room.
-reserved-offline · reserved → offline · room created — The Registry sees that the room is live, tells it its player's name, then publishes it.
-reserved-released · reserved → released · room not created — The place goes back. If the first attempt stopped halfway, the Registry finishes it on its next wake-up.
+reserved-offline · reserved → offline · created — The Registry sees that the room is open, tells it its player's name, then publishes it.
+reserved-released · reserved → released · not created — The place goes back. If the first attempt stopped halfway, the Registry finishes it on its next wake-up.
 offline-online · offline → online · speaker connects — Only the player that the room was started on is accepted.
 online-offline · online → offline · speaker disconnects — An old connection that was replaced cannot do this.
-online-closing · online → closing · owner ends it or 3 days idle — Also when the owner starts another player, or unpairs this one.
-offline-closing · offline → closing · same, or 3 days no speaker — The owner ends it, 3 days pass without activity, the owner starts another player or unpairs this one, or the speaker stays away for 3 days.
-closing-closed · closing → closed · place released — The Registry releases the place first, then the room deletes its data. If that fails, the room tries again later.</desc>
+online-sleeping · online → sleeping · 3 days idle — Also when the owner starts another speaker. The room saves first, then the Registry frees the place.
+offline-sleeping · offline → sleeping · same, or 3 days no speaker — 3 days pass without activity or without the speaker, or the owner starts another speaker.
+sleeping-offline · sleeping → offline · owner wakes it — Needs its speaker connected and a free place. The Registry saves the place first, then the room opens. If that fails, it sleeps on.
+sleeping-gone · sleeping → gone · 30 days, or end — 30 days after its last use, or when the owner ends it or unpairs its speaker.
+online-gone · online → gone · owner ends it — Also when the owner unpairs the speaker, and in the same way while the speaker is away. The place goes first, then the data.</desc>
         <!-- Definitions -->
         <defs>
           <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
@@ -1021,157 +1023,173 @@ closing-closed · closing → closed · place released — The Registry releases
 
         <!-- Transition paths -->
         <g data-graph-role="automatic-crossover" style="--step:0">
-          <path data-graph-role="automatic-crossover-underlay" d="M 175 124 L 285 124" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="reserved" data-edge-to="offline" data-edge-label="room created" data-edge-key="0" data-edge-detail="The Registry sees that the room is live, tells it its player's name, then publishes it." data-edge-id="reserved-offline" data-composition-points="175,124;285,124" data-composition-crossover="halo" data-composition-independent="true" d="M 175 124 L 285 124" class="a-emphasis" data-animate="edge" style="--step: 0;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 196 174 L 276 174" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="reserved" data-edge-to="offline" data-edge-label="created" data-edge-key="0" data-edge-detail="The Registry sees that the room is open, tells it its player's name, then publishes it." data-edge-id="reserved-offline" data-composition-points="196,174;276,174" data-composition-crossover="halo" data-composition-independent="true" d="M 196 174 L 276 174" class="a-emphasis" data-animate="edge" style="--step: 0;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:1">
-          <path data-graph-role="automatic-crossover-underlay" d="M 114.5 156 L 114.5 248" fill="none" stroke="var(--mask)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="reserved" data-edge-to="released" data-edge-label="room not created" data-edge-key="1" data-edge-detail="The place goes back. If the first attempt stopped halfway, the Registry finishes it on its next wake-up." data-edge-id="reserved-released" data-composition-points="114.5,156;114.5,248" data-composition-crossover="halo" data-composition-independent="true" d="M 114.5 156 L 114.5 248" class="a-security" data-animate="edge" style="--step: 1;" stroke-width="1.2" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 126 206 L 126 298" fill="none" stroke="var(--mask)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="reserved" data-edge-to="released" data-edge-label="not created" data-edge-key="1" data-edge-detail="The place goes back. If the first attempt stopped halfway, the Registry finishes it on its next wake-up." data-edge-id="reserved-released" data-composition-points="126,206;126,298" data-composition-crossover="halo" data-composition-independent="true" d="M 126 206 L 126 298" class="a-security" data-animate="edge" style="--step: 1;" stroke-width="1.2" marker-start="url(#edge-port-security)" marker-end="url(#arrowhead-security)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:2">
-          <path data-graph-role="automatic-crossover-underlay" d="M 438 124 L 572 124" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="offline" data-edge-to="online" data-edge-label="speaker connects" data-edge-key="2" data-edge-detail="Only the player that the room was started on is accepted." data-edge-id="offline-online" data-composition-points="438,124;572,124" data-composition-crossover="halo" data-composition-independent="true" d="M 438 124 L 572 124" class="a-emphasis" data-animate="edge" style="--step: 2;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 433 174 L 567 174" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="offline" data-edge-to="online" data-edge-label="speaker connects" data-edge-key="2" data-edge-detail="Only the player that the room was started on is accepted." data-edge-id="offline-online" data-composition-points="433,174;567,174" data-composition-crossover="halo" data-composition-independent="true" d="M 433 174 L 567 174" class="a-emphasis" data-animate="edge" style="--step: 2;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:3">
-          <path data-graph-role="automatic-crossover-underlay" d="M 640 92 L 640 72 Q 640 60 628 60 L 386.5 60 Q 374.5 60 374.5 72 L 374.5 92" fill="none" stroke="var(--mask)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="online" data-edge-to="offline" data-edge-label="speaker disconnects" data-edge-key="3" data-edge-detail="An old connection that was replaced cannot do this." data-edge-id="online-offline" data-composition-points="640,92;640,60;374.5,60;374.5,92" data-composition-crossover="halo" data-composition-independent="true" d="M 640 92 L 640 72 Q 640 60 628 60 L 386.5 60 Q 374.5 60 374.5 72 L 374.5 92" class="a-default" data-animate="edge" style="--step: 3;" stroke-width="1.2" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 624 142 L 624 124 Q 624 112 612 112 L 390.5 112 Q 380.5 112 380.5 122 L 380.5 142" fill="none" stroke="var(--mask)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="online" data-edge-to="offline" data-edge-label="speaker disconnects" data-edge-key="3" data-edge-detail="An old connection that was replaced cannot do this." data-edge-id="online-offline" data-composition-points="624,142;624,112;380.5,112;380.5,142" data-composition-crossover="halo" data-composition-independent="true" d="M 624 142 L 624 124 Q 624 112 612 112 L 390.5 112 Q 380.5 112 380.5 122 L 380.5 142" class="a-default" data-animate="edge" style="--step: 3;" stroke-width="1.2" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:4">
-          <path data-graph-role="automatic-crossover-underlay" d="M 708 124 L 830 124" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="online" data-edge-to="closing" data-edge-label="owner ends it or 3 days idle" data-edge-key="4" data-edge-detail="Also when the owner starts another player, or unpairs this one." data-edge-id="online-closing" data-composition-points="708,124;830,124" data-composition-crossover="halo" data-composition-independent="true" d="M 708 124 L 830 124" class="a-emphasis" data-animate="edge" style="--step: 4;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 707 174 L 811 174" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="online" data-edge-to="sleeping" data-edge-label="3 days idle" data-edge-key="4" data-edge-detail="Also when the owner starts another speaker. The room saves first, then the Registry frees the place." data-edge-id="online-sleeping" data-composition-points="707,174;811,174" data-composition-crossover="halo" data-composition-independent="true" d="M 707 174 L 811 174" class="a-emphasis" data-animate="edge" style="--step: 4;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:5">
-          <path data-graph-role="automatic-crossover-underlay" d="M 348.5 92 L 348.5 48 Q 348.5 36 360.5 36 L 885 36 Q 897 36 897 48 L 897 92" fill="none" stroke="var(--mask)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="offline" data-edge-to="closing" data-edge-label="same, or 3 days no speaker" data-edge-key="5" data-edge-detail="The owner ends it, 3 days pass without activity, the owner starts another player or unpairs this one, or the speaker stays away for 3 days." data-edge-id="offline-closing" data-composition-points="348.5,92;348.5,36;897,36;897,92" data-composition-crossover="halo" data-composition-independent="true" d="M 348.5 92 L 348.5 48 Q 348.5 36 360.5 36 L 885 36 Q 897 36 897 48 L 897 92" class="a-default" data-animate="edge" style="--step: 5;" stroke-width="1.2" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 354.5 142 L 354.5 100 Q 354.5 88 366.5 88 L 890 88 Q 902 88 902 100 L 902 142" fill="none" stroke="var(--mask)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="offline" data-edge-to="sleeping" data-edge-label="same, or 3 days no speaker" data-edge-key="5" data-edge-detail="3 days pass without activity or without the speaker, or the owner starts another speaker." data-edge-id="offline-sleeping" data-composition-points="354.5,142;354.5,88;902,88;902,142" data-composition-crossover="halo" data-composition-independent="true" d="M 354.5 142 L 354.5 100 Q 354.5 88 366.5 88 L 890 88 Q 902 88 902 100 L 902 142" class="a-default" data-animate="edge" style="--step: 5;" stroke-width="1.2" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:6">
-          <path data-graph-role="automatic-crossover-underlay" d="M 964 124 L 1086 124" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="closing" data-edge-to="closed" data-edge-label="place released" data-edge-key="6" data-edge-detail="The Registry releases the place first, then the room deletes its data. If that fails, the room tries again later." data-edge-id="closing-closed" data-composition-points="964,124;1086,124" data-composition-crossover="halo" data-composition-independent="true" d="M 964 124 L 1086 124" class="a-emphasis" data-animate="edge" style="--step: 6;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 928 142 L 928 76 Q 928 64 916 64 L 340.5 64 Q 328.5 64 328.5 76 L 328.5 142" fill="none" stroke="var(--mask)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="sleeping" data-edge-to="offline" data-edge-label="owner wakes it" data-edge-key="6" data-edge-detail="Needs its speaker connected and a free place. The Registry saves the place first, then the room opens. If that fails, it sleeps on." data-edge-id="sleeping-offline" data-composition-points="928,142;928,64;328.5,64;328.5,142" data-composition-crossover="halo" data-composition-independent="true" d="M 928 142 L 928 76 Q 928 64 916 64 L 340.5 64 Q 328.5 64 328.5 76 L 328.5 142" class="a-default" data-animate="edge" style="--step: 6;" stroke-width="1.2" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:7">
+          <path data-graph-role="automatic-crossover-underlay" d="M 1019 174 L 1147 174" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="sleeping" data-edge-to="gone" data-edge-label="30 days, or end" data-edge-key="7" data-edge-detail="30 days after its last use, or when the owner ends it or unpairs its speaker." data-edge-id="sleeping-gone" data-composition-points="1019,174;1147,174" data-composition-crossover="halo" data-composition-independent="true" d="M 1019 174 L 1147 174" class="a-emphasis" data-animate="edge" style="--step: 7;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:8">
+          <path data-graph-role="automatic-crossover-underlay" d="M 650 142 L 650 52 Q 650 40 662 40 L 1205 40 Q 1217 40 1217 52 L 1217 142" fill="none" stroke="var(--mask)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="online" data-edge-to="gone" data-edge-label="owner ends it" data-edge-key="8" data-edge-detail="Also when the owner unpairs the speaker, and in the same way while the speaker is away. The place goes first, then the data." data-edge-id="online-gone" data-composition-points="650,142;650,40;1217,40;1217,142" data-composition-crossover="halo" data-composition-independent="true" d="M 650 142 L 650 52 Q 650 40 662 40 L 1205 40 Q 1217 40 1217 52 L 1217 142" class="a-default" data-animate="edge" style="--step: 8;" stroke-width="1.2" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
 
 
         <!-- States -->
         <g id="node-reserved" data-node-id="reserved" data-node-detail="The Registry holds a place and a code. Nobody can use the room yet." data-node-label="Place reserved" tabindex="0" role="button" aria-label="Focus Place reserved, not usable yet, Lifecycle state" aria-pressed="false" data-node-kind="start" data-node-sublabel="not usable yet" data-node-context="Lifecycle state" data-node-card="" aria-description="The Registry holds a place and a code. Nobody can use the room yet."><title>Place reserved · not usable yet · Lifecycle state</title>
           
-          <rect x="54" y="92" width="121" height="64" rx="8" class="c-mask"/>
-          <rect x="54" y="92" width="121" height="64" rx="8" class="c-frontend" data-animate="node" style="--step: 0; --flow-node-name: archify-relay-node-0;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-lifecycle-initial-marker=""><circle cx="28" cy="124" r="4.5" style="fill: var(--arrow-emphasis)"/><path d="M 32.5 124 L 47 124" class="a-emphasis" stroke-width="1.4"/><path d="M 46 120.5 L 53 124 L 46 127.5 Z" style="fill: var(--arrow-emphasis)"/></g>
-          <text data-node-label="" x="66" y="119.5" class="t-primary" font-size="12" font-weight="600" text-anchor="start" data-card-width="103">Place reserved</text>
-          <text x="66" y="136" class="t-muted" font-size="10" text-anchor="start" data-card-width="103">not usable yet</text>
+          <rect x="56" y="142" width="140" height="64" rx="8" class="c-mask"/>
+          <rect x="56" y="142" width="140" height="64" rx="8" class="c-frontend" data-animate="node" style="--step: 0; --flow-node-name: archify-relay-node-0;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-lifecycle-initial-marker=""><circle cx="30" cy="174" r="4.5" style="fill: var(--arrow-emphasis)"/><path d="M 34.5 174 L 49 174" class="a-emphasis" stroke-width="1.4"/><path d="M 48 170.5 L 55 174 L 48 177.5 Z" style="fill: var(--arrow-emphasis)"/></g>
+          <text data-node-label="" x="68" y="169.5" class="t-primary" font-size="12" font-weight="600" text-anchor="start" data-card-width="122">Place reserved</text>
+          <text x="68" y="186" class="t-muted" font-size="10" text-anchor="start" data-card-width="122">not usable yet</text>
         </g>
 
-        <g id="node-offline" data-node-id="offline" data-node-detail="Every new room starts here. No new song starts." data-node-label="Open, no speaker" tabindex="0" role="button" aria-label="Focus Open, no speaker, people can add songs, Lifecycle state" aria-pressed="false" data-node-kind="waiting" data-node-sublabel="people can add songs" data-node-context="Lifecycle state" data-node-card="" aria-description="Every new room starts here. No new song starts."><title>Open, no speaker · people can add songs · Lifecycle state</title>
+        <g id="node-offline" data-node-id="offline" data-node-detail="A new room and a woken one start here. No new song starts." data-node-label="Open, no speaker" tabindex="0" role="button" aria-label="Focus Open, no speaker, people can add songs, Lifecycle state" aria-pressed="false" data-node-kind="waiting" data-node-sublabel="people can add songs" data-node-context="Lifecycle state" data-node-card="" aria-description="A new room and a woken one start here. No new song starts."><title>Open, no speaker · people can add songs · Lifecycle state</title>
           
-          <rect x="285" y="92" width="153" height="64" rx="8" class="c-mask"/>
-          <rect x="285" y="92" width="153" height="64" rx="8" class="c-cloud" data-animate="node" style="--step: 1; --flow-node-name: archify-relay-node-1;" stroke-width="1.5"/>
-          <g data-sigil-anchor=""><g aria-hidden="true" data-semantic-sigil="waiting" class="semantic-sigil s-cloud" transform="translate(294 109.5) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="276" y="142" width="157" height="64" rx="8" class="c-mask"/>
+          <rect x="276" y="142" width="157" height="64" rx="8" class="c-cloud" data-animate="node" style="--step: 1; --flow-node-name: archify-relay-node-1;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="waiting" class="semantic-sigil s-cloud" transform="translate(285 168) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M4 2.5h8M4 13.5h8M5 3c0 2.8 2 3.2 3 5-1 1.8-3 2.2-3 5M11 3c0 2.8-2 3.2-3 5 1 1.8 3 2.2 3 5"/>
-          </g></g>
-          <text data-node-label="" x="314" y="119.5" class="t-primary" font-size="12" font-weight="600" text-anchor="start" data-card-width="118">Open, no speaker</text>
-          <text x="291" y="136" class="t-muted" font-size="10" text-anchor="start" data-card-width="141">people can add songs</text>
+          </g>
+          <text data-node-label="" x="305" y="169.5" class="t-primary" font-size="12" font-weight="600" text-anchor="start" data-card-width="122">Open, no speaker</text>
+          <text x="305" y="186" class="t-muted" font-size="10" text-anchor="start" data-card-width="122">people can add songs</text>
         </g>
 
         <g id="node-online" data-node-id="online" data-node-detail="The owner's speaker is connected." data-node-label="Open, speaker on" tabindex="0" role="button" aria-label="Focus Open, speaker on, songs play, Lifecycle state" aria-pressed="false" data-node-kind="active" data-node-sublabel="songs play" data-node-context="Lifecycle state" data-node-card="" aria-description="The owner's speaker is connected."><title>Open, speaker on · songs play · Lifecycle state</title>
           
-          <rect x="572" y="92" width="136" height="64" rx="8" class="c-mask"/>
-          <rect x="572" y="92" width="136" height="64" rx="8" class="c-frontend" data-animate="node" style="--step: 2; --flow-node-name: archify-relay-node-2;" stroke-width="1.5"/>
-          <text data-node-label="" x="584" y="119.5" class="t-primary" font-size="12" font-weight="600" text-anchor="start" data-card-width="118">Open, speaker on</text>
-          <text x="584" y="136" class="t-muted" font-size="10" text-anchor="start" data-card-width="118">songs play</text>
+          <rect x="567" y="142" width="140" height="64" rx="8" class="c-mask"/>
+          <rect x="567" y="142" width="140" height="64" rx="8" class="c-frontend" data-animate="node" style="--step: 2; --flow-node-name: archify-relay-node-2;" stroke-width="1.5"/>
+          <text data-node-label="" x="579" y="169.5" class="t-primary" font-size="12" font-weight="600" text-anchor="start" data-card-width="122">Open, speaker on</text>
+          <text x="579" y="186" class="t-muted" font-size="10" text-anchor="start" data-card-width="122">songs play</text>
         </g>
 
-        <g id="node-closing" data-node-id="closing" data-node-detail="Pages and speaker are told that the room ended." data-node-label="Closing" tabindex="0" role="button" aria-label="Focus Closing, changes nothing more, Lifecycle state" aria-pressed="false" data-node-kind="waiting" data-node-sublabel="changes nothing more" data-node-context="Lifecycle state" data-node-card="" aria-description="Pages and speaker are told that the room ended."><title>Closing · changes nothing more · Lifecycle state</title>
+        <g id="node-sleeping" data-node-id="sleeping" data-node-detail="Its link, songs, activity and people stay. Nobody can change the music, and its speaker waits." data-node-label="Sleeping" tabindex="0" role="button" aria-label="Focus Sleeping, keeps everything, holds no place, Lifecycle state" aria-pressed="false" data-node-kind="waiting" data-node-sublabel="keeps everything, holds no place" data-node-context="Lifecycle state" data-node-card="" aria-description="Its link, songs, activity and people stay. Nobody can change the music, and its speaker waits."><title>Sleeping · keeps everything, holds no place · Lifecycle state</title>
           
-          <rect x="830" y="92" width="134" height="64" rx="8" class="c-mask"/>
-          <rect x="830" y="92" width="134" height="64" rx="8" class="c-cloud" data-animate="node" style="--step: 3; --flow-node-name: archify-relay-node-3;" stroke-width="1.5"/>
-          <g data-sigil-anchor=""><g aria-hidden="true" data-semantic-sigil="waiting" class="semantic-sigil s-cloud" transform="translate(839 109.5) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="811" y="142" width="208" height="64" rx="8" class="c-mask"/>
+          <rect x="811" y="142" width="208" height="64" rx="8" class="c-cloud" data-animate="node" style="--step: 3; --flow-node-name: archify-relay-node-3;" stroke-width="1.5"/>
+          <g data-sigil-anchor=""><g aria-hidden="true" data-semantic-sigil="waiting" class="semantic-sigil s-cloud" transform="translate(820 159.5) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <path d="M4 2.5h8M4 13.5h8M5 3c0 2.8 2 3.2 3 5-1 1.8-3 2.2-3 5M11 3c0 2.8-2 3.2-3 5 1 1.8 3 2.2 3 5"/>
           </g></g>
-          <text data-node-label="" x="859" y="119.5" class="t-primary" font-size="12" font-weight="600" text-anchor="start" data-card-width="99">Closing</text>
-          <text x="836" y="136" class="t-muted" font-size="10" text-anchor="start" data-card-width="122">changes nothing more</text>
+          <text data-node-label="" x="840" y="169.5" class="t-primary" font-size="12" font-weight="600" text-anchor="start" data-card-width="173">Sleeping</text>
+          <text x="817" y="186" class="t-muted" font-size="10" text-anchor="start" data-card-width="196">keeps everything, holds no place</text>
         </g>
 
-        <g id="node-closed" data-node-id="closed" data-node-detail="A room ID is never used again." data-node-label="Closed" tabindex="0" role="button" aria-label="Focus Closed, place free, data gone, Lifecycle state" aria-pressed="false" data-node-kind="success" data-node-sublabel="place free, data gone" data-node-context="Lifecycle state" data-node-card="" aria-description="A room ID is never used again."><title>Closed · place free, data gone · Lifecycle state</title>
+        <g id="node-gone" data-node-id="gone" data-node-detail="Its code leads nowhere. The next start on that speaker makes an empty room." data-node-label="Gone" tabindex="0" role="button" aria-label="Focus Gone, data deleted, Lifecycle state" aria-pressed="false" data-node-kind="success" data-node-sublabel="data deleted" data-node-context="Lifecycle state" data-node-card="" aria-description="Its code leads nowhere. The next start on that speaker makes an empty room."><title>Gone · data deleted · Lifecycle state</title>
           
-          <rect x="1086" y="92" width="141" height="64" rx="8" class="c-mask"/>
-          <rect x="1086" y="92" width="141" height="64" rx="8" class="c-backend" data-animate="node" style="--step: 4; --flow-node-name: archify-relay-node-4;" stroke-width="1.5"/>
-          <rect data-lifecycle-final-ring="" x="1089" y="95" width="135" height="58" rx="5" class="c-backend" style="fill: none" stroke-width="1"/>
-          <g data-sigil-anchor=""><g aria-hidden="true" data-semantic-sigil="success" class="semantic-sigil s-backend" transform="translate(1095 109.5) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="1147" y="142" width="140" height="64" rx="8" class="c-mask"/>
+          <rect x="1147" y="142" width="140" height="64" rx="8" class="c-backend" data-animate="node" style="--step: 4; --flow-node-name: archify-relay-node-4;" stroke-width="1.5"/>
+          <rect data-lifecycle-final-ring="" x="1150" y="145" width="134" height="58" rx="5" class="c-backend" style="fill: none" stroke-width="1"/>
+          <g aria-hidden="true" data-semantic-sigil="success" class="semantic-sigil s-backend" transform="translate(1156 168) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <circle cx="8" cy="8" r="5.3"/>
             <path d="m5.2 8 1.8 1.8 3.8-4"/>
-          </g></g>
-          <text data-node-label="" x="1115" y="119.5" class="t-primary" font-size="12" font-weight="600" text-anchor="start" data-card-width="106">Closed</text>
-          <text x="1092" y="136" class="t-muted" font-size="10" text-anchor="start" data-card-width="129">place free, data gone</text>
+          </g>
+          <text data-node-label="" x="1176" y="169.5" class="t-primary" font-size="12" font-weight="600" text-anchor="start" data-card-width="105">Gone</text>
+          <text x="1176" y="186" class="t-muted" font-size="10" text-anchor="start" data-card-width="105">data deleted</text>
         </g>
 
         <g id="node-released" data-node-id="released" data-node-detail="The owner may try again, which makes a new room." data-node-label="Not started" tabindex="0" role="button" aria-label="Focus Not started, place given back, Lifecycle state" aria-pressed="false" data-node-kind="failure" data-node-sublabel="place given back" data-node-context="Lifecycle state" data-node-card="" aria-description="The owner may try again, which makes a new room."><title>Not started · place given back · Lifecycle state</title>
           
-          <rect x="56.5" y="248" width="116" height="64" rx="8" class="c-mask"/>
-          <rect x="56.5" y="248" width="116" height="64" rx="8" class="c-security" data-animate="node" style="--step: 2;" stroke-width="1.5"/>
-          <rect data-lifecycle-final-ring="" x="59.5" y="251" width="110" height="58" rx="5" class="c-security" style="fill: none" stroke-width="1"/>
-          <g data-sigil-anchor=""><g aria-hidden="true" data-semantic-sigil="failure" class="semantic-sigil s-security" transform="translate(65.5 265.5) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
+          <rect x="56" y="298" width="140" height="64" rx="8" class="c-mask"/>
+          <rect x="56" y="298" width="140" height="64" rx="8" class="c-security" data-animate="node" style="--step: 2;" stroke-width="1.5"/>
+          <rect data-lifecycle-final-ring="" x="59" y="301" width="134" height="58" rx="5" class="c-security" style="fill: none" stroke-width="1"/>
+          <g aria-hidden="true" data-semantic-sigil="failure" class="semantic-sigil s-security" transform="translate(65 324) scale(0.75)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <circle cx="8" cy="8" r="5.3"/>
             <path d="m5.7 5.7 4.6 4.6m0-4.6-4.6 4.6"/>
-          </g></g>
-          <text data-node-label="" x="85.5" y="275.5" class="t-primary" font-size="12" font-weight="600" text-anchor="start" data-card-width="81">Not started</text>
-          <text x="62.5" y="292" class="t-muted" font-size="10" text-anchor="start" data-card-width="104">place given back</text>
+          </g>
+          <text data-node-label="" x="85" y="325.5" class="t-primary" font-size="12" font-weight="600" text-anchor="start" data-card-width="105">Not started</text>
+          <text x="85" y="342" class="t-muted" font-size="10" text-anchor="start" data-card-width="105">place given back</text>
         </g>
 
         <!-- Transition labels -->
-        <g data-edge-from="reserved" data-edge-to="offline" data-edge-label="room created" data-edge-key="0" data-edge-detail="The Registry sees that the room is live, tells it its player's name, then publishes it." data-edge-id="reserved-offline">
-          <rect x="188" y="100.7" width="84" height="16" rx="8" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="230" y="112.2" class="t-edge-emphasis" font-size="10" text-anchor="middle">room created</text>
+        <g data-edge-from="reserved" data-edge-to="offline" data-edge-label="created" data-edge-key="0" data-edge-detail="The Registry sees that the room is open, tells it its player's name, then publishes it." data-edge-id="reserved-offline">
+          <rect x="209" y="152" width="54" height="16" rx="8" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="236" y="163.5" class="t-edge-emphasis" font-size="10" text-anchor="middle">created</text>
         </g>
-        <g data-edge-from="reserved" data-edge-to="released" data-edge-label="room not created" data-edge-key="1" data-edge-detail="The place goes back. If the first attempt stopped halfway, the Registry finishes it on its next wake-up." data-edge-id="reserved-released">
-          <rect x="42.5" y="188" width="66" height="28" rx="14" class="c-mask c-pill c-pill-security"/>
-          <text x="75.5" y="199.5" class="t-edge-security" font-size="10" text-anchor="middle"><tspan x="75.5" dy="0">room not </tspan><tspan x="75.5" dy="12">created</tspan></text>
+        <g data-edge-from="reserved" data-edge-to="released" data-edge-label="not created" data-edge-key="1" data-edge-detail="The place goes back. If the first attempt stopped halfway, the Registry finishes it on its next wake-up." data-edge-id="reserved-released">
+          <rect x="42" y="244" width="78" height="16" rx="8" class="c-mask c-pill c-pill-security"/>
+          <text x="81" y="255.5" class="t-edge-security" font-size="10" text-anchor="middle">not created</text>
         </g>
         <g data-edge-from="offline" data-edge-to="online" data-edge-label="speaker connects" data-edge-key="2" data-edge-detail="Only the player that the room was started on is accepted." data-edge-id="offline-online">
-          <rect x="451" y="100.7" width="108" height="16" rx="8" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="505" y="112.2" class="t-edge-emphasis" font-size="10" text-anchor="middle">speaker connects</text>
+          <rect x="446" y="152" width="108" height="16" rx="8" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="500" y="163.5" class="t-edge-emphasis" font-size="10" text-anchor="middle">speaker connects</text>
         </g>
         <g data-edge-from="online" data-edge-to="offline" data-edge-label="speaker disconnects" data-edge-key="3" data-edge-detail="An old connection that was replaced cannot do this." data-edge-id="online-offline">
-          <rect x="444.25" y="52" width="126" height="16" rx="8" class="c-mask c-pill c-pill-default"/>
-          <text x="507.25" y="63.5" class="t-muted" font-size="10" text-anchor="middle">speaker disconnects</text>
+          <rect x="439.25" y="104" width="126" height="16" rx="8" class="c-mask c-pill c-pill-default"/>
+          <text x="502.25" y="115.5" class="t-muted" font-size="10" text-anchor="middle">speaker disconnects</text>
         </g>
-        <g data-edge-from="online" data-edge-to="closing" data-edge-label="owner ends it or 3 days idle" data-edge-key="4" data-edge-detail="Also when the owner starts another player, or unpairs this one." data-edge-id="online-closing">
-          <rect x="721" y="88.7" width="96" height="28" rx="14" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="769" y="100.2" class="t-edge-emphasis" font-size="10" text-anchor="middle"><tspan x="769" dy="0">owner ends it </tspan><tspan x="769" dy="12">or 3 days idle</tspan></text>
+        <g data-edge-from="online" data-edge-to="sleeping" data-edge-label="3 days idle" data-edge-key="4" data-edge-detail="Also when the owner starts another speaker. The room saves first, then the Registry frees the place." data-edge-id="online-sleeping">
+          <rect x="720" y="152" width="78" height="16" rx="8" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="759" y="163.5" class="t-edge-emphasis" font-size="10" text-anchor="middle">3 days idle</text>
         </g>
-        <g data-edge-from="offline" data-edge-to="closing" data-edge-label="same, or 3 days no speaker" data-edge-key="5" data-edge-detail="The owner ends it, 3 days pass without activity, the owner starts another player or unpairs this one, or the speaker stays away for 3 days." data-edge-id="offline-closing">
-          <rect x="538.75" y="28" width="168" height="16" rx="8" class="c-mask c-pill c-pill-default"/>
-          <text x="622.75" y="39.5" class="t-muted" font-size="10" text-anchor="middle">same, or 3 days no speaker</text>
+        <g data-edge-from="offline" data-edge-to="sleeping" data-edge-label="same, or 3 days no speaker" data-edge-key="5" data-edge-detail="3 days pass without activity or without the speaker, or the owner starts another speaker." data-edge-id="offline-sleeping">
+          <rect x="462.125" y="80" width="168" height="16" rx="8" class="c-mask c-pill c-pill-default"/>
+          <text x="546.125" y="91.5" class="t-muted" font-size="10" text-anchor="middle">same, or 3 days no speaker</text>
         </g>
-        <g data-edge-from="closing" data-edge-to="closed" data-edge-label="place released" data-edge-key="6" data-edge-detail="The Registry releases the place first, then the room deletes its data. If that fails, the room tries again later." data-edge-id="closing-closed">
-          <rect x="977" y="100.7" width="96" height="16" rx="8" class="c-mask c-pill c-pill-emphasis"/>
-          <text x="1025" y="112.2" class="t-edge-emphasis" font-size="10" text-anchor="middle">place released</text>
+        <g data-edge-from="sleeping" data-edge-to="offline" data-edge-label="owner wakes it" data-edge-key="6" data-edge-detail="Needs its speaker connected and a free place. The Registry saves the place first, then the room opens. If that fails, it sleeps on." data-edge-id="sleeping-offline">
+          <rect x="670.175" y="56" width="96" height="16" rx="8" class="c-mask c-pill c-pill-default"/>
+          <text x="718.175" y="67.5" class="t-muted" font-size="10" text-anchor="middle">owner wakes it</text>
+        </g>
+        <g data-edge-from="sleeping" data-edge-to="gone" data-edge-label="30 days, or end" data-edge-key="7" data-edge-detail="30 days after its last use, or when the owner ends it or unpairs its speaker." data-edge-id="sleeping-gone">
+          <rect x="1032" y="152" width="102" height="16" rx="8" class="c-mask c-pill c-pill-emphasis"/>
+          <text x="1083" y="163.5" class="t-edge-emphasis" font-size="10" text-anchor="middle">30 days, or end</text>
+        </g>
+        <g data-edge-from="online" data-edge-to="gone" data-edge-label="owner ends it" data-edge-key="8" data-edge-detail="Also when the owner unpairs the speaker, and in the same way while the speaker is away. The place goes first, then the data." data-edge-id="online-gone">
+          <rect x="888.5" y="32" width="90" height="16" rx="8" class="c-mask c-pill c-pill-default"/>
+          <text x="933.5" y="43.5" class="t-muted" font-size="10" text-anchor="middle">owner ends it</text>
         </g>
 
         <!-- Legend -->
         <g data-legend="">
-          <text x="40" y="338" class="t-primary" font-size="12" font-weight="650">Legend</text>
-          <g data-legend-semantic-kind="start" data-legend-x="40" data-legend-baseline="358" data-legend-width="136">
-            <circle cx="44.5" cy="354.5" r="4.5" style="fill: var(--arrow-emphasis)"/><path d="M 49 354.5 L 58 354.5" class="a-emphasis" stroke-width="1.4"/><path d="M 57 351 L 64 354.5 L 57 358 Z" style="fill: var(--arrow-emphasis)"/>
-            <text x="74" y="358" class="t-muted" font-size="10" font-weight="500">initial state</text>
+          <text x="40" y="388" class="t-primary" font-size="12" font-weight="650">Legend</text>
+          <g data-legend-semantic-kind="start" data-legend-x="40" data-legend-baseline="408" data-legend-width="136">
+            <circle cx="44.5" cy="404.5" r="4.5" style="fill: var(--arrow-emphasis)"/><path d="M 49 404.5 L 58 404.5" class="a-emphasis" stroke-width="1.4"/><path d="M 57 401 L 64 404.5 L 57 408 Z" style="fill: var(--arrow-emphasis)"/>
+            <text x="74" y="408" class="t-muted" font-size="10" font-weight="500">initial state</text>
           </g>
-          <g data-legend-semantic-kind="active" data-legend-x="198" data-legend-baseline="358" data-legend-width="81">
-            <rect x="198" y="350" width="14" height="9" rx="2" class="c-frontend" stroke-width="1"/>
-            <text x="220" y="358" class="t-muted" font-size="10" font-weight="500">active</text>
+          <g data-legend-semantic-kind="active" data-legend-x="198" data-legend-baseline="408" data-legend-width="81">
+            <rect x="198" y="400" width="14" height="9" rx="2" class="c-frontend" stroke-width="1"/>
+            <text x="220" y="408" class="t-muted" font-size="10" font-weight="500">active</text>
           </g>
-          <g data-legend-semantic-kind="waiting" data-legend-x="301" data-legend-baseline="358" data-legend-width="87">
-            <rect x="301" y="350" width="14" height="9" rx="2" class="c-cloud" stroke-width="1"/>
-            <text x="323" y="358" class="t-muted" font-size="10" font-weight="500">waiting</text>
+          <g data-legend-semantic-kind="waiting" data-legend-x="301" data-legend-baseline="408" data-legend-width="87">
+            <rect x="301" y="400" width="14" height="9" rx="2" class="c-cloud" stroke-width="1"/>
+            <text x="323" y="408" class="t-muted" font-size="10" font-weight="500">waiting</text>
           </g>
-          <g data-legend-semantic-kind="success" data-legend-x="410" data-legend-baseline="358" data-legend-width="87">
-            <rect x="410" y="350" width="14" height="9" rx="2" class="c-backend" stroke-width="1"/>
-            <text x="432" y="358" class="t-muted" font-size="10" font-weight="500">success</text>
+          <g data-legend-semantic-kind="success" data-legend-x="410" data-legend-baseline="408" data-legend-width="87">
+            <rect x="410" y="400" width="14" height="9" rx="2" class="c-backend" stroke-width="1"/>
+            <text x="432" y="408" class="t-muted" font-size="10" font-weight="500">success</text>
           </g>
-          <g data-legend-semantic-kind="failure" data-legend-x="519" data-legend-baseline="358" data-legend-width="130">
-            <rect x="519" y="350" width="14" height="9" rx="2" class="c-security" stroke-width="1"/>
-            <text x="541" y="358" class="t-muted" font-size="10" font-weight="500">failure / exit</text>
+          <g data-legend-semantic-kind="failure" data-legend-x="519" data-legend-baseline="408" data-legend-width="130">
+            <rect x="519" y="400" width="14" height="9" rx="2" class="c-security" stroke-width="1"/>
+            <text x="541" y="408" class="t-muted" font-size="10" font-weight="500">failure / exit</text>
           </g>
-          <g data-legend-semantic-kind="final" data-legend-x="671" data-legend-baseline="358" data-legend-width="93">
-            <rect x="671" y="350" width="14" height="9" rx="2" class="c-external" stroke-width="1"/><rect x="673.5" y="352.5" width="9" height="4" rx="1" class="c-external" style="fill: none" stroke-width="0.8"/>
-            <text x="695" y="358" class="t-muted" font-size="10" font-weight="500">final state</text>
+          <g data-legend-semantic-kind="final" data-legend-x="671" data-legend-baseline="408" data-legend-width="93">
+            <rect x="671" y="400" width="14" height="9" rx="2" class="c-external" stroke-width="1"/><rect x="673.5" y="402.5" width="9" height="4" rx="1" class="c-external" style="fill: none" stroke-width="0.8"/>
+            <text x="695" y="408" class="t-muted" font-size="10" font-weight="500">final state</text>
           </g>
         </g>
-      <text x="16" y="417" style="white-space: pre; font-size: 13px; fill: var(--text);">1. reserved-offline · reserved → offline — room created — The Registry sees that the room is live, tells it its player's name, then publishes it.</text><text x="16" y="444" style="white-space: pre; font-size: 13px; fill: var(--text);">2. reserved-released · reserved → released — room not created — The place goes back. If the first attempt stopped halfway, the Registry finishes it on its ne</text><text x="16" y="463" style="white-space: pre; font-size: 13px; fill: var(--text);">xt wake-up.</text><text x="16" y="490" style="white-space: pre; font-size: 13px; fill: var(--text);">3. offline-online · offline → online — speaker connects — Only the player that the room was started on is accepted.</text><text x="16" y="517" style="white-space: pre; font-size: 13px; fill: var(--text);">4. online-offline · online → offline — speaker disconnects — An old connection that was replaced cannot do this.</text><text x="16" y="544" style="white-space: pre; font-size: 13px; fill: var(--text);">5. online-closing · online → closing — owner ends it or 3 days idle — Also when the owner starts another player, or unpairs this one.</text><text x="16" y="571" style="white-space: pre; font-size: 13px; fill: var(--text);">6. offline-closing · offline → closing — same, or 3 days no speaker — The owner ends it, 3 days pass without activity, the owner starts another player or unp</text><text x="16" y="590" style="white-space: pre; font-size: 13px; fill: var(--text);">airs this one, or the speaker stays away for 3 days.</text><text x="16" y="617" style="white-space: pre; font-size: 13px; fill: var(--text);">7. closing-closed · closing → closed — place released — The Registry releases the place first, then the room deletes its data. If that fails, the room tries </text><text x="16" y="636" style="white-space: pre; font-size: 13px; fill: var(--text);">again later.</text><text x="16" y="663" style="white-space: pre; font-size: 13px; fill: var(--text);">8. reserved — Place reserved — The Registry holds a place and a code. Nobody can use the room yet.</text><text x="16" y="690" style="white-space: pre; font-size: 13px; fill: var(--text);">9. offline — Open, no speaker — Every new room starts here. No new song starts.</text><text x="16" y="717" style="white-space: pre; font-size: 13px; fill: var(--text);">10. online — Open, speaker on — The owner's speaker is connected.</text><text x="16" y="744" style="white-space: pre; font-size: 13px; fill: var(--text);">11. closing — Closing — Pages and speaker are told that the room ended.</text><text x="16" y="771" style="white-space: pre; font-size: 13px; fill: var(--text);">12. closed — Closed — A room ID is never used again.</text><text x="16" y="798" style="white-space: pre; font-size: 13px; fill: var(--text);">13. released — Not started — The owner may try again, which makes a new room.</text></svg>
+      <text x="16" y="467" style="white-space: pre; font-size: 13px; fill: var(--text);">1. reserved-offline · reserved → offline — created — The Registry sees that the room is open, tells it its player's name, then publishes it.</text><text x="16" y="494" style="white-space: pre; font-size: 13px; fill: var(--text);">2. reserved-released · reserved → released — not created — The place goes back. If the first attempt stopped halfway, the Registry finishes it on its next wake-up.</text><text x="16" y="521" style="white-space: pre; font-size: 13px; fill: var(--text);">3. offline-online · offline → online — speaker connects — Only the player that the room was started on is accepted.</text><text x="16" y="548" style="white-space: pre; font-size: 13px; fill: var(--text);">4. online-offline · online → offline — speaker disconnects — An old connection that was replaced cannot do this.</text><text x="16" y="575" style="white-space: pre; font-size: 13px; fill: var(--text);">5. online-sleeping · online → sleeping — 3 days idle — Also when the owner starts another speaker. The room saves first, then the Registry frees the place.</text><text x="16" y="602" style="white-space: pre; font-size: 13px; fill: var(--text);">6. offline-sleeping · offline → sleeping — same, or 3 days no speaker — 3 days pass without activity or without the speaker, or the owner starts another speaker.</text><text x="16" y="629" style="white-space: pre; font-size: 13px; fill: var(--text);">7. sleeping-offline · sleeping → offline — owner wakes it — Needs its speaker connected and a free place. The Registry saves the place first, then the room opens. If t</text><text x="16" y="648" style="white-space: pre; font-size: 13px; fill: var(--text);">hat fails, it sleeps on.</text><text x="16" y="675" style="white-space: pre; font-size: 13px; fill: var(--text);">8. sleeping-gone · sleeping → gone — 30 days, or end — 30 days after its last use, or when the owner ends it or unpairs its speaker.</text><text x="16" y="702" style="white-space: pre; font-size: 13px; fill: var(--text);">9. online-gone · online → gone — owner ends it — Also when the owner unpairs the speaker, and in the same way while the speaker is away. The place goes first, then the</text><text x="16" y="721" style="white-space: pre; font-size: 13px; fill: var(--text);"> data.</text><text x="16" y="748" style="white-space: pre; font-size: 13px; fill: var(--text);">10. reserved — Place reserved — The Registry holds a place and a code. Nobody can use the room yet.</text><text x="16" y="775" style="white-space: pre; font-size: 13px; fill: var(--text);">11. offline — Open, no speaker — A new room and a woken one start here. No new song starts.</text><text x="16" y="802" style="white-space: pre; font-size: 13px; fill: var(--text);">12. online — Open, speaker on — The owner's speaker is connected.</text><text x="16" y="829" style="white-space: pre; font-size: 13px; fill: var(--text);">13. sleeping — Sleeping — Its link, songs, activity and people stay. Nobody can change the music, and its speaker waits.</text><text x="16" y="856" style="white-space: pre; font-size: 13px; fill: var(--text);">14. gone — Gone — Its code leads nowhere. The next start on that speaker makes an empty room.</text><text x="16" y="883" style="white-space: pre; font-size: 13px; fill: var(--text);">15. released — Not started — The owner may try again, which makes a new room.</text></svg>

@@ -5,7 +5,7 @@
 
 How the Home, Room and Big screen pages look and work, and the order they are built in. The [room design](2026-12-28-shared-speaker-room-design.md) stays the only source of product behaviour. Items marked **(call)** were chosen by the designer and may be changed at review.
 
-The approved mockups are in [2026-12-31-page-design](2026-12-31-page-design/): [logo](2026-12-31-page-design/logo.html), [Home](2026-12-31-page-design/home.html), [Room](2026-12-31-page-design/room.html) and [Big screen](2026-12-31-page-design/big-screen.html). Open them in a browser; the dark bar at the top switches states and is not part of the page. They settle layout, sizes, colours, wording and motion. Where this text differs from a mockup, this text wins. They are pictures of the result, not code to copy: they skip escaping, use sample songs and load fonts from Google.
+The approved mockups are in [2026-12-31-page-design](2026-12-31-page-design/): [logo](2026-12-31-page-design/logo.html), [Home](2026-12-31-page-design/home.html), [Room](2026-12-31-page-design/room.html), [sleeping rooms](2026-12-31-page-design/sleeping.html) and [Big screen](2026-12-31-page-design/big-screen.html). Open them in a browser; the dark bar at the top switches states and is not part of the page. They settle layout, sizes, colours, wording and motion. Where this text differs from a mockup, this text wins. They are pictures of the result, not code to copy: they skip escaping, use sample songs and load fonts from Google.
 
 ## 1. Intent
 
@@ -128,6 +128,7 @@ Two panels: joining on the left, the speaker on the right. On phones, joining co
 | Signed in, no speaker | | Three steps and the pairing code field |
 | One speaker or more | | A card for each, see group 6 in section 7 |
 | Own room open | Leaves out "Back" if it is the same room | **Open** on its card |
+| Own room sleeping | The same | **Wake** on its card |
 | Service full | | A note under the cards |
 
 - A room code can be typed before signing in. The person then signs in and lands in the room.
@@ -244,14 +245,14 @@ Asked for and approved by the Product Owner on 2027-01-01. It replaces the arran
 - Activity is never read out by itself. It would interrupt at every song. **(call)**
 
 **5. Owner and invite**
-- Unpairing asks first, and says that the room on that speaker ends, if it has one.
+- Unpairing asks first, and says that the room on that speaker, open or sleeping, is gone for good, with its songs and its link.
 - The QR code holds the invite link.
 - It stands in the **Invite** window, for the owner and for guests, above the room code. The window says "Scan this, or share the link. Nothing to install."
 - **It looks like Mueue.** Asked for and chosen by the Product Owner on 2027-01-02 from four drawings: neighbouring squares flow together into rounded shapes, the three corner marks are rounded, and a disc with the note stands in the middle. All of it is in a dark version of the song's colour, on a white field in the light and the dark look, because some phones do not read a light code on a dark field. It carries enough spare information to be read although the disc covers its middle.
 - It is 328 pixels wide at most, larger than in the mockup. People hold their phone close to scan it, so reading from far away is not needed. In a low or narrow window it shrinks so that the window fits without scrolling. On a phone held sideways it stands beside the rest. **(call)**
 - It is drawn on the page itself. The link is not sent to any other service to make a picture of it.
 - Screen readers hear "QR code with the invite link". The code and **Copy link** stay for everyone who cannot scan.
-- With the speaker offline, the owner's warning says when the room ends: "Check that its computer is on and connected. The room ends on Tuesday at 18:40 if it stays away." On the last day it leaves the day out. This replaces "if it stays away too long". Guests do not see the time, because they can do nothing about it. **(call)**
+- With the speaker offline, the owner's warning says when the room falls asleep: "Check that its computer is on and connected. The room falls asleep on Tuesday at 18:40 if it stays away." On the last day it leaves the day out. This replaces "if it stays away too long". Guests do not see the time, because they can do nothing about it. **(call)**
 
 **6. Names and several speakers**
 
@@ -259,15 +260,18 @@ Asked for by the Product Owner on 2027-01-02. The Home mockup shows every state.
 
 - **Every speaker has a card:** its name, what it is doing, one button, and three dots with **Rename** and **Unpair**. With one speaker it is the same card. **(call)**
 - A card says "Ready", "Room open", "Not connected" or "Looking for it…". Its button is **Start**, or **Open** while its room is open. A speaker that is not connected has **Start** switched off, and the line above the cards says what to check, with **Check again**.
-- While one room is open, its **Open** is the strong button and the other cards have a quieter **Start**. That one asks first: "Start Living room? This ends the room at IT, with its waiting songs." If the new room then cannot start, a line under the cards says "The room at IT has ended, but Living room could not start. Try again."
+- While one room is open, its **Open** is the strong button and the other cards have a quieter **Start**. That one asks first: "Start Living room? The room at IT goes to sleep. Its songs are kept." If the new room then cannot start, a line under the cards says "The room at IT is asleep, but Living room could not start. Try again."
+- **A speaker with a sleeping room** says "Sleeping", with a small moon, or "Sleeping, not connected". Its button is **Wake** in place of **Start**, and asks in the same way. Its three dots begin with **View room**, which opens the page of the sleeping room and starts nothing. Nothing tells how many songs wait. **(call)**
 - **Right after pairing, one window asks for the name.** **Not now** leaves it out. The card of a speaker without a name says "Speaker", and "Room K7PX4M" in place of "Room open". With two or more of them they are "Speaker 1", "Speaker 2" and so on, in the order they were paired, on Home and in its questions only. **(call)**
 - **Add a speaker** shows the three steps and the pairing code field. **Cancel** goes back to the cards. Nothing ends.
 - In the room, the owner has a small pencil beside the name on a laptop, and **Rename** in the phone's menu. Everyone sees a new name at once.
 - **Back to your last room** on Home says the name that the room had when this browser last showed it. Asked for by the Product Owner on 2027-01-02.
 - **Invite** says "Invite people to IT", and keeps the code, the QR code and the link.
+- **The page of a sleeping room** is one panel: "IT is sleeping", how many songs are kept and until when, and for its owner **Wake room** and **End room**, which asks first. Others read whom to ask. Someone who was never in it reads "This room is sleeping", and is not asked for another code. The [sleeping rooms mockup](2026-12-31-page-design/sleeping.html) shows every state; what it shows about hosts and requests is not built yet.
+- When an open room falls asleep or wakes, pages in it change by themselves.
 - A name too long for its place ends in "…" in the room, and takes more lines on a card. **(call)**
 
-**The room must also tell pages** how many skip votes are needed, the result and totals of the last vote on this play, when the room closes if the speaker stays away, and whether auto queue is resting. Pages never work these out.
+**The room must also tell pages** how many skip votes are needed, the result and totals of the last vote on this play, when the room falls asleep if the speaker stays away, and whether auto queue is resting. Pages never work these out.
 
 Work on the player without a screen, such as resuming mid-song and restarting a crashed browser, stays in the build order of the room design and is not part of this document.
 

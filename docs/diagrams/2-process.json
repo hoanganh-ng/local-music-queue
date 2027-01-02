@@ -72,7 +72,7 @@
       "from": "registry",
       "to": "room",
       "y": 344,
-      "label": "isLive, rename"
+      "label": "settle, rename"
     },
     {
       "from": "room",
@@ -218,7 +218,7 @@
       "dot": "amber",
       "title": "If something stops halfway",
       "items": [
-        "Registry wakes itself to finish a start. Room wakes itself to finish an ending.",
+        "Registry wakes itself to finish a start or a waking. Room wakes itself to finish an ending or falling asleep.",
         "Alarms replace timers, so both can sleep between events."
       ]
     },
@@ -226,7 +226,8 @@
       "dot": "slate",
       "title": "Simplified",
       "items": [
-        "Page messages reach the Room over a socket the Worker checked when it opened."
+        "Page messages reach the Room over a socket the Worker checked when it opened.",
+        "Waking goes like a start, with wake(room) for create(room). Falling asleep goes like an ending, but keeps the data."
       ]
     }
   ]

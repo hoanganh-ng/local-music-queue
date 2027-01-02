@@ -1,10 +1,10 @@
 # Sleeping rooms and hosts: design
 
 **Date:** 2027-01-02
-**Status:** Approved by the Product Owner on 2027-01-02, after the Architecture Council
+**Status:** Approved by the Product Owner on 2027-01-02, after the Architecture Council. Step 1 of section 8 is built; step 2, hosts, is not
 **Issue:** #72
 
-It changes the [room design](2026-12-28-shared-speaker-room-design.md) and the [page design](2026-12-31-page-design.md). Section 9 lists where. Until it is built, those two describe what exists.
+It changes the [room design](2026-12-28-shared-speaker-room-design.md) and the [page design](2026-12-31-page-design.md). Section 9 lists where. Those two describe what is built; for hosts, this one is ahead of them.
 
 Items marked **(call)** were chosen by the designer and approved with the rest.
 
