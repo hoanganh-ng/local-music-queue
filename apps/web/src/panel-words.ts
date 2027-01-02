@@ -17,7 +17,7 @@ export type PanelWords = {
 
 /** What the panel says about the lookup, a refusal and the limit. */
 export function panelWords(state: RoomState, { count, limit }: RoomView["ownWaiting"]): PanelWords {
-  const { lookup, refused } = state;
+  const { lookup, refused, unanswered } = state;
   const videos = lookup?.status === "found" ? lookup.videos : [];
   const isFull = count >= limit;
   const shown = lookupWords(state);
@@ -45,7 +45,12 @@ export function panelWords(state: RoomState, { count, limit }: RoomView["ownWait
       spoken.push(`${video.title}: ${words}`);
     }
   }
-  if (isFull && videos.length > 0 && !isLimitSaid) shown.push(limitWords(limit));
+  // Not for the song just added: the results are about to close, and would jump.
+  const isAdding = unanswered.includes("add-song");
+  const hasAdded = lookup?.status === "found" && lookup.added.length > 0;
+  if (isFull && videos.length > 0 && !isLimitSaid && !isAdding && !hasAdded) {
+    shown.push(limitWords(limit));
+  }
   return { shown, spoken, atRow };
 }
 

@@ -11,6 +11,12 @@ export type QueueEntry = {
 
 export type QueueSnapshot = { readonly entries: readonly QueueEntry[] };
 
+/** Whether the person may add another song. */
+export function hasFreeSlot({ entries }: QueueSnapshot, person: PersonId): boolean {
+  const own = entries.filter((entry) => entry.addedBy === person);
+  return own.length < MAX_WAITING_PER_PERSON;
+}
+
 export class Queue {
   readonly #entries: QueueEntry[];
 
@@ -51,10 +57,7 @@ export class Queue {
     song: Song;
     addedBy: PersonId;
   }): Outcome<"limit-reached" | "already-waiting"> {
-    const waitingCount = this.#entries.filter(
-      (waiting) => waiting.addedBy === entry.addedBy,
-    ).length;
-    if (waitingCount >= MAX_WAITING_PER_PERSON) {
+    if (!hasFreeSlot(this, entry.addedBy)) {
       return refuse("limit-reached");
     }
     const alreadyWaiting = this.#entries.some(

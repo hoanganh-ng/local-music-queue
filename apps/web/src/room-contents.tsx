@@ -49,7 +49,12 @@ export function RoomContents({ connection, view, environment }: Props) {
         <main class="page">
           <div class="adding">
             {view.actions.includes("search") && (
-              <AddSong connection={connection} view={view} field={field} />
+              <AddSong
+                connection={connection}
+                view={view}
+                field={field}
+                later={environment.later}
+              />
             )}
           </div>
           {/* A browser lets Tab reach what only scrolls: not while all of it is covered. */}
