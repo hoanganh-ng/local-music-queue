@@ -90,7 +90,13 @@ export function RoomDialogs({
         />
       )}
       {view.actions.includes("end-room") && (
-        <EndRoom connection={connection} isOpen={shown === "end"} opener={opener} close={close} />
+        <EndRoom
+          connection={connection}
+          turn={view.turn}
+          isOpen={shown === "end"}
+          opener={opener}
+          close={close}
+        />
       )}
     </>
   );

@@ -6,9 +6,10 @@ import type { Deps, PlayerSource } from "../../src/usecases/messages.ts";
 import { readSpeakers } from "../../src/usecases/read-speakers.ts";
 import { routePlayer } from "../../src/usecases/route-player.ts";
 import { runPlayerReport } from "../../src/usecases/run-room-event.ts";
-import type { startRoom } from "../../src/usecases/start-room.ts";
+import { startRoom } from "../../src/usecases/start-room.ts";
 import { unpairPlayer } from "../../src/usecases/unpair-player.ts";
 import { wakeRoom } from "../../src/usecases/wake-room.ts";
+import { HOUR } from "../domain/builders.ts";
 import {
   ann,
   atEveryStop,
@@ -135,7 +136,7 @@ test("unpairing spares a room the owner starts just before the pairing changes",
   const next = new Party(w, place.id);
   expect(await next.connect()).toEqual({ ok: true });
   expect(await isAccepted(w, next.player())).toBe(true);
-  expect(w.seen()).toEqual({ ...s.seen, room: place.id });
+  expect(w.seen()).toEqual({ ...s.seen, room: { id: place.id, turn: 1 } });
 });
 test("unpairing on an old confirmation spares the same machine paired again", async () => {
   const s = await confirmed();
@@ -156,7 +157,8 @@ test("unpairing cannot be undone by an overlapping start that creates its room l
   const accepted: string[] = [];
   const tryFormer = async (when: string) => {
     for (const former of formers) {
-      if ((await connectPlayer(w.deps, former, null)).ok) accepted.push(`connect ${when}`);
+      if ((await connectPlayer(w.deps, { ...former, turn: 1 }, null)).ok)
+        accepted.push(`connect ${when}`);
       if ((await runPlayerReport(w.deps, former, () => {})).ok) accepted.push(`report ${when}`);
     }
   };
@@ -204,7 +206,8 @@ test.each([
   const accepted: string[] = [];
   const tryFormer = async (when: string) => {
     for (const former of formers) {
-      if ((await connectPlayer(w.deps, former, null)).ok) accepted.push(`connect ${when}`);
+      if ((await connectPlayer(w.deps, { ...former, turn: 1 }, null)).ok)
+        accepted.push(`connect ${when}`);
       if ((await runPlayerReport(w.deps, former, () => {})).ok) accepted.push(`report ${when}`);
     }
   };
@@ -301,7 +304,7 @@ test("nothing left over from before an unpairing touches the next room", async (
   const intruder = { ...former, room: next.room }; // even on the same connection ID
   const refused = { ok: false, reason: "not-the-player" };
   expect(await runPlayerReport(w.deps, intruder, () => {})).toEqual(refused);
-  expect(await connectPlayer(w.deps, intruder, null)).toEqual(refused);
+  expect(await connectPlayer(w.deps, { ...intruder, turn: 1 }, null)).toEqual(refused);
   expect(await unpair(s)).toEqual(stale);
   await wakeRoom(w.deps, p.room);
   await w.advance(CLEANUP_RETRY_MS);
@@ -349,4 +352,29 @@ test("unpairing one player leaves the room of another", async () => {
   expect(await isAccepted(w, p.player())).toBe(true);
   expect(places(w).map((place) => place.id)).toEqual([p.room]);
   expect(await readSpeakers(w.deps, owner.id)).toMatchObject([{ pairing: w.pairing() }]);
+});
+
+test("unpairing deletes the room that was shown, and not its next sleep or waking", async () => {
+  const p = await party();
+  const w = p.world;
+  const pairing = w.pairing();
+  const ask = (turn: number) =>
+    unpairPlayer(w.deps, owner.id, { pairing, room: { id: p.room, turn } });
+  await w.advance(72 * HOUR);
+  expect(await ask(1)).toEqual(stale);
+  expect(await unpairPlayer(w.deps, owner.id, { pairing, room: null })).toEqual(stale);
+
+  const wakes = { id: p.room, turn: 2 };
+  expect(await startRoom(w.deps, owner, { pairing, wakes, sleeps: null })).toMatchObject({
+    ok: true,
+  });
+  expect(await ask(2)).toEqual(stale);
+  await w.advance(72 * HOUR);
+  expect(await ask(2)).toEqual(stale);
+  expect(p.turn).toBe(4);
+
+  expect(await ask(4)).toEqual({ ok: true });
+  expect(w.rooms.size).toBe(0);
+  expect(w.registry.registry.openRooms).toEqual({ rooms: [], sleeping: [] });
+  expect(await routePlayer(w.deps, speaker)).toBe("unpaired");
 });

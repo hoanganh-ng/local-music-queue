@@ -72,6 +72,7 @@ function shown(event: RoomEvent, members: MembersSnapshot, reader: PersonId): Lo
       return { type: event.type, entry: songOf(event.entry), why: event.why };
     case "paused":
     case "resumed":
+    case "room-woke":
       return { type: event.type, by: name(event.by), isMine: own(event.by) };
     case "vote-opened":
       return { type: event.type };

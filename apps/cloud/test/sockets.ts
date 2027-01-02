@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { type RoomId, roomId } from "@lmq/core/domain/ids.ts";
 import { PAIRING_CODE_LIFETIME_MS } from "@lmq/core/domain/limits.ts";
 import type { Profile } from "@lmq/core/domain/members.ts";
+import type { Seen } from "@lmq/core/domain/open-rooms.ts";
 import { PLAYER_VERSION, PLAYER_VERSION_HEADER, parseMessage } from "@lmq/protocol/connection.ts";
 import { ToPage } from "@lmq/protocol/to-page.ts";
 import { ToPlayer } from "@lmq/protocol/to-player.ts";
@@ -157,13 +158,15 @@ export function refusal(response: Response, status: number, refused: string) {
   return answer(response, status, { refused });
 }
 
+const shownRoom = v.nullable(v.object({ id: v.string(), code: v.string(), turn: v.number() }));
 const speakersAnswer = v.object({
   speakers: v.array(
     v.object({
       pairing: v.string(),
       name: v.nullable(v.string()),
       isWaiting: v.boolean(),
-      room: v.nullable(v.object({ id: v.string(), code: v.string() })),
+      room: shownRoom,
+      sleeping: shownRoom,
     }),
   ),
 });
@@ -176,9 +179,13 @@ export async function speakers(by: Profile) {
 }
 
 /** On the given speaker, or on the one this person paired first. */
-export async function start(by: Profile, chosen?: string, ends: string | null = null) {
+export async function start(
+  by: Profile,
+  chosen?: string,
+  seen: { wakes?: Seen; sleeps?: Seen } = {},
+) {
   const pairing = chosen ?? (await speakers(by))[0]?.pairing;
-  const response = await api("/api/rooms", by, { pairing, ends });
+  const response = await api("/api/rooms", by, { pairing, wakes: null, sleeps: null, ...seen });
   expect(response.status).toBe(200);
   return roomId(v.parse(v.object({ room: v.string() }), await response.json()).room);
 }

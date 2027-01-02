@@ -53,7 +53,12 @@ function viewOf(account: Account, isAdding: boolean): string {
   if (account.phase !== "signed-in") return account.phase;
   if (isAdding) return "adding";
   const { speakers, isLooking } = account;
-  const states = speakers.map((each) => [each.pairing, each.isWaiting, each.room?.id ?? null]);
+  const states = speakers.map((each) => [
+    each.pairing,
+    each.isWaiting,
+    each.room?.id ?? null,
+    each.sleeping?.id ?? null,
+  ]);
   return JSON.stringify([isLooking, states]);
 }
 

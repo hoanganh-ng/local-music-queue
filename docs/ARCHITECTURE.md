@@ -44,9 +44,9 @@ Dependencies point inward only. **[auto]**
 | AutoQueue | class | Whether auto queue is on or resting, which pick was asked for, and which seeds were tried for it | `auto-queue.ts` |
 | Room | class | One group and one speaker; owns all of the above | `room.ts` |
 | Pairings | class | Pairing codes, which players belong to whom, and their names | `pairings.ts` |
-| OpenRooms | class | Open rooms and codes: 20 in total, one per owner | `open-rooms.ts` |
+| OpenRooms | class | Open and sleeping rooms and their codes: at most 20 open, one open per owner, one room per player | `open-rooms.ts` |
 | AttemptLimit | class | Counting recent wrong codes, without knowing whose they are | `attempt-limit.ts` |
-| Registry | class | Owns pairings, open rooms and wrong-code limits, and keeps them consistent | `registry.ts` |
+| Registry | class | Owns pairings, open and sleeping rooms and wrong-code limits, and keeps them consistent | `registry.ts` |
 
 The activity log is not a class. `Room` returns typed events, and the cloud stores the latest 500 separately, so a live room never carries its log. All paths are under `packages/core/src/domain/`; tests are under `packages/core/test/domain/` with the same name and `.test.ts`.
 

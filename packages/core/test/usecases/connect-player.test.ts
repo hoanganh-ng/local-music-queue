@@ -71,10 +71,18 @@ test("a speaker waits while its room is still starting", async () => {
   expect(w.rooms.size).toBe(1);
   expect(await routePlayer(w.deps, speaker)).toBe("wait");
 });
-test("a speaker is not sent to an expired room, which is cleaned up instead", async () => {
+test("a speaker waits while its room sleeps, also if the Registry still lists it as open", async () => {
   const p = await party();
   const w = p.world;
   w.now += 72 * HOUR;
+  expect(await routePlayer(w.deps, speaker)).toBe("wait");
+  expect(w.record(p.room).turn).toBe(2);
+  expect(await routePlayer(w.deps, speaker)).toBe("wait");
+});
+test("a speaker is not sent to an expired room, which is cleaned up instead", async () => {
+  const p = await party();
+  const w = p.world;
+  w.now += 720 * HOUR;
   expect(await routePlayer(w.deps, speaker)).toBe("wait");
   expect(w.rooms.size).toBe(0);
   expect(w.registry.registry.openRooms.rooms).toEqual([]);
@@ -88,7 +96,7 @@ test("a speaker is told to wait when an ended room cannot be cleared away", asyn
 test("a speaker is sent to the room the owner started while an ended one was cleared", async () => {
   const p = await party();
   const w = p.world;
-  w.now += 72 * HOUR;
+  w.now += 720 * HOUR;
   const { registry } = w.deps;
   let next: string | null = null;
   // Between the cleanup and the second look: the first Registry call that finds the room gone.
@@ -117,7 +125,7 @@ test("refuses a speaker with another pairing", async () => {
   const p = await party();
   const w = p.world;
   const before = w.record(p.room);
-  const other = { ...p.player(connectionId("player-2")), pairing: pairingId("other") };
+  const other = { ...p.player(connectionId("player-2")), pairing: pairingId("other"), turn: 1 };
   const refused = { ok: false, reason: "not-the-player" };
   expect(await connectPlayer(w.deps, other, null)).toEqual(refused);
   expect(await disconnectPlayer(w.deps, { ...other, connection: PLAYER })).toEqual(refused);

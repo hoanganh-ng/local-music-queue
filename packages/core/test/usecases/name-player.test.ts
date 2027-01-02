@@ -143,12 +143,14 @@ test("only the owner is told which speaker it is", async () => {
   expect(view(owner)).toMatchObject({ name: null, speaker: w.pairing() });
   expect(view(ann)).toMatchObject({ name: null, speaker: null });
 });
-test("a new name does not keep a quiet room open", async () => {
+test("a new name does not keep a quiet room awake", async () => {
   const p = await party();
   const w = p.world;
   await w.advance(71 * HOUR);
   await give(w, "IT");
   await w.advance(HOUR);
+  expect(w.record(p.room).turn).toBe(2);
+  await w.advance(27 * 24 * HOUR);
   expect(w.rooms.size).toBe(0);
   expect(await give(w, "Living room")).toEqual({ ok: true }); // and a room that is gone is no fault
 });

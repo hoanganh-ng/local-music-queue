@@ -1,5 +1,6 @@
 import { type ConnectionId, type EpochMs, entryId, type PersonId, playId } from "../domain/ids.ts";
 import { CLEANUP_RETRY_MS, LOOKUP_TIMEOUT_MS } from "../domain/limits.ts";
+import { isOpenTurn } from "../domain/open-rooms.ts";
 import { Play } from "../domain/play.ts";
 import { Room } from "../domain/room.ts";
 import type { Events } from "../domain/room-event.ts";
@@ -7,7 +8,8 @@ import type { Connection } from "../ports/connections.ts";
 import type { LogEntry, RoomRecord } from "../ports/room-store.ts";
 import { toLogLine } from "./log-line.ts";
 import type { RoomMessage } from "./messages.ts";
-import { roomView, screenView } from "./room-view.ts";
+import { screenView, turnOf } from "./room-view.ts";
+import { pageView } from "./sleeping-view.ts";
 
 export type Outgoing = { readonly to: ConnectionId; readonly message: RoomMessage };
 
@@ -41,6 +43,32 @@ export class RoomWork {
     this.now = now;
     this.newId = newId;
     this.#loaded = record;
+  }
+
+  get turn(): number {
+    return turnOf(this.draft);
+  }
+
+  get isAsleep(): boolean {
+    return !isOpenTurn(this.turn);
+  }
+
+  /** Nothing that is asked from now on reaches the old turn. Its place is freed after the save. */
+  fallAsleep(): void {
+    this.room.fallAsleep(this.now);
+    this.draft.turn = this.turn + 1;
+    this.draft.holdsPlace = true;
+    this.draft.lookups = [];
+    this.draft.results = [];
+  }
+
+  /** The player that is on its way is a new one, and its absence so far is no loss. */
+  wakeUp(turn: number, by: PersonId): void {
+    this.draft.turn = turn;
+    this.draft.player = null;
+    this.draft.holdsPlace = false;
+    this.draft.hasHadPlayer = false;
+    this.log(this.room.wakeUp(by, playId(this.newId()), this.now));
   }
 
   log(result: Events): void {
@@ -78,14 +106,17 @@ export class RoomWork {
   }
 
   /**
-   * Applies every deadline that has passed. The room may be closing afterwards. Only the shared path
-   * calls this (run-room-event.ts).
+   * Applies every deadline that has passed. The room may be asleep or closing afterwards. Only the
+   * shared path calls this (save-room-event.ts).
    */
   passTime(): void {
-    const result = this.room.tick(this.now);
-    this.log(result);
-    if (result.ended !== null) {
-      this.draft.isClosing = true;
+    if (!this.isAsleep) {
+      const result = this.room.tick(this.now);
+      this.log(result);
+      if (result.isQuiet) this.fallAsleep();
+    }
+    if (this.isAsleep) {
+      this.draft.isClosing = this.room.keptUntil <= this.now;
       return;
     }
     for (const lookup of this.draft.lookups) {
@@ -101,11 +132,11 @@ export class RoomWork {
   }
 
   /**
-   * Completes the event. Only the shared path calls this (run-room-event.ts), and start-room.ts to
+   * Completes the event. Only the shared path calls this (save-room-event.ts), and create-room.ts to
    * create a record.
    */
   finish(pages: readonly Connection[]): Finished {
-    if (!this.draft.isClosing) {
+    if (!this.draft.isClosing && !this.isAsleep) {
       this.#forgetPickWithoutLookup();
       this.#startNextSong();
       this.#dropUnwantedMix();
@@ -118,10 +149,24 @@ export class RoomWork {
       log: this.#log,
       isChanged: !isSame(record, this.#loaded),
       wakeAt: this.#wakeAt(),
-      outgoing: record.isClosing
-        ? roomEnded(record, pages)
-        : [...this.#reachable(pages), ...this.#pageMessages(record, pages)],
+      outgoing: record.isClosing ? roomEnded(record, pages) : this.#messages(record, pages),
     };
+  }
+
+  #messages(record: RoomRecord, pages: readonly Connection[]): Outgoing[] {
+    if (!record.holdsPlace) {
+      return [...this.#reachable(pages), ...this.#pageMessages(record, pages)];
+    }
+    // Everyone is told at every event until the place is free, because the process may have stopped
+    // between saving the sleep and sending.
+    const { player } = record;
+    const ended = player === null ? [] : [{ to: player, message: ROOM_ENDED }];
+    const sleeping = pages.flatMap(({ id, person }) =>
+      person === "screen" || !isMember(record, person)
+        ? []
+        : [{ to: id, message: pageView(record, person, this.now) }],
+    );
+    return [...ended, ...sleeping];
   }
 
   #reachable(pages: readonly Connection[]): Outgoing[] {
@@ -185,7 +230,8 @@ export class RoomWork {
   }
 
   #wakeAt(): EpochMs {
-    if (this.draft.isClosing) return this.now + CLEANUP_RETRY_MS;
+    if (this.draft.isClosing || this.draft.holdsPlace) return this.now + CLEANUP_RETRY_MS;
+    if (this.isAsleep) return this.room.keptUntil;
     return Math.min(this.room.nextWakeAt, ...this.draft.lookups.map((lookup) => lookup.due));
   }
 
@@ -203,7 +249,7 @@ export class RoomWork {
       }
     }
     for (const [to, person] of views) {
-      messages.push({ to, message: { type: "room", view: roomView(record, person, this.now) } });
+      messages.push({ to, message: pageView(record, person, this.now) });
     }
     return [...messages, ...this.#logMessages(record, pages)];
   }
@@ -211,11 +257,12 @@ export class RoomWork {
   #isViewChanged(record: RoomRecord, person: PersonId): boolean {
     if (!isMember(record, person)) return false;
     if (!isMember(this.#loaded, person)) return true;
-    return !isSame(roomView(record, person, this.now), roomView(this.#loaded, person, this.now));
+    return !isSame(pageView(record, person, this.now), pageView(this.#loaded, person, this.now));
   }
 
   #logMessages(record: RoomRecord, pages: readonly Connection[]): Outgoing[] {
-    if (this.#log.length === 0) return [];
+    // A page that sees the room asleep reads what it missed once the room is awake.
+    if (this.#log.length === 0 || this.isAsleep) return [];
     return pages.flatMap(({ id, person }) => {
       if (person === "screen" || !isMember(record, person)) return [];
       const lines = this.#log.map((entry) => toLogLine(entry, record.room.members, person));
@@ -224,10 +271,12 @@ export class RoomWork {
   }
 }
 
+const ROOM_ENDED = { type: "room-ended" } as const;
+
 function roomEnded(record: RoomRecord, pages: readonly Connection[]): Outgoing[] {
   const everyone = pages.map((page) => page.id);
   if (record.player !== null) everyone.push(record.player);
-  return everyone.map((to) => ({ to, message: { type: "room-ended" } }));
+  return everyone.map((to) => ({ to, message: ROOM_ENDED }));
 }
 
 function isMember(record: RoomRecord, person: PersonId): boolean {

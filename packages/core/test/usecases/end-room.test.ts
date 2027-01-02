@@ -60,7 +60,7 @@ test("refuses everything while closing and tells the speaker to stop", async () 
 });
 test("an expired room frees its place", async () => {
   const p = await party();
-  await p.world.advance(72 * HOUR);
+  await p.world.advance(720 * HOUR);
   expect(p.world.rooms.size).toBe(0);
   expect(p.world.registry.registry.openRooms.rooms).toEqual([]);
   expect(p.world.to(PLAYER).at(-1)).toEqual({ type: "room-ended" });
@@ -136,7 +136,7 @@ test("the service ends a room that is live, closing or already gone", async () =
   const gone = await party();
   gone.world.rooms.clear();
   for (const p of [await party(), await closing(), gone]) {
-    await closeRoom(p.world.deps, p.room);
+    await closeRoom(p.world.deps, p.seen);
     expect(p.world.rooms.size).toBe(0);
     expect(places(p.world)).toEqual([]);
   }
@@ -144,7 +144,7 @@ test("the service ends a room that is live, closing or already gone", async () =
 });
 test("the service ending a room tells the speaker to stop", async () => {
   const p = await party();
-  await closeRoom(p.world.deps, p.room);
+  await closeRoom(p.world.deps, p.seen);
   expect(p.world.to(PLAYER).at(-1)).toEqual({ type: "room-ended" });
 });
 test("the service is told when an ending was stopped anywhere", async () => {
@@ -153,7 +153,7 @@ test("the service is told when an ending was stopped anywhere", async () => {
     return { world: p.world, p, isClosed: false };
   };
   const close = async (state: Awaited<ReturnType<typeof setUp>>) => {
-    await closeRoom(state.world.deps, state.p.room);
+    await closeRoom(state.world.deps, state.p.seen);
     state.isClosed = true;
   };
   let closed = 0;
@@ -165,7 +165,7 @@ test("the service is told when an ending was stopped anywhere", async () => {
 test("one failed cleanup is made good before the service is answered", async () => {
   const p = await party();
   p.world.failNext = "registry.change";
-  await closeRoom(p.world.deps, p.room);
+  await closeRoom(p.world.deps, p.seen);
   expect(p.world.rooms.size).toBe(0);
   expect(places(p.world)).toEqual([]);
 });
@@ -173,7 +173,7 @@ test("one failed cleanup is made good before the service is answered", async () 
 test("closing is not reported as done while the place cannot be released", async () => {
   const p = await party();
   p.world.isRegistryDown = true;
-  await expect(closeRoom(p.world.deps, p.room)).rejects.toThrow();
+  await expect(closeRoom(p.world.deps, p.seen)).rejects.toThrow();
   p.world.isRegistryDown = false;
   expect(p.world.record(p.room).isClosing).toBe(true);
   await p.world.advance(CLEANUP_RETRY_MS);

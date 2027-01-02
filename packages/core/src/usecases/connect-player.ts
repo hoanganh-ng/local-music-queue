@@ -2,7 +2,7 @@ import type { PlayId } from "../domain/ids.ts";
 import { type Outcome, refuse } from "../domain/outcome.ts";
 import type { PlayerSource, RoomDeps } from "./messages.ts";
 import type { RoomWork } from "./room-work.ts";
-import { runRoomEvent } from "./run-room-event.ts";
+import { type PlayerRefusal, runRoomEvent } from "./run-room-event.ts";
 
 /** The play a connecting player still has, and how far it got. Everyone is shown `why` as it is. */
 export type HeldPlay = { readonly play: PlayId } & (
@@ -12,16 +12,21 @@ export type HeldPlay = { readonly play: PlayId } & (
   | { readonly state: "failed"; readonly hadStarted: boolean; readonly why: string }
 );
 
+/** Which turn the player was let into. Its first word counts only there. */
+export type ArrivingPlayer = PlayerSource & { readonly turn: number };
+
 /** Makes this connection the speaker's only one and sends it the wanted state. */
 export function connectPlayer(
   deps: RoomDeps,
-  from: PlayerSource,
+  from: ArrivingPlayer,
   held: HeldPlay | null,
-): Promise<Outcome<"room-ended" | "not-the-player">> {
-  return runRoomEvent(deps, from.room, (work): Outcome<"not-the-player"> => {
+): Promise<Outcome<PlayerRefusal>> {
+  return runRoomEvent(deps, from.room, (work): Outcome<"not-the-player" | "room-ended"> => {
     const { room, draft } = work;
     // Only the pairing: the connection is new.
     if (from.pairing !== draft.pairing) return refuse("not-the-player");
+    // That turn is over, and the Registry tells the player where it belongs now.
+    if (from.turn !== work.turn) return refuse("room-ended");
     draft.player = from.connection;
     draft.positionReport = 0;
     if (held !== null) catchUp(work, held);

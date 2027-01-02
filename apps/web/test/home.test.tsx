@@ -10,12 +10,13 @@ afterEach(() => {
   document.documentElement.removeAttribute("style");
 });
 
-type Room = { id: string; code: string };
+type Room = { id: string; code: string; turn?: number };
 const speaker = (pairing: string, name: string | null, more: object = {}) => ({
   pairing,
   name,
   isWaiting: true,
   room: null as Room | null,
+  sleeping: null as Room | null,
   ...more,
 });
 type Speakers = readonly ReturnType<typeof speaker>[];
@@ -762,10 +763,10 @@ test("starting a speaker opens its room", async () => {
   });
   await press(page, "Start Living room");
   expect((await page.socket()).room).toBe("room-9");
-  expect(page.bodies).toEqual([{ pairing: "p2", ends: null }]);
+  expect(page.bodies).toEqual([{ pairing: "p2", wakes: null, sleeps: null }]);
 });
 
-test("starting the other speaker asks first and names the room that ends", async () => {
+test("starting the other speaker asks first and names the room that goes to sleep", async () => {
   localStorage.setItem("rooms", JSON.stringify([["ABCDEF", "room-1"]]));
   const late = held();
   const page = tab("/", {
@@ -775,7 +776,7 @@ test("starting the other speaker asks first and names the room that ends", async
   await press(page, "Start Living room");
   await until(() => dialog(page) !== null);
   expect(title(page)).toBe("Start Living room?");
-  expect(words(page)).toBe("This ends the room at IT, with its waiting songs.");
+  expect(words(page)).toBe("The room at IT goes to sleep. Its songs are kept.");
   expect(sent(page, "POST /api/rooms")).toBe(0);
   await page.click("Cancel", "dialog");
   await until(() => dialog(page) === null);
@@ -789,8 +790,142 @@ test("starting the other speaker asks first and names the room that ends", async
   expect(sent(page, "POST /api/rooms")).toBe(1);
   late.give([200, { room: "room-2" }]);
   expect((await page.socket()).room).toBe("room-2");
-  expect(page.bodies).toEqual([{ pairing: "p2", ends: "room-1" }]);
-  expect(localStorage.getItem("rooms")).not.toContain("room-1");
+  expect(page.bodies).toEqual([
+    {
+      pairing: "p2",
+      wakes: null,
+      sleeps: { id: "room-1", turn: 1 },
+    },
+  ]);
+  // It only sleeps, so the browser still knows the way back.
+  expect(localStorage.getItem("rooms")).toContain("room-1");
+});
+
+const asleep = { ...ownRoom, turn: 2 };
+const itAsleep = { ...it, sleeping: asleep };
+const moon = (page: Tab) => page.root.querySelector(".card .state svg");
+
+test("a sleeping room has Wake in place of Start, and opens when it is awake", async () => {
+  const page = tab("/", {
+    "GET /api/speakers": lists(itAsleep),
+    "POST /api/rooms": [200, { room: "room-1" }],
+  });
+  await until(() => status(page) === "IT: Sleeping");
+  expect(moon(page)?.getAttribute("aria-hidden")).toBe("true");
+  expect(named(page, "Start IT")).toBeNull();
+  expect(named(page, "Wake IT")?.textContent).toBe("Wake");
+  await press(page, "Wake IT");
+  expect((await page.socket()).room).toBe("room-1");
+  expect(page.bodies).toEqual([{ pairing: "p1", wakes: { id: "room-1", turn: 2 }, sleeps: null }]);
+});
+
+test("a sleeping room whose speaker is away says both, and Wake is off", async () => {
+  const page = tab("/", { "GET /api/speakers": lists({ ...itAsleep, isWaiting: false }) });
+  await until(() => status(page) === "IT: Sleeping");
+  expect(named(page, "Wake IT")?.disabled).toBe(true);
+  page.clock.advance(3000);
+  await until(() => status(page) === "IT: Sleeping, not connected");
+  expect(named(page, "Wake IT")?.disabled).toBe(true);
+  expect(moon(page)).not.toBeNull();
+  expect(page.button("Check again")).toBeDefined();
+});
+
+test("waking asks first when the other speaker plays, and names the room that goes to sleep", async () => {
+  const living2 = { ...living, sleeping: { ...ownRoom, id: "room-2", turn: 2 } };
+  const page = tab("/", {
+    "GET /api/speakers": lists(itOpen, living2),
+    "POST /api/rooms": [200, { room: "room-2" }],
+  });
+  await press(page, "Wake Living room");
+  await until(() => dialog(page) !== null);
+  expect(title(page)).toBe("Wake Living room?");
+  expect(words(page)).toBe("The room at IT goes to sleep. Its songs are kept.");
+  // The cards change while the question stands open. It does not change with them.
+  page.cloud.routes["GET /api/speakers"] = lists(itOpen, living);
+  comeBack();
+  await until(() => named(page, "Start Living room") !== null);
+  expect(title(page)).toBe("Wake Living room?");
+  await page.click("Cancel", "dialog");
+  await until(() => dialog(page) === null);
+  expect(document.activeElement).toBe(named(page, "Start Living room"));
+  page.cloud.routes["GET /api/speakers"] = lists(itOpen, living2);
+  comeBack();
+  await until(() => named(page, "Wake Living room") !== null);
+  await press(page, "Wake Living room");
+  await page.click("Wake Living room", "dialog");
+  await page.socket();
+  expect(page.bodies).toEqual([
+    { pairing: "p2", wakes: { id: "room-2", turn: 2 }, sleeps: { id: "room-1", turn: 1 } },
+  ]);
+});
+
+test("View room opens the page of a sleeping room, also while its speaker is not connected", async () => {
+  const page = tab("/", { "GET /api/speakers": lists({ ...itAsleep, isWaiting: false }) });
+  await press(page, "More for IT");
+  await until(() => page.button("View room") !== undefined);
+  const items = [...page.root.querySelectorAll(".menu button")].map((each) => each.textContent);
+  expect(items).toEqual(["View room", "Rename", "Unpair"]);
+  page.button("View room")?.click();
+  expect((await page.socket()).room).toBe("room-1");
+  expect(sent(page, "POST /api/rooms")).toBe(0);
+});
+
+test.each([
+  ["open", itOpen],
+  ["ready", it],
+])("View room is not offered for a speaker that is %s", async (_, shown) => {
+  const page = tab("/", { "GET /api/speakers": lists(shown) });
+  await press(page, "More for IT");
+  await until(() => page.button("Rename") !== undefined);
+  expect(page.button("View room")).toBeUndefined();
+});
+
+test("a room that woke and slept again since is not woken by the old card", async () => {
+  const page = tab("/", {
+    "GET /api/speakers": lists(itAsleep),
+    "POST /api/rooms": [409, { refused: "stale-confirmation" }],
+  });
+  await until(() => status(page) === "IT: Sleeping");
+  page.cloud.routes["GET /api/speakers"] = lists({ ...it, sleeping: { ...ownRoom, turn: 4 } });
+  await press(page, "Wake IT");
+  await until(() => note(page) === "Something has changed. Check it, then try again.");
+  expect(page.sockets).toHaveLength(0);
+  await press(page, "Wake IT");
+  await until(() => page.bodies.length === 2);
+  expect(page.bodies).toMatchObject([{ wakes: { turn: 2 } }, { wakes: { turn: 4 } }]);
+});
+
+test("a room that fell asleep is still remembered, one that is gone is not", async () => {
+  localStorage.setItem("rooms", JSON.stringify([["ABCDEF", "room-1"]]));
+  const page = tab("/", { "GET /api/speakers": lists(itOpen) });
+  await until(() => cards(page).length === 1);
+  page.cloud.routes["GET /api/speakers"] = lists(itAsleep);
+  comeBack();
+  await until(() => status(page) === "IT: Sleeping");
+  expect(localStorage.getItem("rooms")).toContain("room-1");
+  // It has its own card, so it is not offered a second time.
+  expect(page.text()).not.toContain("Back to your last room");
+  page.cloud.routes["GET /api/speakers"] = ready;
+  comeBack();
+  await until(() => !localStorage.getItem("rooms")?.includes("room-1"));
+});
+
+test("the card's button keeps the focus while its word changes", async () => {
+  const page = tab("/", { "GET /api/speakers": lists(itOpen) });
+  await until(() => named(page, "Open IT") !== null);
+  const button = named(page, "Open IT");
+  button?.focus();
+  for (const [shown, label] of [
+    [itAsleep, "Wake IT"],
+    [it, "Start IT"],
+    [itOpen, "Open IT"],
+  ] as const) {
+    page.cloud.routes["GET /api/speakers"] = lists(shown);
+    comeBack();
+    await until(() => named(page, label) !== null);
+    expect(named(page, label)).toBe(button);
+    expect(document.activeElement).toBe(button);
+  }
 });
 
 test("a room opened in another tab is asked about before it ends", async () => {
@@ -803,12 +938,16 @@ test("a room opened in another tab is asked about before it ends", async () => {
   await press(page, "Start Living room");
   await until(() => dialog(page) !== null);
   expect(title(page)).toBe("Start Living room?");
-  expect(words(page)).toBe("This ends the room at IT, with its waiting songs.");
+  expect(words(page)).toBe("The room at IT goes to sleep. Its songs are kept.");
   expect(note(page)).toBeUndefined();
   page.cloud.routes["POST /api/rooms"] = [200, { room: "room-2" }];
   await page.click("Start Living room", "dialog");
   await page.socket();
-  expect(page.bodies.at(-1)).toEqual({ pairing: "p2", ends: "room-1" });
+  expect(page.bodies.at(-1)).toEqual({
+    pairing: "p2",
+    wakes: null,
+    sleeps: { id: "room-1", turn: 1 },
+  });
 });
 
 test.each([
@@ -824,24 +963,24 @@ test.each([
 
 test.each([
   [
-    "start-failed-after-end",
-    "The room at IT has ended, but Living room could not start. Try again.",
+    "start-failed-after-sleep",
+    "The room at IT is asleep, but Living room could not start. Try again.",
   ],
   ["try-again", "Something went wrong. Try again."],
   ["player-offline", "The speaker is offline."],
-])("a switch that ended one room and started none says both: %s", async (refused, then) => {
+])("a switch that put one room to sleep and started none says both: %s", async (refused, then) => {
   localStorage.setItem("rooms", JSON.stringify([["ABCDEF", "room-1"]]));
   const page = tab("/", {
     "GET /api/speakers": lists(itOpen, living),
     "POST /api/rooms": [409, { refused }],
   });
   await press(page, "Start Living room");
-  page.cloud.routes["GET /api/speakers"] = lists(it, living);
+  page.cloud.routes["GET /api/speakers"] = lists(itAsleep, living);
   await page.click("Start Living room", "dialog");
   await until(() => note(page) === then);
   expect(dialog(page)).toBeNull();
-  expect(status(page)).toBe("IT: Ready, Living room: Ready");
-  expect(localStorage.getItem("rooms")).not.toContain("room-1");
+  expect(status(page)).toBe("IT: Sleeping, Living room: Ready");
+  expect(localStorage.getItem("rooms")).toContain("room-1");
 });
 
 test("pairing asks for a name, and Not now leaves it out", async () => {
@@ -885,7 +1024,7 @@ test("two speakers without a name can be told apart, in the questions too", asyn
   await press(page, "Start Speaker 2");
   await until(() => dialog(page) !== null);
   expect(title(page)).toBe("Start Speaker 2?");
-  expect(words(page)).toBe("This ends the room at Speaker 1, with its waiting songs.");
+  expect(words(page)).toBe("The room at Speaker 1 goes to sleep. Its songs are kept.");
   await page.click("Cancel", "dialog");
   await choose(page, "Speaker 2", "Unpair");
   expect(title(page)).toBe("Unpair Speaker 2?");
@@ -943,9 +1082,7 @@ test("unpairing one speaker leaves the others", async () => {
   });
   await choose(page, "IT", "Unpair");
   expect(title(page)).toBe("Unpair IT?");
-  expect(words(page)).toBe(
-    "This ends its open room, if it has one. The speaker forgets its name and goes back to showing a pairing code.",
-  );
+  expect(words(page)).toBe("The speaker forgets its name and goes back to showing a pairing code.");
   page.cloud.routes["GET /api/speakers"] = lists(livingOpen);
   await page.click("Unpair", "dialog");
   await until(() => cards(page).length === 1);
@@ -967,7 +1104,7 @@ test("unpairing the only speaker shows the pairing steps", async () => {
   page.cloud.routes["GET /api/speakers"] = unpaired;
   await page.click("Unpair", "dialog");
   await until(() => heading(page) === "Connect your speaker");
-  expect(page.bodies).toEqual([{ pairing: "p1", room: "room-1" }]);
+  expect(page.bodies).toEqual([{ pairing: "p1", room: { id: "room-1", turn: 1 } }]);
   expect(localStorage.getItem("rooms")).not.toContain("room-1");
   await until(() => onHeading(page));
 });
@@ -1108,5 +1245,27 @@ test("another room than the one asked about is never ended unasked", async () =>
   await press(page, "Start Living room");
   await page.click("Start Living room", "dialog");
   await page.socket();
-  expect(page.bodies.at(-1)).toEqual({ pairing: "p2", ends: "room-7" });
+  expect(page.bodies.at(-1)).toEqual({
+    pairing: "p2",
+    wakes: null,
+    sleeps: { id: "room-7", turn: 1 },
+  });
+});
+
+test.each([
+  ["open", itOpen, { id: "room-1", turn: 1 }],
+  ["sleeping", itAsleep, { id: "room-1", turn: 2 }],
+])("unpairing sends the room that was shown, open or sleeping: %s", async (_, shown, room) => {
+  const page = tab("/", {
+    "GET /api/speakers": lists(shown),
+    "POST /api/unpair-player": [200, {}],
+  });
+  await choose(page, "IT", "Unpair");
+  expect(words(page)).toBe(
+    "Its room, with its songs and its link, is gone for good. The speaker forgets its name and goes back to showing a pairing code.",
+  );
+  page.cloud.routes["GET /api/speakers"] = unpaired;
+  await page.click("Unpair", "dialog");
+  await until(() => page.bodies.length === 1);
+  expect(page.bodies).toEqual([{ pairing: "p1", room }]);
 });

@@ -111,7 +111,7 @@ test("a room that ends before the player's hello still sends the player away", a
   await waiting.close();
   const player = await connect(secret(1));
   expect(await player.next()).toEqual({ type: "in-room", room: id });
-  await room(id).close(id);
+  await room(id).end({ id, turn: 1 });
   expect(await player.next()).toEqual({ type: "room-ended" });
   expect(await player.closed).toBe(CLOSED.roomEnded);
 });
@@ -206,6 +206,20 @@ test("a message after the session expired changes nothing and closes the page", 
   page.socket.send(JSON.stringify({ type: "end-room", command: "end-late" }));
   expect(await page.closed).toBe(CLOSED.sessionOver);
   expect((await savedRoom(live.id)).record).toEqual(before);
+});
+
+test("a page is told nothing more once its session expired, also when it only listens", async () => {
+  const live = await liveRoom({ pages: false });
+  const code = (await savedRoom(live.id)).record?.room.code ?? "";
+  await join(guest, code);
+  const expiresAt = Date.now() + 1_500;
+  const page = await openPage(live.id, guest, { Cookie: await cookie(guest, expiresAt) });
+  await welcomeAndRoom(page);
+  expect(await page.next()).toMatchObject({ type: "activity" });
+  await waitUntil(expiresAt);
+  // Someone joining is news for every page in the room.
+  await join(otherGuest, code);
+  expect(await Promise.race([page.closed, page.next()])).toBe(CLOSED.sessionOver);
 });
 
 test("ending a room tells pages and player, then leaves no storage", async () => {

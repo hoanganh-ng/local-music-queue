@@ -16,7 +16,8 @@ import type { RegistryStore } from "../ports/registry-store.ts";
 import type { RoomSteps } from "../ports/room-steps.ts";
 import type { RoomStore } from "../ports/room-store.ts";
 import type { LogLine } from "./log-line.ts";
-import type { RoomView, ScreenView } from "./room-view.ts";
+import type { ScreenView } from "./room-view.ts";
+import type { PageView } from "./sleeping-view.ts";
 
 export type WantedPlay = {
   readonly id: PlayId;
@@ -25,7 +26,7 @@ export type WantedPlay = {
 };
 
 export type RoomMessage =
-  | { readonly type: "room"; readonly view: RoomView }
+  | PageView
   | { readonly type: "screen"; readonly view: ScreenView }
   | { readonly type: "log"; readonly lines: readonly LogLine[] }
   | {
@@ -80,6 +81,7 @@ export type MemberRequest = {
   readonly person: PersonId;
   readonly connection: ConnectionId;
   readonly command: CommandId;
+  readonly turn: number; // the one the page showed
 };
 
 export type PlayerSource = {

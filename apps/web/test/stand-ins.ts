@@ -49,6 +49,13 @@ export class StandInSocket implements Socket {
     this.tell({ type: "room", view: view as Extract<ToPage, { type: "room" }>["view"] });
   }
 
+  /** The room accepts a page while it sleeps. */
+  acceptSleeping(view = sleepingView(), who = "person-1"): void {
+    this.events.opened();
+    this.tell({ type: "welcome", who, expiresAt: 1, now: 1 });
+    this.tell({ type: "sleeping", view });
+  }
+
   drop(code = 1006): void {
     this.events.closed(code);
   }
@@ -96,8 +103,16 @@ export function play(changes: PlayChanges = {}): PlayView {
   return current as unknown as PlayView;
 }
 
+export function sleepingView(
+  changes: Partial<Extract<ToPage, { type: "sleeping" }>["view"]> = {},
+): Extract<ToPage, { type: "sleeping" }>["view"] {
+  const view = { turn: 2, code: "ABCDEF", name: null, speaker: null, role: "owner" } as const;
+  return { ...view, owner: "Robin", songs: 4, keptUntil: 1, ...changes };
+}
+
 export function roomView(changes: Record<string, unknown> = {}): RoomView {
   const view = {
+    turn: 1,
     code: "ABCDEF",
     role: "guest",
     actions: ["search", "add-song", "vote"],

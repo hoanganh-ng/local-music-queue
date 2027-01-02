@@ -1,0 +1,15 @@
+# Architect response, round 1
+
+The references are to `spec-r2.md`. I checked the cited code. One further check: the installed player can enter a room again that it has left, because "room-ended" makes it forget the room, its play and its reports (`apps/player/src/cloud-connection.ts`, `#ended`, `#leaveRoom`, `#enterRoom`).
+
+- **C1 ACCEPT.** Section 7 has a table of what holds after every interruption, and the words "neither may end in deleting the room". Every waking is a new opening, and late work of one opening has no effect on another. A failed switch is stated in section 4. How the steps are retried is left to the plan.
+- **C2 ACCEPT.** A question carries which opening sleeps, ends or is deleted, and nothing happens if that has changed. The trigger is rare, but an ending cannot be undone and the fix also serves C6. Open changes nothing about who runs a room.
+- **C3 REFINE, by removal.** The interrupted song no longer goes back to the queue at all. It stays the room's current song and goes on from its last position, which is what a room does today when its player restarts (`play.ts`, `restart`; `connect-player.ts`). This needs no exemption from the five, no second copy, no new play and no rule for auto picks. Old reports cannot arrive, because the player forgets them on leaving, and its connection is a new one.
+- **C4 ACCEPT.** Only a deliberate pause is lifted. 7.9 is in section 9.
+- **C5 ACCEPT.** **View room** is in the card's menu and in the mockup. Start on the page asks the same question as on Home. Unpairing and the offline warning are stated, and group 5 is in section 9.
+- **C6 REFINE.** All parts are deployed in one step, and the service has a handful of users known to the Product Owner, so there is no switch that turns the promise on later. Instead an old page or an old part refuses a question that it does not know (section 7), which is safe without one. Rooms open at that moment, saved endings and starts that never finished are stated.
+- **C7 ACCEPT.** Players are found by pairing, runners by opening. Every Start asks about the room that this person runs, also on someone else's speaker. Allow never puts another room to sleep. The architecture document is in section 9.
+- **C8 ACCEPT.** Allow, Not now and taking back name one request. The room accepts a waking in one moment and checks the request then, so the hour is counted until the room wakes. An Allow that fails does not play later.
+- **C9 ACCEPT.** One rule for code, link and remembered room. People see their own request. Opening the page or asking is not use.
+- **C10 ACCEPT.** Requests are no longer on Home; the Product Owner described going to the room's page. The sentence on cost is narrowed. Someone who already runs a room is told which one and when they can ask.
+- **C11 ACCEPT.** No question is needed: the Product Owner was offered, and agreed to, "gone a month after its last use" (`request.md`). The design had drifted from that. It now counts from the last use, which also shortens how long names are kept to 30 days. That the clock is the room's is stated.

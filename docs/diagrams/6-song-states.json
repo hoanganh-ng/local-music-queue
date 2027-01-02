@@ -206,7 +206,7 @@
       "from": "playing",
       "to": "starting",
       "label": "speaker lost the song",
-      "detail": "The speaker reconnects without this song. The same play starts again from its last position.",
+      "detail": "The speaker reconnects without this song, or the room wakes after it was asleep. The song starts again from its last position, also if it was paused when the room fell asleep.",
       "citations": [
         {
           "path": "packages/core/src/domain/playback.ts",

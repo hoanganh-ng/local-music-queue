@@ -65,12 +65,12 @@
 }
 
 /* Dark teal would be lost on the dark panel. */
-.alone .btn.main {
+.alone .btn.main:not(dialog *) {
   background: var(--white-field);
   color: var(--white-field-ink);
 }
 
-.alone .btn.main:hover:not(:disabled) {
+.alone .btn.main:hover:not(:disabled, dialog *) {
   background: color-mix(in srgb, var(--white-field) 88%, var(--white-field-ink));
 }
 
@@ -82,8 +82,64 @@
 }
 
 /* The usual focus ring is faint on the dark panel. */
-.alone section :focus-visible {
+.alone section :focus-visible:not(dialog *) {
   outline-color: var(--white-field-focus);
+}
+
+/* The sleeping room. Its dialogs look like every other one, not like the dark panel. */
+.alone dialog {
+  text-align: start;
+}
+
+.alone .moon {
+  color: var(--sleeve-second);
+  margin-bottom: var(--gap-16);
+}
+
+.alone .moon .icon {
+  width: 84px;
+  height: 84px;
+}
+
+.alone .lead + .lead {
+  margin-top: var(--gap-4);
+}
+
+.alone .lead[role="alert"] {
+  margin-top: var(--gap-16);
+  color: var(--white-field);
+  font-weight: 700;
+}
+
+.alone .go-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap-8);
+  margin-top: var(--gap-32);
+}
+
+.alone .go-row .btn {
+  min-height: 60px;
+  padding-inline: var(--gap-32);
+  border-radius: 30px;
+  font-size: 19px;
+}
+
+.alone .go-row .btn.plain {
+  background: var(--side-raised);
+}
+
+.alone .go-row .btn.plain:hover {
+  background: var(--side-raised-hover);
+}
+
+/* On Home the words about what is kept stand under Google's button. */
+.sign-in .small {
+  max-width: 34em;
+  margin-top: var(--gap-16);
+  color: var(--soft);
+  font-size: 16px;
 }
 
 /* In a chat app's browser: the way out, in place of Google's button. */

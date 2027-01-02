@@ -33,14 +33,14 @@ function storageWith(rooms: NonNullable<Scene["remembered"]>): Storage {
 
 /** The other end of the page's connection, as far as the scene says. */
 function openRoom(shown: Scene, events: SocketEvents) {
-  const { closes, view, heard, drops, log = [] } = shown;
+  const { closes, view, sleeping, heard, drops, log = [] } = shown;
   const tell = (message: object) => events.received(JSON.stringify(message));
   if (closes !== undefined) window.setTimeout(() => events.closed(closes), 50);
-  if (view !== undefined) {
+  if (view !== undefined || sleeping !== undefined) {
     window.setTimeout(() => {
       events.opened();
       tell({ type: "welcome", who: "person-1", expiresAt: 1, now: sceneNow });
-      tell({ type: "room", view });
+      tell(view === undefined ? { type: "sleeping", view: sleeping } : { type: "room", view });
       if (shown.log !== undefined) tell(listOf(log, null));
       if (shown.news !== undefined) tell({ type: "log", lines: shown.news });
       if (drops) events.closed(1006);

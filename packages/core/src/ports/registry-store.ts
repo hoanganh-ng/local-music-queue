@@ -5,6 +5,8 @@ export type RegistryRecord = {
   readonly registry: RegistrySnapshot;
   // Reserved, not usable yet, and when to look again.
   readonly starting: readonly (readonly [RoomId, EpochMs])[];
+  // Open, but its player may not have been told yet, and when to tell it again. Missing if empty.
+  readonly telling?: readonly (readonly [RoomId, EpochMs])[];
 };
 
 export type RegistryChange<R> = {

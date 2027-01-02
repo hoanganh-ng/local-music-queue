@@ -35,6 +35,7 @@ const playerAttachment = v.object({
   player: v.pipe(v.string(), v.transform(playerId)),
   pairing: v.pipe(v.string(), v.transform(pairingId)),
   hasSaidHello: v.boolean(),
+  turn: v.optional(v.number(), 1), // the one it was let into; missing in a socket from before turns
 });
 
 export type PageSocket = v.InferOutput<typeof pageAttachment>;
@@ -83,6 +84,7 @@ export class RoomSockets implements Connections {
   acceptPlayer(
     player: PlayerId,
     pairing: PairingId,
+    turn: number,
   ): { client: WebSocket; server: WebSocket; held: PlayerSocket } {
     const held: PlayerSocket = {
       kind: "player",
@@ -90,6 +92,7 @@ export class RoomSockets implements Connections {
       player,
       pairing,
       hasSaidHello: false,
+      turn,
     };
     return { ...this.#accept("player"), held };
   }
@@ -122,6 +125,12 @@ export class RoomSockets implements Connections {
     if (message.type === "screen") return;
     const socket = this.#socket(to);
     if (socket === null) return;
+    const held = attachment(socket);
+    // Else a tab left open would show a shared computer's next user what happens in the room.
+    if (held?.kind === "page" && Date.now() >= held.expiresAt) {
+      socket.close(CLOSED.sessionOver, "session-over");
+      return;
+    }
     tell(socket, message);
     if (message.type === "room-ended") socket.close(CLOSED.roomEnded, "room-ended");
   }

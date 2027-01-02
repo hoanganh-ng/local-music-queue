@@ -87,6 +87,12 @@ export class Playback {
     else play.renewRequest(now);
   }
 
+  /** A person's pause ends with the sleep. One after failures stays until someone resumes. */
+  wakeUp(id: PlayId, now: EpochMs): void {
+    if (this.#pausedBecause === "owner") this.resume(now);
+    this.#current = this.#current?.again(id, now) ?? null;
+  }
+
   finish(
     id: PlayId,
     how: "ended" | "skipped" | "failed",

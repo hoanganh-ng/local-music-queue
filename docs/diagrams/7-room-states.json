@@ -8,15 +8,15 @@
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/hoanganh-ng/local-music-queue",
-      "revision": "568066ef2e836b2541fa3637b1c9e5267518a0fc"
+      "revision": "128c7b10b31c875429f9f4087de8913ef71195e5"
     }
   },
   "mainPath": [
     "reserved",
     "offline",
     "online",
-    "closing",
-    "closed"
+    "sleeping",
+    "gone"
   ],
   "states": [
     {
@@ -28,7 +28,7 @@
       "sources": [
         {
           "path": "packages/core/src/usecases/start-room.ts",
-          "line": 68
+          "line": 120
         }
       ]
     },
@@ -37,11 +37,11 @@
       "type": "waiting",
       "label": "Open, no speaker",
       "sublabel": "people can add songs",
-      "detail": "Every new room starts here. No new song starts.",
+      "detail": "A new room and a woken one start here. No new song starts.",
       "sources": [
         {
           "path": "packages/core/src/domain/room.ts",
-          "line": 290
+          "line": 139
         }
       ]
     },
@@ -54,33 +54,33 @@
       "sources": [
         {
           "path": "packages/core/src/usecases/connect-player.ts",
-          "line": 16
+          "line": 19
         }
       ]
     },
     {
-      "id": "closing",
+      "id": "sleeping",
       "type": "waiting",
-      "label": "Closing",
-      "sublabel": "changes nothing more",
-      "detail": "Pages and speaker are told that the room ended.",
+      "label": "Sleeping",
+      "sublabel": "keeps everything, holds no place",
+      "detail": "Its link, songs, activity and people stay. Nobody can change the music, and its speaker waits.",
       "sources": [
         {
-          "path": "packages/core/src/usecases/run-room-event.ts",
-          "line": 13
+          "path": "packages/core/src/domain/room.ts",
+          "line": 138
         }
       ]
     },
     {
-      "id": "closed",
+      "id": "gone",
       "type": "success",
-      "label": "Closed",
-      "sublabel": "place free, data gone",
-      "detail": "A room ID is never used again.",
+      "label": "Gone",
+      "sublabel": "data deleted",
+      "detail": "Its code leads nowhere. The next start on that speaker makes an empty room.",
       "sources": [
         {
           "path": "packages/core/src/usecases/finish-closing.ts",
-          "line": 9
+          "line": 8
         }
       ]
     },
@@ -93,7 +93,7 @@
       "sources": [
         {
           "path": "packages/core/src/usecases/settle-start.ts",
-          "line": 11
+          "line": 29
         }
       ]
     }
@@ -103,12 +103,12 @@
       "id": "reserved-offline",
       "from": "reserved",
       "to": "offline",
-      "label": "room created",
-      "detail": "The Registry sees that the room is live, tells it its player's name, then publishes it.",
+      "label": "created",
+      "detail": "The Registry sees that the room is open, tells it its player's name, then publishes it.",
       "citations": [
         {
           "path": "packages/core/src/usecases/settle-start.ts",
-          "line": 12
+          "line": 14
         }
       ]
     },
@@ -116,16 +116,16 @@
       "id": "reserved-released",
       "from": "reserved",
       "to": "released",
-      "label": "room not created",
+      "label": "not created",
       "detail": "The place goes back. If the first attempt stopped halfway, the Registry finishes it on its next wake-up.",
       "citations": [
         {
           "path": "packages/core/src/usecases/settle-start.ts",
-          "line": 16
+          "line": 44
         },
         {
           "path": "packages/core/src/usecases/wake-registry.ts",
-          "line": 7
+          "line": 9
         }
       ],
       "variant": "security"
@@ -139,7 +139,7 @@
       "citations": [
         {
           "path": "packages/core/src/usecases/connect-player.ts",
-          "line": 24
+          "line": 27
         }
       ]
     },
@@ -157,53 +157,91 @@
       ]
     },
     {
-      "id": "online-closing",
+      "id": "online-sleeping",
       "from": "online",
-      "to": "closing",
-      "label": "owner ends it or 3 days idle",
-      "detail": "Also when the owner starts another player, or unpairs this one.",
+      "to": "sleeping",
+      "label": "3 days idle",
+      "detail": "Also when the owner starts another speaker. The room saves first, then the Registry frees the place.",
       "citations": [
         {
-          "path": "packages/core/src/usecases/end-room.ts",
-          "line": 6
+          "path": "packages/core/src/domain/room-schedule.ts",
+          "line": 27
         },
         {
+          "path": "packages/core/src/usecases/sleep-own-room.ts",
+          "line": 8
+        },
+        {
+          "path": "packages/core/src/usecases/finish-sleeping.ts",
+          "line": 11
+        }
+      ]
+    },
+    {
+      "id": "offline-sleeping",
+      "from": "offline",
+      "to": "sleeping",
+      "label": "same, or 3 days no speaker",
+      "detail": "3 days pass without activity or without the speaker, or the owner starts another speaker.",
+      "citations": [
+        {
           "path": "packages/core/src/domain/room-schedule.ts",
-          "line": 18
+          "line": 30
+        }
+      ]
+    },
+    {
+      "id": "sleeping-offline",
+      "from": "sleeping",
+      "to": "offline",
+      "label": "owner wakes it",
+      "detail": "Needs its speaker connected and a free place. The Registry saves the place first, then the room opens. If that fails, it sleeps on.",
+      "citations": [
+        {
+          "path": "packages/core/src/usecases/wake-sleeping-room.ts",
+          "line": 10
+        },
+        {
+          "path": "packages/core/src/usecases/start-room.ts",
+          "line": 113
+        }
+      ]
+    },
+    {
+      "id": "sleeping-gone",
+      "from": "sleeping",
+      "to": "gone",
+      "label": "30 days, or end",
+      "detail": "30 days after its last use, or when the owner ends it or unpairs its speaker.",
+      "citations": [
+        {
+          "path": "packages/core/src/usecases/room-work.ts",
+          "line": 119
+        },
+        {
+          "path": "packages/core/src/usecases/end-room.ts",
+          "line": 7
         },
         {
           "path": "packages/core/src/usecases/unpair-player.ts",
-          "line": 8
+          "line": 19
         }
       ]
     },
     {
-      "id": "offline-closing",
-      "from": "offline",
-      "to": "closing",
-      "label": "same, or 3 days no speaker",
-      "detail": "The owner ends it, 3 days pass without activity, the owner starts another player or unpairs this one, or the speaker stays away for 3 days.",
+      "id": "online-gone",
+      "from": "online",
+      "to": "gone",
+      "label": "owner ends it",
+      "detail": "Also when the owner unpairs the speaker, and in the same way while the speaker is away. The place goes first, then the data.",
       "citations": [
-        {
-          "path": "packages/core/src/domain/room-schedule.ts",
-          "line": 21
-        },
         {
           "path": "packages/core/src/usecases/end-room.ts",
-          "line": 6
-        }
-      ]
-    },
-    {
-      "id": "closing-closed",
-      "from": "closing",
-      "to": "closed",
-      "label": "place released",
-      "detail": "The Registry releases the place first, then the room deletes its data. If that fails, the room tries again later.",
-      "citations": [
+          "line": 7
+        },
         {
           "path": "packages/core/src/usecases/finish-closing.ts",
-          "line": 14
+          "line": 9
         }
       ]
     }
@@ -213,15 +251,22 @@
       "dot": "cyan",
       "title": "Nothing stays half done",
       "items": [
-        "A saved wake-up finishes a start or an ending that stopped halfway."
+        "A saved wake-up finishes a start, a waking, a falling asleep or an ending that stopped halfway."
       ]
     },
     {
       "dot": "amber",
       "title": "When the speaker changes",
       "items": [
-        "Starting another speaker ends the open room first. Both stay paired.",
-        "Nothing ends while the chosen speaker is offline."
+        "Starting another speaker puts the open room to sleep first. Both stay paired.",
+        "Nothing changes while the chosen speaker is offline."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Simplified",
+      "items": [
+        "Ending and unpairing work the same while the speaker is away."
       ]
     }
   ]

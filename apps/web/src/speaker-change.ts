@@ -1,4 +1,4 @@
-import type { Speaker } from "./api.ts";
+import { type Speaker, seenOf } from "./api.ts";
 import { calledOnHome } from "./speaker.ts";
 import { listed, type Question, type Stay } from "./use-home.ts";
 import { wordsFor } from "./wording.ts";
@@ -36,7 +36,13 @@ export class SpeakerChange {
     const speaker = this.#find(pairing);
     if (account.phase !== "signed-in" || speaker === undefined) return;
     const called = calledOnHome(account.speakers, pairing);
-    this.#ask({ kind: "unpair", pairing, called, room: speaker.room?.id ?? null, error: null });
+    this.#ask({
+      kind: "unpair",
+      pairing,
+      called,
+      room: seenOf(speaker.room ?? speaker.sleeping),
+      error: null,
+    });
   }
 
   /** Also told when Escape has closed the dialog, which nothing here can hold back. */
@@ -64,7 +70,7 @@ export class SpeakerChange {
       return this.#stay.arrive(listed(found), { isBusy: false, pairingError: refused });
     }
     // Without the list, the new speaker is shown as one that is still looked for.
-    const unseen = { pairing, name: null, isWaiting: false, room: null };
+    const unseen = { pairing, name: null, isWaiting: false, room: null, sleeping: null };
     const speakers = listed(found) ?? [...account.speakers, unseen];
     const name = speakers.find((each) => each.pairing === pairing)?.name ?? "";
     const changes = {
@@ -128,7 +134,7 @@ export class SpeakerChange {
   #unpaired(question: Unpair, speakers: readonly Speaker[] | null, found: Reply): void {
     const { account } = this.#stay.state();
     if (account.phase !== "signed-in") return;
-    if (question.room !== null) this.#stay.forgetRoom(question.room);
+    if (question.room !== null) this.#stay.forgetRoom(question.room.id);
     // Without the list, the unpaired one is surely gone.
     const left = account.speakers.filter((each) => each.pairing !== question.pairing);
     this.#stay.arrive(speakers ?? left, {

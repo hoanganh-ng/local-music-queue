@@ -4,7 +4,7 @@ import { isAllowed } from "../domain/permissions.ts";
 import type { Room } from "../domain/room.ts";
 import type { Choice } from "../domain/skip-vote.ts";
 import type { MemberRequest, RoomDeps } from "./messages.ts";
-import { runMemberAction } from "./run-room-event.ts";
+import { type MemberRefusal, runMemberAction } from "./run-room-event.ts";
 
 type CastVoteRefusal = "forbidden" | Extract<ReturnType<Room["castVote"]>, { ok: false }>["reason"];
 
@@ -14,7 +14,7 @@ export function castVote(
   from: MemberRequest,
   seen: PlayId,
   choice: Choice,
-): Promise<Outcome<CastVoteRefusal | "room-ended" | "not-a-member">> {
+): Promise<Outcome<CastVoteRefusal | MemberRefusal>> {
   return runMemberAction(deps, from, (work): Outcome<CastVoteRefusal> => {
     const { room, now } = work;
     const role = room.roleOf(from.person);

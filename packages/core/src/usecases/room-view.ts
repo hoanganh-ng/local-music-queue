@@ -9,7 +9,7 @@ import type { PauseReason } from "../domain/playback.ts";
 import type { PlayerName } from "../domain/player-name.ts";
 import type { QueueEntry } from "../domain/queue.ts";
 import { Room, type RoomSnapshot } from "../domain/room.ts";
-import { endsWithoutSpeakerAt } from "../domain/room-schedule.ts";
+import { sleepsWithoutSpeakerAt } from "../domain/room-schedule.ts";
 import { type Choice, SkipVote, type VoteTotals } from "../domain/skip-vote.ts";
 import type { Song } from "../domain/song.ts";
 import { Voting } from "../domain/voting.ts";
@@ -37,6 +37,7 @@ export type VoteView = {
 };
 
 export type RoomView = {
+  readonly turn: number; // sent back with every action
   readonly code: Code;
   readonly name: PlayerName | null;
   readonly speaker: PairingId | null; // what renaming names; only the owner is told
@@ -65,6 +66,11 @@ export type ScreenView = {
   readonly isSpeakerOnline: boolean;
 };
 
+/** A room saved before it could sleep is open for the first time. */
+export function turnOf({ turn = 1 }: Pick<RoomRecord, "turn">): number {
+  return turn;
+}
+
 export function roomView(record: RoomRecord, person: PersonId, now: EpochMs): RoomView {
   const { room } = record;
   const { code, members, playback, volume, autoQueue } = room;
@@ -72,6 +78,7 @@ export function roomView(record: RoomRecord, person: PersonId, now: EpochMs): Ro
   if (role === undefined) throw new Error("Only members have a view of the room");
   const vote = runningVote(room);
   return {
+    turn: turnOf(record),
     code,
     name: record.name ?? null,
     speaker: role === "owner" ? record.pairing : null,
@@ -90,7 +97,7 @@ export function roomView(record: RoomRecord, person: PersonId, now: EpochMs): Ro
     isAutoQueueOn: autoQueue.isEnabled,
     afterQueue: afterQueue(autoQueue, playback),
     isSpeakerOnline: record.player !== null,
-    endsAt: endsWithoutSpeakerAt(room),
+    endsAt: sleepsWithoutSpeakerAt(room),
     ownWaiting: {
       count: playback.queue.entries.filter((entry) => entry.addedBy === person).length,
       limit: MAX_WAITING_PER_PERSON,

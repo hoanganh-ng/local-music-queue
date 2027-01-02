@@ -52,5 +52,5 @@ function ownerAdvice(endsAt: RoomView["endsAt"]) {
   const check = "Check that its computer is on and connected.";
   // The room sends a time whenever the speaker is away; the type alone cannot say so.
   if (endsAt === null) return check;
-  return `${check} The room ends ${dayAndTime(endsAt, Date.now())} if it stays away.`;
+  return `${check} The room falls asleep ${dayAndTime(endsAt, Date.now())} if it stays away.`;
 }

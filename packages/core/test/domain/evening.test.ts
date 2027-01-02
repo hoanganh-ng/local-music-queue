@@ -4,7 +4,7 @@ import { entryId, personId, playId, roomId } from "../../src/domain/ids.ts";
 import { ROOM_CODE_LENGTH } from "../../src/domain/limits.ts";
 import type { Profile } from "../../src/domain/members.ts";
 import { Room } from "../../src/domain/room.ts";
-import type { EndReason, Events, RoomEvent } from "../../src/domain/room-event.ts";
+import type { Events, RoomEvent } from "../../src/domain/room-event.ts";
 import { aSong, HOUR, MINUTE, roundTrip, SECOND, T0 } from "./builders.ts";
 
 const owner: Profile = { id: personId("owner"), name: "Owner", picture: null };
@@ -24,7 +24,7 @@ test("an evening plays through, with the room unloaded before every step", () =>
 
   let now = T0;
   let room = Room.open({ id: roomId("room"), code, ownerId: owner.id, now });
-  let ended: EndReason | null = null;
+  let isQuiet = false;
   const log: RoomEvent[] = [];
 
   function step(
@@ -34,8 +34,8 @@ test("an evening plays through, with the room unloaded before every step", () =>
     room = Room.restore(roundTrip(room.toSnapshot()));
     const tick = room.tick(now);
     log.push(...tick.events);
-    ended = tick.ended;
-    if (ended !== null) return;
+    isQuiet = tick.isQuiet;
+    if (isQuiet) return;
 
     if (human) log.push(...room.noteActivity(now).events);
     const result = action?.();
@@ -100,5 +100,5 @@ test("an evening plays through, with the room unloaded before every step", () =>
     { by: "vote", entry: { song: { title: "a2" } } },
   ]);
   expect(log.filter((e) => e.type === "joined")).toHaveLength(4);
-  expect(ended).toBe("inactive");
+  expect(isQuiet).toBe(true);
 });

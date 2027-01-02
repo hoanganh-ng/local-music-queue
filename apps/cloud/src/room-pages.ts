@@ -55,7 +55,11 @@ export async function openPage(
     refusePage(sockets, server, connected.reason);
     return new Response(null, { status: 101, webSocket: client });
   }
-  sockets.tellPage(server, { type: "room", view: connected.view });
+  sockets.tellPage(server, connected.shown);
+  // The activity waits until the room is awake, and the page then connects again.
+  if (connected.shown.type === "sleeping") {
+    return new Response(null, { status: 101, webSocket: client });
+  }
   const activity = await readActivity(deps, {
     room,
     person: identity.profile.id,
@@ -111,6 +115,7 @@ export async function onPageMessage(
     person: page.profile.id,
     connection: page.connection,
     command: commandId(message.command),
+    turn: message.turn,
   };
   if (isPlaybackOrVote(message)) {
     await playbackOrVote(sockets, deps, socket, from, message);
@@ -280,6 +285,7 @@ async function readOlder(
 }
 
 function refusePage(sockets: RoomSockets, socket: WebSocket, reason: string): void {
+  if (reason === "room-sleeping") return; // it has been sent what it shows now
   if (reason === "room-ended") {
     sockets.tellPage(socket, { type: "room-ended" });
     socket.close(CLOSED.roomEnded, "room-ended");

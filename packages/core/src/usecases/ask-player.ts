@@ -7,15 +7,10 @@ import { hasFreeSlot } from "../domain/queue.ts";
 import type { VideoId } from "../domain/song.ts";
 import type { PersonLookup, RoomRecord } from "../ports/room-store.ts";
 import type { MemberRequest, RoomDeps, RoomMessage } from "./messages.ts";
-import { runMemberAction } from "./run-room-event.ts";
+import { type MemberRefusal, runMemberAction } from "./run-room-event.ts";
 
 export type LookupRefusal =
-  | "forbidden"
-  | "player-offline"
-  | "limit-reached"
-  | "too-many-lookups"
-  | "room-ended"
-  | "not-a-member";
+  "forbidden" | "player-offline" | "limit-reached" | "too-many-lookups" | MemberRefusal;
 
 /** Saves who asked, then sends the player the message. A null video means a search. */
 export function askPlayer(

@@ -8,7 +8,7 @@
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/hoanganh-ng/local-music-queue",
-      "revision": "568066ef2e836b2541fa3637b1c9e5267518a0fc"
+      "revision": "128c7b10b31c875429f9f4087de8913ef71195e5"
     }
   },
   "types": [
@@ -26,7 +26,7 @@
         },
         {
           "name": "startRoom",
-          "parameters": "room, isPlayerOnline",
+          "parameters": "room, isPlayerOnline, wakes",
           "returns": "Outcome",
           "visibility": "public"
         },
@@ -40,7 +40,7 @@
       "sources": [
         {
           "path": "packages/core/src/domain/registry.ts",
-          "line": 16
+          "line": 24
         }
       ],
       "sublabel": "What exists outside any one room"
@@ -67,7 +67,7 @@
       "sources": [
         {
           "path": "packages/core/src/domain/pairings.ts",
-          "line": 17
+          "line": 25
         }
       ],
       "sublabel": "Whose players, and their names"
@@ -89,15 +89,27 @@
           "parameters": "room",
           "returns": "Outcome",
           "visibility": "public"
+        },
+        {
+          "name": "sleep",
+          "parameters": "seen",
+          "returns": "void",
+          "visibility": "public"
+        },
+        {
+          "name": "wake",
+          "parameters": "id",
+          "returns": "Outcome",
+          "visibility": "public"
         }
       ],
       "sources": [
         {
           "path": "packages/core/src/domain/open-rooms.ts",
-          "line": 9
+          "line": 32
         }
       ],
-      "sublabel": "20 in total, one per owner"
+      "sublabel": "Open or sleeping, one per player"
     },
     {
       "id": "AttemptLimit",
@@ -171,7 +183,7 @@
       "sources": [
         {
           "path": "packages/core/src/domain/room.ts",
-          "line": 29
+          "line": 31
         }
       ],
       "sublabel": "One group and one speaker"
@@ -264,7 +276,7 @@
       "sources": [
         {
           "path": "packages/core/src/domain/queue.ts",
-          "line": 14
+          "line": 20
         }
       ],
       "sublabel": "5 per person, no duplicates"
@@ -345,7 +357,7 @@
       "sources": [
         {
           "path": "packages/core/src/domain/voting.ts",
-          "line": 12
+          "line": 13
         }
       ],
       "sublabel": "At most one vote at a time"
@@ -405,7 +417,7 @@
       "sources": [
         {
           "path": "packages/core/src/domain/auto-queue.ts",
-          "line": 9
+          "line": 11
         }
       ],
       "sublabel": "On, off or resting"

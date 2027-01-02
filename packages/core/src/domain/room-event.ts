@@ -2,8 +2,6 @@ import type { PersonId } from "./ids.ts";
 import type { QueueEntry } from "./queue.ts";
 import type { Choice, VoteTotals } from "./skip-vote.ts";
 
-export type EndReason = "owner-ended" | "player-away" | "inactive";
-
 export type RoomEvent =
   | { readonly type: "joined"; readonly person: PersonId }
   | {
@@ -14,7 +12,7 @@ export type RoomEvent =
   | { readonly type: "auto-picked" | "song-started"; readonly entry: QueueEntry }
   | { readonly type: "song-skipped"; readonly entry: QueueEntry; readonly by: PersonId | "vote" }
   | { readonly type: "song-failed"; readonly entry: QueueEntry; readonly why: string }
-  | { readonly type: "paused" | "resumed" | "vote-opened"; readonly by: PersonId }
+  | { readonly type: "paused" | "resumed" | "vote-opened" | "room-woke"; readonly by: PersonId }
   | { readonly type: "vote-closed"; readonly result: Choice; readonly totals: VoteTotals }
   | { readonly type: "auto-queue-switched"; readonly enabled: boolean; readonly by: PersonId }
   | {

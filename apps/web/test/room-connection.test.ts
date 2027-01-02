@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { elapsedSeconds } from "../src/progress.ts";
 import { RoomConnection } from "../src/room-connection.ts";
 import { Clock } from "./clock.ts";
-import { play, roomView, StandInSocket, until, video } from "./stand-ins.ts";
+import { play, roomView, StandInSocket, sleepingView, until, video } from "./stand-ins.ts";
 
 const LINK = "https://youtu.be/A1b2C3d4E_5";
 
@@ -55,7 +55,7 @@ test("two quick clicks on Add send one action", () => {
   connection.add(video().videoId);
   connection.add(video().videoId);
   expect(adds(socket())).toEqual([
-    { type: "add-song", command: expect.any(String), lookup, videoId: video().videoId },
+    { type: "add-song", command: expect.any(String), turn: 1, lookup, videoId: video().videoId },
   ]);
 });
 
@@ -69,6 +69,54 @@ test("a reconnect repeats an unanswered add once with the same command", () => {
   socket(2).tell({ type: "room", view: roomView() as never }); // a later view sends nothing
   expect(adds(socket(2))).toEqual([first]);
   expect(sockets).toHaveLength(2);
+});
+
+test("nothing asked before the sleep is sent after it, also by a page that missed it", () => {
+  const { connection, clock, socket } = found();
+  connection.add(video().videoId);
+  connection.setVolume(30);
+  connection.end(1);
+  socket(1).drop(1011);
+  clock.advance(1_000);
+  socket(2).accept("person-1", roomView({ turn: 3 }));
+  expect(socket(2).actions).toEqual([]);
+  expect(connection.state.unanswered).toEqual([]);
+  expect(connection.state.lookup).toBeNull();
+});
+
+test("while the room sleeps nothing but End room is sent", () => {
+  const { connection, socket } = open();
+  socket().accept();
+  socket().tell({ type: "sleeping", view: sleepingView() });
+  connection.setVolume(30);
+  connection.skip("play-1");
+  connection.ask(LINK);
+  connection.readOlder();
+  connection.end(2);
+  expect(socket().actions.map((sent) => sent.type)).toEqual(["end-room"]);
+  expect(connection.state.view).toBeNull();
+  expect(connection.state.sleeping).toEqual(sleepingView());
+});
+
+test("a room heard to wake on the same connection is shown and connected to once more", () => {
+  const { connection, socket, sockets } = open();
+  socket().acceptSleeping();
+  socket().tell({ type: "room", view: roomView({ turn: 3 }) as never });
+  expect(connection.state.view?.turn).toBe(3);
+  expect(connection.state.sleeping).toBeNull();
+  expect(connection.state.status).toBe("open");
+  expect(sockets).toHaveLength(2);
+  expect(socket(1).isClosed).toBe(true);
+  socket(2).accept("person-1", roomView({ turn: 3 }));
+  expect(sockets).toHaveLength(2);
+});
+
+test("a question answered while the room sleeps is about that sleep", () => {
+  const { connection, socket } = open();
+  socket().accept();
+  socket().tell({ type: "sleeping", view: sleepingView() });
+  connection.end(2);
+  expect(socket().actions).toMatchObject([{ type: "end-room", turn: 2 }]);
 });
 
 test("a different person after expiry repeats nothing", () => {
@@ -103,10 +151,10 @@ test("an expired session drops actions even for the same person", () => {
 test("ending the room shows that it ended and never sends end-room again", () => {
   const { connection, clock, socket, sockets } = open();
   socket().accept();
-  connection.end();
+  connection.end(1);
   socket().tell({ type: "room-ended" });
   socket().drop(4004);
-  connection.end();
+  connection.end(1);
   connection.wake();
   clock.advance(600_000);
   expect(connection.state.status).toBe("ended");
@@ -117,7 +165,7 @@ test("ending the room shows that it ended and never sends end-room again", () =>
 test("an end-room lost with a 1011 close is repeated", () => {
   const { connection, clock, socket } = open();
   socket().accept();
-  connection.end();
+  connection.end(1);
   socket(1).drop(1011);
   clock.advance(1_000);
   socket(2).accept();
@@ -246,7 +294,7 @@ test("a refusal says which action it was about", () => {
 test("dismissing keeps a refusal to end the room", () => {
   const { connection, socket } = open();
   socket().accept();
-  connection.end();
+  connection.end(1);
   const command = socket().actions[0]?.command ?? "";
   socket().tell({ type: "answer", command, refused: "forbidden" });
   connection.dismiss();
@@ -471,7 +519,7 @@ test("a move lost with the connection is repeated once with the same command", (
   connection.move("entry-2", 0); // one move at a time
   const [first] = socket(1).actions;
   expect(socket(1).actions).toEqual([
-    { type: "move-song", command: expect.any(String), entry: "entry-1", toIndex: 2 },
+    { type: "move-song", command: expect.any(String), turn: 1, entry: "entry-1", toIndex: 2 },
   ]);
   socket(1).drop(1011);
   clock.advance(1_000);

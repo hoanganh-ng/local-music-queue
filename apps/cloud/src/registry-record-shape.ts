@@ -12,6 +12,7 @@ import {
   isNumber,
   isText,
   nullable,
+  optional,
   pairOf,
   readSaved,
   shape,
@@ -32,8 +33,13 @@ const waiting = arrayOf(
 );
 const starting = arrayOf(pairOf(isId<RoomId>, isNumber));
 const placeFields = { id: isId<RoomId>, code: isRoomCode, ownerId: isId<PersonId> };
+/** Saved without a turn until rooms could sleep. Such a room is open for the first time. */
+type SavedPlace = Omit<OpenRoom, "turn"> & { readonly turn?: number | undefined };
+const places = arrayOf(
+  shape<SavedPlace>({ ...placeFields, playerId: isId<PlayerId>, turn: optional(isNumber) }),
+);
 
-const isRegistryRecord = shape<RegistryRecord>({
+const isPlayersRecord = shape({
   registry: shape({
     pairings: shape({
       waiting,
@@ -47,13 +53,12 @@ const isRegistryRecord = shape<RegistryRecord>({
         }),
       ),
     }),
-    openRooms: shape({
-      rooms: arrayOf(shape<OpenRoom>({ ...placeFields, playerId: isId<PlayerId> })),
-    }),
+    openRooms: shape({ rooms: places, sleeping: optional(places) }),
     wrongPairingCodes: attempts,
     wrongRoomCodes: attempts,
   }),
   starting,
+  telling: optional(starting),
 });
 
 /** As saved until 2027-01-02, when an owner had one player. */
@@ -68,10 +73,23 @@ const isOnePlayerRecord = shape({
   starting,
 });
 
+function withTurn({ turn = 1, ...place }: SavedPlace): OpenRoom {
+  return { ...place, turn };
+}
+
 export function readRegistryRecord(text: unknown): RegistryRecord {
   const label = "registry record";
-  const saved = readSaved(text, either(isRegistryRecord, isOnePlayerRecord), label);
-  if (!("pairingIds" in saved)) return saved;
+  const saved = readSaved(text, either(isPlayersRecord, isOnePlayerRecord), label);
+  if (!("pairingIds" in saved)) {
+    const { rooms, sleeping = [] } = saved.registry.openRooms;
+    const openRooms = { rooms: rooms.map(withTurn), sleeping: sleeping.map(withTurn) };
+    const { telling = [], ...record } = saved;
+    return {
+      ...record,
+      registry: { ...saved.registry, openRooms },
+      ...(telling.length === 0 ? {} : { telling }),
+    };
+  }
 
   const { registry, pairingIds, starting } = saved;
   const { waiting, paired } = registry.pairings;
@@ -92,8 +110,9 @@ export function readRegistryRecord(text: unknown): RegistryRecord {
       },
       openRooms: {
         rooms: registry.openRooms.rooms.map((room) => {
-          return { ...room, playerId: known(playerOf.get(room.ownerId)) };
+          return withTurn({ ...room, playerId: known(playerOf.get(room.ownerId)) });
         }),
+        sleeping: [],
       },
     },
     starting,

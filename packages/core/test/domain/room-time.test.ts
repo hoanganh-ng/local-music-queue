@@ -6,7 +6,7 @@ import type { Profile } from "../../src/domain/members.ts";
 import { Play } from "../../src/domain/play.ts";
 import { Room } from "../../src/domain/room.ts";
 import type { Events } from "../../src/domain/room-event.ts";
-import { endsWithoutSpeakerAt } from "../../src/domain/room-schedule.ts";
+import { sleepsWithoutSpeakerAt } from "../../src/domain/room-schedule.ts";
 import { aSong, HOUR, MINUTE, roundTrip, SECOND, T0 } from "./builders.ts";
 
 const owner: Profile = { id: personId("owner"), name: "Owner", picture: null };
@@ -196,8 +196,8 @@ test("any activity, such as a search or a refused song, moves both quiet deadlin
   room.noteActivity(T0 + 2 * HOUR);
   expect(room.tick(T0 + 5 * HOUR - 1).events).toEqual([]);
   expect(types(room.tick(T0 + 5 * HOUR))).toEqual(["auto-queue-rested"]);
-  expect(room.tick(T0 + 74 * HOUR - 1).ended).toBeNull();
-  expect(room.tick(T0 + 74 * HOUR).ended).toBe("inactive");
+  expect(room.tick(T0 + 74 * HOUR - 1).isQuiet).toBe(false);
+  expect(room.tick(T0 + 74 * HOUR).isQuiet).toBe(true);
 });
 test("player reports and a page reconnecting by itself are not human activity", () => {
   play("a");
@@ -218,15 +218,15 @@ test("corrects the current position and ignores a report about an earlier play",
   room.reportPosition(playId("a"), 12, now + SECOND);
   expect(room.toSnapshot()).toEqual(before);
 });
-test("ends after 3 quiet days, even with the player connected", () => {
-  expect(room.tick(T0 + 72 * HOUR - 1).ended).toBeNull();
-  expect(room.tick(T0 + 72 * HOUR).ended).toBe("inactive");
+test("wants to sleep after 3 quiet days, even with the player connected", () => {
+  expect(room.tick(T0 + 72 * HOUR - 1).isQuiet).toBe(false);
+  expect(room.tick(T0 + 72 * HOUR).isQuiet).toBe(true);
 });
-test("ends 3 days after losing the player, although people still come by", () => {
+test("wants to sleep 3 days after losing the player, although people still come by", () => {
   room.playerLost(T0 + HOUR);
   room.noteActivity(T0 + 50 * HOUR);
-  expect(room.tick(T0 + 73 * HOUR - 1).ended).toBeNull();
-  expect(room.tick(T0 + 73 * HOUR).ended).toBe("player-away");
+  expect(room.tick(T0 + 73 * HOUR - 1).isQuiet).toBe(false);
+  expect(room.tick(T0 + 73 * HOUR).isQuiet).toBe(true);
 });
 test("ticking twice does no harm", () => {
   addOnly("a");
@@ -238,25 +238,25 @@ test("ticking twice does no harm", () => {
   expect(room.toSnapshot()).toEqual(before);
 });
 
-test("tells no end while the speaker is there", () => {
-  expect(endsWithoutSpeakerAt({ lastActivityAt: T0, playerLostAt: null })).toBeNull();
+test("tells no time while the speaker is there", () => {
+  expect(sleepsWithoutSpeakerAt({ lastActivityAt: T0, playerLostAt: null })).toBeNull();
 });
 
-test("ends 3 days after the speaker was lost", () => {
+test("sleeps 3 days after the speaker was lost", () => {
   const lost = { lastActivityAt: T0 + 50 * HOUR, playerLostAt: T0 + HOUR };
-  expect(endsWithoutSpeakerAt(lost)).toBe(T0 + 73 * HOUR);
+  expect(sleepsWithoutSpeakerAt(lost)).toBe(T0 + 73 * HOUR);
 });
 
-test("ends earlier when nobody did anything for 3 days", () => {
+test("sleeps earlier when nobody did anything for 3 days", () => {
   const quiet = { lastActivityAt: T0, playerLostAt: T0 + 10 * HOUR };
-  expect(endsWithoutSpeakerAt(quiet)).toBe(T0 + 72 * HOUR);
+  expect(sleepsWithoutSpeakerAt(quiet)).toBe(T0 + 72 * HOUR);
 });
 
 test("counts again from a new loss", () => {
   room.playerLost(T0 + HOUR);
   room.playerReturned(null, T0 + 2 * HOUR);
-  expect(endsWithoutSpeakerAt(room.toSnapshot())).toBeNull();
+  expect(sleepsWithoutSpeakerAt(room.toSnapshot())).toBeNull();
   room.playerLost(T0 + 3 * HOUR);
   room.noteActivity(T0 + 4 * HOUR);
-  expect(endsWithoutSpeakerAt(room.toSnapshot())).toBe(T0 + 75 * HOUR);
+  expect(sleepsWithoutSpeakerAt(room.toSnapshot())).toBe(T0 + 75 * HOUR);
 });

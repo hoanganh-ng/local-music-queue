@@ -45,13 +45,19 @@ export function SignIn({ returnPath, isHeldBack, insist, link, code, copy }: Pro
     );
   }
   return (
-    <form action="/auth/google/start">
-      <input type="hidden" name="return" value={returnPath} />
-      <button type="submit" class="btn white" ref={button}>
-        <Icon name="google" />
-        Continue with Google
-      </button>
-    </form>
+    <>
+      <form action="/auth/google/start">
+        <input type="hidden" name="return" value={returnPath} />
+        <button type="submit" class="btn white" ref={button}>
+          <Icon name="google" />
+          Continue with Google
+        </button>
+      </form>
+      <p class="small">
+        We keep your name and picture so people can see who added a song. They are deleted with the
+        room, at most 30 days after it was last used. We do not keep your email.
+      </p>
+    </>
   );
 }
 

@@ -1,4 +1,5 @@
 import { commandId, playId, type RoomId } from "@lmq/core/domain/ids.ts";
+import type { Seen } from "@lmq/core/domain/open-rooms.ts";
 import { parseVideoId } from "@lmq/core/domain/song.ts";
 import { connectPlayer, type HeldPlay } from "@lmq/core/usecases/connect-player.ts";
 import type { PlayerSource, RoomDeps } from "@lmq/core/usecases/messages.ts";
@@ -15,16 +16,17 @@ import { type PlayerSocket, type RoomSockets, tooBig } from "./room-sockets.ts";
 export function openPlayer(
   sockets: RoomSockets,
   identity: RoomPlayerIdentity,
-  room: RoomId | null,
+  room: Seen | null,
 ): Response {
-  const { client, server, held } = sockets.acceptPlayer(identity.player, identity.pairing);
+  const { player, pairing } = identity;
+  const { client, server, held } = sockets.acceptPlayer(player, pairing, room?.turn ?? 1);
   server.serializeAttachment(held);
   if (room === null) {
     sockets.tellPlayer(server, { type: "room-ended" });
     server.close(CLOSED.roomEnded, "room-ended");
     return new Response(null, { status: 101, webSocket: client });
   }
-  sockets.tellPlayer(server, { type: "in-room", room });
+  sockets.tellPlayer(server, { type: "in-room", room: room.id });
   return new Response(null, { status: 101, webSocket: client });
 }
 
@@ -87,8 +89,8 @@ async function hello(
   room: RoomId,
   heldPlay: HeldPlay | null,
 ): Promise<void> {
-  const from: PlayerSource = { room, pairing: held.pairing, connection: held.connection };
-  const result = await connectPlayer(deps, from, heldPlay);
+  const { pairing, connection, turn } = held;
+  const result = await connectPlayer(deps, { room, pairing, connection, turn }, heldPlay);
   if (!result.ok) {
     refusePlayer(sockets, socket, result.reason);
     return;
@@ -112,7 +114,8 @@ async function reported(
 }
 
 function refusePlayer(sockets: RoomSockets, socket: WebSocket, reason: string): void {
-  if (reason === "room-ended") {
+  // A player has nothing to do in a sleeping room. It waits where it is told of the next waking.
+  if (reason === "room-ended" || reason === "room-sleeping") {
     sockets.tellPlayer(socket, { type: "room-ended" });
     socket.close(CLOSED.roomEnded, "room-ended");
     return;

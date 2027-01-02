@@ -1,10 +1,11 @@
 import { useLayoutEffect, useMemo, useState } from "preact/hooks";
-import { type Api, createApi, type Speaker } from "./api.ts";
+import { type Api, createApi, type Seen, type Speaker, seenOf } from "./api.ts";
 import type { Environment } from "./environment.ts";
 import { rememberedRooms } from "./remembered-rooms.ts";
 import { isAbsent } from "./speaker.ts";
 import { SpeakerChange } from "./speaker-change.ts";
 import { SpeakerStart } from "./speaker-start.ts";
+import type { Switch } from "./switch-question.ts";
 import { wordsFor } from "./wording.ts";
 
 const secondTryMs = 3000;
@@ -21,18 +22,12 @@ export type Account =
 
 /** Asked in a dialog. It keeps the words it was asked with, whatever happens meanwhile. */
 export type Question =
-  | {
-      readonly kind: "switch";
-      readonly pairing: string;
-      readonly called: string;
-      readonly ends: string; // the room the person is asked about, and its speaker
-      readonly endsCalled: string;
-    }
+  | ({ readonly kind: "switch" } & Switch)
   | {
       readonly kind: "unpair";
       readonly pairing: string;
       readonly called: string;
-      readonly room: string | null; // its open room, as the person saw it
+      readonly room: Seen | null; // its room, open or sleeping, as the person saw it
       readonly error: string | null;
     }
   | {
@@ -249,11 +244,11 @@ export class HomeVisit {
     this.#set({ account: { ...account, speakers, isLooking }, isAdding: stillAdding });
   }
 
-  /** A room of one's own that is no longer shown has ended. */
+  /** A room of one's own that is shown neither open nor asleep any more has ended. */
   #forgetEnded(before: readonly Speaker[], now: readonly Speaker[]): void {
-    const open = new Set(now.map((each) => each.room?.id));
-    for (const { room } of before) {
-      if (room && !open.has(room.id)) {
+    const left = new Set(now.flatMap((each) => [each.room?.id, each.sleeping?.id]));
+    for (const room of before.flatMap((each) => [each.room, each.sleeping])) {
+      if (room && !left.has(room.id)) {
         rememberedRooms(this.#environment.storage).forgetRoom(room.id);
       }
     }
@@ -291,7 +286,14 @@ export class HomeVisit {
 /** Names may differ: naming one changes nothing about what it is doing. */
 function sameStates(before: readonly Speaker[], now: readonly Speaker[]): boolean {
   const states = (speakers: readonly Speaker[]) =>
-    JSON.stringify(speakers.map((each) => [each.pairing, each.isWaiting, each.room?.id]));
+    JSON.stringify(
+      speakers.map((each) => [
+        each.pairing,
+        each.isWaiting,
+        seenOf(each.room),
+        seenOf(each.sleeping),
+      ]),
+    );
   return states(before) === states(now);
 }
 

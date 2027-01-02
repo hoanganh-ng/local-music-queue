@@ -20,8 +20,8 @@ export function HomePage({ environment, open, refusal }: Props) {
   const { account } = visit.state;
   const speakers = account.phase === "signed-in" ? account.speakers : [];
   const last = rememberedRooms(environment.storage).last();
-  // The speaker panel already offers the person's own open room.
-  const isOwnRoom = speakers.some((each) => each.room !== null && each.room.code === last?.code);
+  // The speaker panel already offers the person's own room, open or sleeping.
+  const isOwnRoom = speakers.some((each) => (each.room ?? each.sleeping)?.code === last?.code);
 
   return (
     <div class="home">

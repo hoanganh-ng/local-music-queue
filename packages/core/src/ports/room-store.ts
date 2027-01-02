@@ -47,6 +47,9 @@ export type RoomRecord = {
   readonly askedAt: readonly (readonly [PersonId, readonly EpochMs[]])[];
   readonly commands: readonly CommandId[]; // newest COMMANDS_REMEMBERED accepted
   readonly isClosing: boolean;
+  // Both are missing in a room saved before sleeping rooms.
+  readonly turn?: number; // 1 if missing. Even means asleep: nothing else says so.
+  readonly holdsPlace?: boolean; // asleep, but the Registry has not freed its place yet
 };
 
 export type LogEntry = {
