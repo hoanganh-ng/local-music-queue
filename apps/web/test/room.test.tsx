@@ -631,7 +631,9 @@ test("with the speaker offline, nothing playing shows only its heading", async (
   const { page } = await room({ ...owner, isSpeakerOnline: false, endsAt });
   expect(heading(page)).toBe("Pick a song");
   expect(page.text()).not.toContain("The speaker is ready.");
-  expect(warning(page)).toContain("Check that its computer is on and connected. The room ends ");
+  expect(warning(page)).toContain(
+    "Check that its computer is on and connected. The room falls asleep ",
+  );
 });
 
 test("with the speaker offline, only a song that plays may keep playing", async () => {
@@ -652,14 +654,14 @@ test("songs that wait for an offline speaker say so", async () => {
   await until(() => heading(page) === "Pick a song");
 });
 
-test("the owner reads when the room ends, a guest does not", async () => {
+test("the owner reads when the room falls asleep, a guest does not", async () => {
   const endsAt = Date.now() + 3 * 24 * 60 * 60_000;
   const clock = { hour: "numeric", minute: "2-digit" } as const;
   const day = new Intl.DateTimeFormat("en", { weekday: "long" }).format(endsAt);
   const time = `on ${day} at ${new Intl.DateTimeFormat(undefined, clock).format(endsAt)}`;
   const away = { isSpeakerOnline: false, endsAt };
   const { page: theirs } = await room({ ...owner, ...away });
-  expect(warning(theirs)).toContain(`The room ends ${time} if it stays away.`);
+  expect(warning(theirs)).toContain(`The room falls asleep ${time} if it stays away.`);
   const { page: guests } = await room(away);
   expect(warning(guests)).toContain("You can add songs again once the speaker is back.");
   expect(warning(guests)).not.toContain(time);

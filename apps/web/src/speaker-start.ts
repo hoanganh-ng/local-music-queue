@@ -1,9 +1,7 @@
-import { type Seen, type Speaker, seenOf } from "./api.ts";
-import { calledOnHome } from "./speaker.ts";
-import { listed, type Question, type Stay } from "./use-home.ts";
-import { wordsFor } from "./wording.ts";
+import type { Seen, Speaker } from "./api.ts";
+import { type Switch, sleepingOn, switchQuestion, whyNotStarted } from "./switch-question.ts";
+import { listed, type Stay } from "./use-home.ts";
 
-type Switch = Extract<Question, { kind: "switch" }>;
 type Wanted = {
   readonly pairing: string;
   readonly wakes: Seen | null;
@@ -23,7 +21,9 @@ export class SpeakerStart {
     if (isBusy || account.phase !== "signed-in") return;
     const question = switchQuestion(account.speakers, pairing);
     // Old words go, so that the same ones are heard again if they come back.
-    if (question !== null) return this.#stay.set({ question, notice: null, problem: null });
+    if (question !== null) {
+      return this.#stay.set({ question: asSwitch(question), notice: null, problem: null });
+    }
     await this.#send({ pairing, wakes: sleepingOn(account.speakers, pairing), switching: null });
   }
 
@@ -62,41 +62,14 @@ export class SpeakerStart {
       this.#stay.open(room.id);
       return;
     }
-    const isOtherRoom = reason === "other-room-open";
-    // Never asked yet, so it is asked now. A question that named another room is not put again
-    // with the same words: the person starts anew, and sees the cards first.
-    const first = isOtherRoom && switching === null && speakers;
+    // Never asked yet, so it is asked now.
+    const first = reason === "other-room-open" && switching === null && speakers;
     const again = first && switchQuestion(speakers, pairing);
-    const problem =
-      isOtherRoom && switching !== null
-        ? "The open room changed. Try again."
-        : why(reason, switching);
-    const changes = again ? { question: again } : { problem };
+    const changes = again
+      ? { question: asSwitch(again) }
+      : { problem: whyNotStarted(reason, switching) };
     this.#stay.arrive(speakers, { ...done, ...changes }, false);
   }
 }
 
-function why(reason: string, switching: Switch | null): string {
-  if (reason !== "start-failed-after-sleep" || switching === null) return wordsFor(reason);
-  const { sleepsCalled, called } = switching;
-  return `The room at ${sleepsCalled} is asleep, but ${called} could not start. Try again.`;
-}
-
-/** What the card shows beside its button. */
-function sleepingOn(speakers: readonly Speaker[], pairing: string): Seen | null {
-  return seenOf(speakers.find((each) => each.pairing === pairing)?.sleeping ?? null);
-}
-
-/** Null if no other speaker has an open room. */
-function switchQuestion(speakers: readonly Speaker[], pairing: string): Switch | null {
-  const other = speakers.find((each) => each.room && each.pairing !== pairing);
-  if (!other?.room) return null;
-  return {
-    kind: "switch",
-    pairing,
-    called: calledOnHome(speakers, pairing),
-    wakes: sleepingOn(speakers, pairing),
-    sleeps: { id: other.room.id, turn: other.room.turn },
-    sleepsCalled: calledOnHome(speakers, other.pairing),
-  };
-}
+const asSwitch = (question: Switch) => ({ kind: "switch", ...question }) as const;

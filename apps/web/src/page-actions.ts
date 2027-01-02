@@ -182,9 +182,11 @@ export class PageActions {
     return this.#start({ type: "set-volume", command, percent }, "out-of-range");
   }
 
-  end(): FromPage | null {
+  /** Of the turn that was shown when the person was asked. */
+  end(turn: number): FromPage | null {
     if (this.unanswered.includes("end-room")) return null;
-    return this.#start({ type: "end-room", command: crypto.randomUUID() }, "forbidden");
+    const command = crypto.randomUUID();
+    return this.#start({ type: "end-room", command }, "forbidden", turn);
   }
 
   hear(message: Heard): void {
@@ -235,8 +237,8 @@ export class PageActions {
   }
 
   /** A message the room cannot accept closes the connection, so it is checked here first. */
-  #start(asked: WithoutTurn<FromPage>, otherwise: string): FromPage | null {
-    const message: FromPage = { ...asked, turn: this.#turn };
+  #start(asked: WithoutTurn<FromPage>, otherwise: string, turn = this.#turn): FromPage | null {
+    const message: FromPage = { ...asked, turn };
     const isAcceptable = parseMessage(FromPage, JSON.stringify(message)) !== null;
     this.#refused = isAcceptable ? null : refusal(message, otherwise);
     this.#arranged = null;

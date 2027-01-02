@@ -1,4 +1,5 @@
 import type { RoomView } from "@lmq/core/usecases/room-view.ts";
+import type { SleepingView } from "@lmq/core/usecases/sleeping-view.ts";
 import { CLOSED, KEEP_ALIVE, parseMessage, reconnectDelay } from "@lmq/protocol/connection.ts";
 import type { FromPage } from "@lmq/protocol/from-page.ts";
 import { ToPage } from "@lmq/protocol/to-page.ts";
@@ -24,6 +25,7 @@ type Status = "connecting" | "open" | "ended" | "not-a-member" | "signed-out";
 export type RoomState = {
   readonly status: Status;
   readonly view: RoomView | null;
+  readonly sleeping: SleepingView | null; // `view` is null then, and the other way round
   readonly lookup: Lookup;
   readonly refused: Refusal | null; // why the room would not do what was last asked
   readonly arranged: Arranged;
@@ -44,6 +46,9 @@ export class RoomConnection {
   readonly #listeners = new Set<() => void>();
   #status: Status = "connecting";
   #view: RoomView | null = null;
+  #sleeping: SleepingView | null = null;
+  #turn: number | null = null; // of what was last shown
+  #heardSleep = false; // on this connection, which therefore has brought no activity
   #who: string | null = null;
   #cloudAheadMs = 0;
   #socket: Socket | null = null;
@@ -68,11 +73,12 @@ export class RoomConnection {
     const cloudAheadMs = this.#cloudAheadMs;
     const status = this.#status;
     const view = this.#view;
+    const sleeping = this.#sleeping;
     const who = this.#who;
     const heard = { lookup, refused, arranged, unanswered, asked };
     const { state: activity, listedUpTo: activitySince, byAnother } = this.#log;
     const log = { activity, activitySince, activityByAnother: byAnother };
-    return { status, view, who, cloudAheadMs, ...heard, ...log };
+    return { status, view, sleeping, who, cloudAheadMs, ...heard, ...log };
   }
 
   onChange(listener: () => void): () => void {
@@ -81,52 +87,52 @@ export class RoomConnection {
   }
 
   ask(text: string): void {
-    if (!this.#isStopped) this.#deliver(this.#actions.ask(text));
+    if (this.#isAwake) this.#deliver(this.#actions.ask(text));
   }
 
   add(videoId: string): void {
-    if (!this.#isStopped) this.#deliver(this.#actions.add(videoId));
+    if (this.#isAwake) this.#deliver(this.#actions.add(videoId));
   }
 
   remove(entry: string): void {
-    if (!this.#isStopped) this.#deliver(this.#actions.remove(entry));
+    if (this.#isAwake) this.#deliver(this.#actions.remove(entry));
   }
 
   move(entry: string, toIndex: number): void {
-    if (!this.#isStopped) this.#deliver(this.#actions.move(entry, toIndex));
+    if (this.#isAwake) this.#deliver(this.#actions.move(entry, toIndex));
   }
 
   skip(play: string): void {
-    if (!this.#isStopped) this.#deliver(this.#actions.skip(play));
+    if (this.#isAwake) this.#deliver(this.#actions.skip(play));
   }
 
   pause(play: string | null): void {
-    if (!this.#isStopped) this.#deliver(this.#actions.toggle("pause-room", play));
+    if (this.#isAwake) this.#deliver(this.#actions.toggle("pause-room", play));
   }
 
   resume(play: string | null): void {
-    if (!this.#isStopped) this.#deliver(this.#actions.toggle("resume-room", play));
+    if (this.#isAwake) this.#deliver(this.#actions.toggle("resume-room", play));
   }
 
   setVolume(percent: number): void {
-    if (!this.#isStopped) this.#deliver(this.#actions.setVolume(percent));
+    if (this.#isAwake) this.#deliver(this.#actions.setVolume(percent));
   }
 
   switchAutoQueue(isOn: boolean): void {
-    if (!this.#isStopped) this.#deliver(this.#actions.switchAutoQueue(isOn));
+    if (this.#isAwake) this.#deliver(this.#actions.switchAutoQueue(isOn));
   }
 
   openVote(play: string): void {
-    if (!this.#isStopped) this.#deliver(this.#actions.openVote(play));
+    if (this.#isAwake) this.#deliver(this.#actions.openVote(play));
   }
 
   castVote(play: string, choice: "skip" | "keep"): void {
-    if (!this.#isStopped) this.#deliver(this.#actions.castVote(play, choice));
+    if (this.#isAwake) this.#deliver(this.#actions.castVote(play, choice));
   }
 
   /** Not one of the page's actions: it is not repeated, and no answer to it is awaited. */
   readOlder(): void {
-    if (this.#isStopped || !this.#isMember) return;
+    if (!this.#isAwake || !this.#isMember) return;
     const before = this.#log.askOlder();
     if (before === null) return;
     const message: FromPage = { type: "read-activity", command: crypto.randomUUID(), before };
@@ -139,8 +145,9 @@ export class RoomConnection {
     this.#changed();
   }
 
-  end(): void {
-    if (!this.#isStopped) this.#deliver(this.#actions.end());
+  /** The turn that was shown when the person was asked. */
+  end(turn: number): void {
+    if (!this.#isStopped) this.#deliver(this.#actions.end(turn));
   }
 
   /** The computer woke or the network returned: find out now, not after a long delay. */
@@ -156,6 +163,11 @@ export class RoomConnection {
     this.#cancelWait?.();
     this.#actions.drop();
     this.#dropSocket();
+  }
+
+  /** While the room sleeps, nothing but ending it is asked of it. */
+  get #isAwake(): boolean {
+    return !this.#isStopped && this.#sleeping === null;
   }
 
   #deliver(message: FromPage | null): void {
@@ -201,7 +213,7 @@ export class RoomConnection {
     else if (message.type === "room") this.#show(message.view as RoomView);
     else if (message.type === "room-ended") this.#finish("ended");
     else if (message.type === "log" || message.type === "activity") this.#hearLog(message);
-    else if (message.type === "sleeping") this.#actions.enter(message.view.turn);
+    else if (message.type === "sleeping") this.#sleep(message.view as SleepingView);
     else this.#actions.hear(message);
   }
 
@@ -220,18 +232,42 @@ export class RoomConnection {
     this.#actions.drop();
     this.#log.clear();
     this.#view = null;
+    this.#sleeping = null;
     this.#changed();
   }
 
   #show(view: RoomView): void {
-    this.#actions.enter(view.turn);
+    this.#enter(view.turn);
     this.#view = view;
+    this.#sleeping = null;
     this.#status = "open";
-    if (!this.#isMember) {
-      this.#isMember = true;
-      for (const message of this.#actions.pending) this.#socket?.send(JSON.stringify(message));
-    }
+    if (this.#heardSleep) this.#open();
+    else this.#join();
     this.#changed();
+  }
+
+  #sleep(sleeping: SleepingView): void {
+    this.#enter(sleeping.turn);
+    this.#sleeping = sleeping;
+    this.#view = null;
+    this.#status = "open";
+    this.#heardSleep = true;
+    this.#join();
+    this.#changed();
+  }
+
+  /** What was asked of the room in another turn is not sent, also if the page missed the change. */
+  #enter(turn: number): void {
+    if (this.#turn !== null && this.#turn !== turn) this.#actions.drop();
+    this.#turn = turn;
+    this.#actions.enter(turn);
+  }
+
+  /** The first thing a connection shows says that the room knows the page. */
+  #join(): void {
+    if (this.#isMember) return;
+    this.#isMember = true;
+    for (const message of this.#actions.pending) this.#socket?.send(JSON.stringify(message));
   }
 
   #closed(code: number): void {
@@ -291,6 +327,7 @@ export class RoomConnection {
     this.#generation += 1;
     this.#isOpen = false;
     this.#isMember = false;
+    this.#heardSleep = false;
     this.#log.disconnected();
     this.#cancelPing?.();
     this.#cancelLost?.();

@@ -1,10 +1,11 @@
-import { useLayoutEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Environment } from "./environment.ts";
 import type { CodeRefusal } from "./join-panel.tsx";
 import { OnePanel } from "./one-panel.tsx";
 import { RoomContents } from "./room-contents.tsx";
 import { RoomVisit, type Target } from "./room-visit.ts";
 import { elsewhereHeading, SignIn, useHeldBack } from "./sign-in.tsx";
+import { Moon, SleepingRoom } from "./sleeping-room.tsx";
 import { useSongColour } from "./use-song-colour.ts";
 import { wordsFor } from "./wording.ts";
 
@@ -20,6 +21,8 @@ const sentHome = ["no-such-room", "too-many-attempts"];
 
 export function RoomPage({ environment, target, showCode, onRefused }: Props) {
   const visit = useVisit({ environment, target, showCode, onRefused });
+  const shown = visit?.state.phase === "connected" ? visit.state.connection.state : null;
+  useTurnFocus(shown?.sleeping?.turn ?? shown?.view?.turn);
   const [isHeldBack, insist] = useHeldBack(environment.userAgent);
   if (visit === null) return null;
   const { state } = visit;
@@ -30,6 +33,13 @@ export function RoomPage({ environment, target, showCode, onRefused }: Props) {
 
   if (state.phase === "sign-in" || status === "signed-out") {
     return panel(invitation({ environment, code: visit.code, isHeldBack, insist }));
+  }
+  if (state.phase === "refused" && state.reason === "room-sleeping") {
+    return panel({
+      heading: "This room is sleeping",
+      reason: "Try again when it is awake.",
+      art: <Moon />,
+    });
   }
   if (state.phase === "refused") {
     return panel({
@@ -44,17 +54,24 @@ export function RoomPage({ environment, target, showCode, onRefused }: Props) {
   }
   if (status === "ended") return panel({ heading: "The room has ended" });
   if (status === "not-a-member") return panel({ heading: "You are not in this room" });
-  if (connection === null || connection.state.view === null) {
-    return panel({ heading: "Connecting…" });
+  const { view = null, sleeping = null } = connection?.state ?? {};
+  if (state.phase === "connected" && sleeping !== null) {
+    const { room } = state;
+    const signIn = () => visit.askToSignIn();
+    const shown = { connection: state.connection, sleeping, room, environment, signIn };
+    return <SleepingRoom {...shown} />;
   }
+  if (connection === null || view === null) return panel({ heading: "Connecting…" });
+  // A turn that was missed drops what was open on the page, as one that was seen does.
   return (
-    <RoomContents connection={connection} view={connection.state.view} environment={environment} />
+    <RoomContents key={view.turn} connection={connection} view={view} environment={environment} />
   );
 }
 
 type PanelContent = {
   heading: string;
   reason?: string;
+  art?: preact.ComponentChildren;
   children?: preact.ComponentChildren;
 };
 
@@ -89,15 +106,28 @@ function invitation({ environment, code, isHeldBack, insist }: Invitation): Pane
           code={code ?? undefined}
           copy={environment.copy}
         />
-        {!isHeldBack && (
-          <p class="small">
-            We keep your name and picture so people can see who added a song. We do not keep your
-            email.
-          </p>
-        )}
       </>
     ),
   };
+}
+
+/**
+ * A room that falls asleep or wakes takes the page away with the focus on it. The new page's
+ * heading takes it then. Who had no focus is left alone.
+ */
+function useTurnFocus(turn: number | undefined) {
+  const before = useRef(turn);
+  const hadFocus = useRef(false);
+  // Read while drawing, which is before the old controls are taken away.
+  if (before.current !== turn) hadFocus.current = document.activeElement !== document.body;
+  useLayoutEffect(() => {
+    const was = before.current;
+    before.current = turn;
+    if (was === turn || was === undefined || !hadFocus.current) return;
+    const now = document.activeElement;
+    if (now !== null && now !== document.body && now.isConnected) return;
+    document.querySelector<HTMLElement>("h1[tabindex]")?.focus();
+  }, [turn]);
 }
 
 /** Keeps one visit for as long as the page shows its room, and draws again when it changes. */

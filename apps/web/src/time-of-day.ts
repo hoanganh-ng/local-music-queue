@@ -13,3 +13,10 @@ export function dayAndTime(at: EpochMs, now: number): string {
   const isToday = new Date(at).toDateString() === new Date(now).toDateString();
   return isToday ? `at ${timeOfDay(at)}` : `on ${weekday.format(at)} at ${timeOfDay(at)}`;
 }
+
+const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" });
+
+/** "1 February", in English. */
+export function dayOf(at: EpochMs): string {
+  return day.format(at);
+}

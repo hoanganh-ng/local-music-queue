@@ -776,7 +776,7 @@ test("starting the other speaker asks first and names the room that ends", async
   await press(page, "Start Living room");
   await until(() => dialog(page) !== null);
   expect(title(page)).toBe("Start Living room?");
-  expect(words(page)).toBe("This ends the room at IT, with its waiting songs.");
+  expect(words(page)).toBe("The room at IT goes to sleep. Its songs are kept.");
   expect(sent(page, "POST /api/rooms")).toBe(0);
   await page.click("Cancel", "dialog");
   await until(() => dialog(page) === null);
@@ -826,7 +826,9 @@ test("a switch to a sleeping room names both rooms", async () => {
   });
   await press(page, "Start Living room");
   await until(() => dialog(page) !== null);
-  await page.click("Start Living room", "dialog");
+  expect(title(page)).toBe("Wake Living room?");
+  expect(words(page)).toBe("The room at IT goes to sleep. Its songs are kept.");
+  await page.click("Wake Living room", "dialog");
   await page.socket();
   expect(page.bodies).toEqual([
     { pairing: "p2", wakes: { id: "room-2", turn: 2 }, sleeps: { id: "room-1", turn: 1 } },
@@ -856,7 +858,7 @@ test("a room opened in another tab is asked about before it ends", async () => {
   await press(page, "Start Living room");
   await until(() => dialog(page) !== null);
   expect(title(page)).toBe("Start Living room?");
-  expect(words(page)).toBe("This ends the room at IT, with its waiting songs.");
+  expect(words(page)).toBe("The room at IT goes to sleep. Its songs are kept.");
   expect(note(page)).toBeUndefined();
   page.cloud.routes["POST /api/rooms"] = [200, { room: "room-2" }];
   await page.click("Start Living room", "dialog");
@@ -942,7 +944,7 @@ test("two speakers without a name can be told apart, in the questions too", asyn
   await press(page, "Start Speaker 2");
   await until(() => dialog(page) !== null);
   expect(title(page)).toBe("Start Speaker 2?");
-  expect(words(page)).toBe("This ends the room at Speaker 1, with its waiting songs.");
+  expect(words(page)).toBe("The room at Speaker 1 goes to sleep. Its songs are kept.");
   await page.click("Cancel", "dialog");
   await choose(page, "Speaker 2", "Unpair");
   expect(title(page)).toBe("Unpair Speaker 2?");

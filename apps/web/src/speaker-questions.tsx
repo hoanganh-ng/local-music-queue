@@ -2,6 +2,7 @@ import { useMemo, useRef } from "preact/hooks";
 import { Modal } from "./modal.tsx";
 import { NameWindow } from "./name-window.tsx";
 import { onePress } from "./one-press.ts";
+import type { Switch } from "./switch-question.ts";
 import type { HomeVisit, Question } from "./use-home.ts";
 
 type Props = { visit: HomeVisit; panel: preact.RefObject<HTMLElement | null> };
@@ -18,9 +19,11 @@ export function SpeakerQuestions({ visit, panel }: Props) {
   return (
     <>
       <SwitchQuestion
-        visit={visit}
         question={question?.kind === "switch" ? question : null}
+        isBusy={isBusy}
         opener={opener}
+        agree={() => void visit.starting.confirm()}
+        cancel={() => visit.change.cancel()}
       />
       <UnpairQuestion
         visit={visit}
@@ -61,28 +64,36 @@ function useOpener(panel: Props["panel"], question: Question | null) {
   );
 }
 
-function SwitchQuestion({ visit, question, opener }: Ask<"switch">) {
-  const { isBusy } = visit.state;
+type SwitchProps = {
+  question: Switch | null;
+  isBusy: boolean;
+  agree(): void;
+  cancel(): void;
+  opener: preact.RefObject<HTMLButtonElement | null>;
+};
+
+/** Asked on Home and on the page of a sleeping room. */
+export function SwitchQuestion({ question, isBusy, agree, cancel, opener }: SwitchProps) {
+  const verb = question?.wakes == null ? "Start" : "Wake";
+  const words = (
+    <>
+      {verb} <bdi>{question?.called}</bdi>
+    </>
+  );
   return (
     <Modal
       isOpen={question !== null}
-      heading={
-        <>
-          Start <bdi>{question?.called}</bdi>?
-        </>
-      }
+      heading={<>{words}?</>}
       opener={opener}
-      close={() => visit.change.cancel()}
+      close={cancel}
       isHeld={isBusy}
     >
       <p>
-        This ends the room at <bdi>{question?.sleepsCalled}</bdi>, with its waiting songs.
+        The room at <bdi>{question?.sleepsCalled}</bdi> goes to sleep. Its songs are kept.
       </p>
-      <Choices visit={visit} go={() => void visit.starting.confirm()}>
+      <Choices isBusy={isBusy} cancel={cancel} go={agree}>
         {/* One piece, or the button's gap would stand between the words. */}
-        <span>
-          Start <bdi>{question?.called}</bdi>
-        </span>
+        <span>{words}</span>
       </Choices>
     </Modal>
   );
@@ -111,17 +122,25 @@ function UnpairQuestion({ visit, question, opener }: Ask<"unpair">) {
           {question.error}
         </p>
       )}
-      <Choices visit={visit} go={() => void visit.change.unpair()}>
+      <Choices
+        isBusy={isBusy}
+        cancel={() => visit.change.cancel()}
+        go={() => void visit.change.unpair()}
+      >
         Unpair
       </Choices>
     </Modal>
   );
 }
 
-type ChoicesProps = { visit: HomeVisit; go: () => void; children: preact.ComponentChildren };
+type ChoicesProps = {
+  isBusy: boolean;
+  cancel: () => void;
+  go: () => void;
+  children: preact.ComponentChildren;
+};
 
-function Choices({ visit, go, children }: ChoicesProps) {
-  const { isBusy } = visit.state;
+function Choices({ isBusy, cancel, go, children }: ChoicesProps) {
   return (
     <div class="choices">
       <button
@@ -129,7 +148,7 @@ function Choices({ visit, go, children }: ChoicesProps) {
         class="btn"
         aria-disabled={isBusy || undefined}
         onClick={() => {
-          if (!isBusy) visit.change.cancel();
+          if (!isBusy) cancel();
         }}
       >
         Cancel

@@ -20,7 +20,8 @@ export type IconName =
   | "pencil"
   | "unpair"
   | "queue"
-  | "chat";
+  | "chat"
+  | "moon";
 
 /** Always beside words or inside a labelled button, so screen readers skip it. */
 export function Icon({ name }: { name: IconName }) {
@@ -88,6 +89,7 @@ const shapes: Record<IconName, preact.ComponentChildren> = {
   chat: (
     <path d="M5 5.5h14a2 2 0 012 2v7a2 2 0 01-2 2h-7.5L7 20.5v-4H5a2 2 0 01-2-2v-7a2 2 0 012-2z" />
   ),
+  moon: <path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z" />,
   google: (
     <>
       <path

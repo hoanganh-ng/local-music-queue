@@ -49,6 +49,13 @@ export class StandInSocket implements Socket {
     this.tell({ type: "room", view: view as Extract<ToPage, { type: "room" }>["view"] });
   }
 
+  /** The room accepts a page while it sleeps. */
+  acceptSleeping(view = sleepingView(), who = "person-1"): void {
+    this.events.opened();
+    this.tell({ type: "welcome", who, expiresAt: 1, now: 1 });
+    this.tell({ type: "sleeping", view });
+  }
+
   drop(code = 1006): void {
     this.events.closed(code);
   }

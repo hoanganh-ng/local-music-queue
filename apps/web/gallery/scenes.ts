@@ -2,6 +2,7 @@ import { CLOSED } from "@lmq/protocol/connection.ts";
 import type { FromPage } from "@lmq/protocol/from-page.ts";
 import type { LogLine } from "@lmq/protocol/log-line.ts";
 import { roomScenes } from "./room-scenes.ts";
+import { sleepingScenes } from "./sleeping-scenes.ts";
 
 /** One state of a page: what the stand-in cloud answers, and what a person did to get there. */
 export type Scene = {
@@ -20,6 +21,8 @@ export type Scene = {
   readonly focus?: string; // the name of a button to hold the focus
   /** The room shows this as soon as the page connects, and its song pictures are real. */
   readonly view?: object;
+  /** The same for a room that sleeps. */
+  readonly sleeping?: object;
   /** What the room answers to each message from the page. */
   readonly heard?: (sent: FromPage) => readonly object[];
   /** The room's whole log, oldest first. Its newest lines follow the view, and older on request. */
@@ -265,4 +268,5 @@ export const scenes: readonly Scene[] = [
     path: invite,
   },
   ...roomScenes,
+  ...sleepingScenes,
 ];

@@ -71,25 +71,51 @@ test("a reconnect repeats an unanswered add once with the same command", () => {
   expect(sockets).toHaveLength(2);
 });
 
-test("an action keeps the turn in which it was asked, also when it is sent again", () => {
-  const { connection, clock, socket } = open();
-  socket().accept();
+test("nothing asked before the sleep is sent after it, also by a page that missed it", () => {
+  const { connection, clock, socket } = found();
+  connection.add(video().videoId);
   connection.setVolume(30);
+  connection.end(1);
   socket(1).drop(1011);
   clock.advance(1_000);
   socket(2).accept("person-1", roomView({ turn: 3 }));
-  connection.end();
-  expect(socket(2).actions).toMatchObject([
-    { type: "set-volume", turn: 1 },
-    { type: "end-room", turn: 3 },
-  ]);
+  expect(socket(2).actions).toEqual([]);
+  expect(connection.state.unanswered).toEqual([]);
+  expect(connection.state.lookup).toBeNull();
+});
+
+test("while the room sleeps nothing but End room is sent", () => {
+  const { connection, socket } = open();
+  socket().accept();
+  socket().tell({ type: "sleeping", view: sleepingView() });
+  connection.setVolume(30);
+  connection.skip("play-1");
+  connection.ask(LINK);
+  connection.readOlder();
+  connection.end(2);
+  expect(socket().actions.map((sent) => sent.type)).toEqual(["end-room"]);
+  expect(connection.state.view).toBeNull();
+  expect(connection.state.sleeping).toEqual(sleepingView());
+});
+
+test("a room heard to wake on the same connection is shown and connected to once more", () => {
+  const { connection, socket, sockets } = open();
+  socket().acceptSleeping();
+  socket().tell({ type: "room", view: roomView({ turn: 3 }) as never });
+  expect(connection.state.view?.turn).toBe(3);
+  expect(connection.state.sleeping).toBeNull();
+  expect(connection.state.status).toBe("open");
+  expect(sockets).toHaveLength(2);
+  expect(socket(1).isClosed).toBe(true);
+  socket(2).accept("person-1", roomView({ turn: 3 }));
+  expect(sockets).toHaveLength(2);
 });
 
 test("a question answered while the room sleeps is about that sleep", () => {
   const { connection, socket } = open();
   socket().accept();
   socket().tell({ type: "sleeping", view: sleepingView() });
-  connection.end();
+  connection.end(2);
   expect(socket().actions).toMatchObject([{ type: "end-room", turn: 2 }]);
 });
 
@@ -125,10 +151,10 @@ test("an expired session drops actions even for the same person", () => {
 test("ending the room shows that it ended and never sends end-room again", () => {
   const { connection, clock, socket, sockets } = open();
   socket().accept();
-  connection.end();
+  connection.end(1);
   socket().tell({ type: "room-ended" });
   socket().drop(4004);
-  connection.end();
+  connection.end(1);
   connection.wake();
   clock.advance(600_000);
   expect(connection.state.status).toBe("ended");
@@ -139,7 +165,7 @@ test("ending the room shows that it ended and never sends end-room again", () =>
 test("an end-room lost with a 1011 close is repeated", () => {
   const { connection, clock, socket } = open();
   socket().accept();
-  connection.end();
+  connection.end(1);
   socket(1).drop(1011);
   clock.advance(1_000);
   socket(2).accept();
@@ -268,7 +294,7 @@ test("a refusal says which action it was about", () => {
 test("dismissing keeps a refusal to end the room", () => {
   const { connection, socket } = open();
   socket().accept();
-  connection.end();
+  connection.end(1);
   const command = socket().actions[0]?.command ?? "";
   socket().tell({ type: "answer", command, refused: "forbidden" });
   connection.dismiss();

@@ -1,8 +1,11 @@
 import type { RoomView } from "@lmq/core/usecases/room-view.ts";
+import type { SleepingView } from "@lmq/core/usecases/sleeping-view.ts";
 import { createApi } from "./api.ts";
 import type { Environment } from "./environment.ts";
 import { type RememberedRooms, rememberedRooms } from "./remembered-rooms.ts";
 import { RoomConnection } from "./room-connection.ts";
+
+type Shown = Pick<RoomView | SleepingView, "code" | "name">;
 
 /** A link or typed code leads here by its code; Start room by the room's ID. */
 export type Target = { readonly code: string } | { readonly room: string };
@@ -10,7 +13,7 @@ export type Target = { readonly code: string } | { readonly room: string };
 export type VisitState =
   | { readonly phase: "joining" | "sign-in" }
   | { readonly phase: "refused"; readonly reason: string }
-  | { readonly phase: "connected"; readonly connection: RoomConnection };
+  | { readonly phase: "connected"; readonly connection: RoomConnection; readonly room: string };
 
 /** One opening of a room: finds it, joins if needed, and keeps what the browser remembers. */
 export class RoomVisit {
@@ -71,6 +74,12 @@ export class RoomVisit {
     if (this.#state.phase === "connected") this.#state.connection.wake();
   }
 
+  /** The session is over. Unlike signing out, the rooms stay remembered. */
+  askToSignIn(): void {
+    this.close();
+    this.#set({ phase: "sign-in" });
+  }
+
   signOut(): void {
     this.close();
     this.#rooms.clear();
@@ -95,23 +104,25 @@ export class RoomVisit {
       random,
     });
     connection.onChange(() => this.#follow(connection, room));
-    this.#set({ phase: "connected", connection });
+    this.#set({ phase: "connected", connection, room });
   }
 
   #follow(connection: RoomConnection, room: string): void {
-    const { status, view } = connection.state;
-    if (view !== null && !this.#wasShown) {
+    const { status, view, sleeping } = connection.state;
+    // A sleeping room is one that was shown, like an open one.
+    const shown = view ?? sleeping;
+    if (shown !== null && !this.#wasShown) {
       this.#wasShown = true;
-      this.#code = view.code;
-      this.#showCode(view.code);
+      this.#code = shown.code;
+      this.#showCode(shown.code);
     }
-    if (view !== null && status !== "ended") this.#rememberName(view, room);
+    if (shown !== null && status !== "ended") this.#rememberName(shown, room);
     // Opened by ID and ended before its first view, so only the ID can name it.
     if (status === "ended" && this.#code === null) this.#rooms.forgetRoom(room);
     const isGone = status === "ended" || status === "not-a-member";
     if (isGone && this.#code !== null) {
       // A remembered room may be an old one. A room seen ending is not one to join again.
-      const isStale = this.#isRemembered && (status === "not-a-member" || view === null);
+      const isStale = this.#isRemembered && (status === "not-a-member" || shown === null);
       if (isStale || status === "ended") this.#rooms.forget(this.#code);
       if (isStale) {
         this.#isRemembered = false;
@@ -123,7 +134,7 @@ export class RoomVisit {
   }
 
   /** Home offers the way back by name, also after a new one. */
-  #rememberName({ code, name = null }: RoomView, room: string): void {
+  #rememberName({ code, name = null }: Shown, room: string): void {
     if (name === this.#name) return;
     this.#name = name;
     this.#rooms.remember(code, room, name);

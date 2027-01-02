@@ -5,6 +5,7 @@ import { rememberedRooms } from "./remembered-rooms.ts";
 import { isAbsent } from "./speaker.ts";
 import { SpeakerChange } from "./speaker-change.ts";
 import { SpeakerStart } from "./speaker-start.ts";
+import type { Switch } from "./switch-question.ts";
 import { wordsFor } from "./wording.ts";
 
 const secondTryMs = 3000;
@@ -21,14 +22,7 @@ export type Account =
 
 /** Asked in a dialog. It keeps the words it was asked with, whatever happens meanwhile. */
 export type Question =
-  | {
-      readonly kind: "switch";
-      readonly pairing: string;
-      readonly called: string;
-      readonly wakes: Seen | null;
-      readonly sleeps: Seen; // the room the person is asked about, and its speaker
-      readonly sleepsCalled: string;
-    }
+  | ({ readonly kind: "switch" } & Switch)
   | {
       readonly kind: "unpair";
       readonly pairing: string;
