@@ -130,20 +130,6 @@
   color: var(--ink);
 }
 
-.room-code {
-  margin: var(--gap-16) 0;
-  font-family: "Bricolage Grotesque Variable", "Nunito Sans Variable", system-ui, sans-serif;
-  font-size: 34px;
-  line-height: 40px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-align: center;
-}
-
-dialog .copy-link {
-  text-align: center;
-}
-
 .refused {
   margin-top: var(--gap-16);
   color: var(--bad);

@@ -56,6 +56,8 @@
   --vote-ink: light-dark(#1b1b22, #1b1b22);
   --focus: light-dark(#5f86f0, #5f86f0);
   --shade: light-dark(#0009, #0009);
+  /* The squares of the QR code, on the white field: some phones do not read the reverse. */
+  --code-ink: light-dark(#000, #000);
   --white-field: light-dark(#fff, #fff);
   --white-field-ink: light-dark(#1b1b22, #1b1b22);
   --white-field-hint: light-dark(#73737e, #73737e);

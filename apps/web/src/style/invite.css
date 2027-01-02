@@ -1,0 +1,53 @@
+/* What the Invite window holds. */
+.qr {
+  /* What the rest of the window needs of its height: the code shrinks before it would scroll. */
+  --rest: 298px;
+  display: block;
+  /* Whole squares of 8 pixels, unless the window is too narrow or too low for them. */
+  width: min(100%, var(--full), 100dvh - var(--rest));
+  aspect-ratio: 1;
+  margin: var(--gap-16) auto 0;
+  border-radius: 20px;
+  background: var(--white-field);
+  fill: var(--code-ink);
+}
+
+/* Here the sentence above the code takes a second line. */
+@media (max-width: 420px) {
+  .qr {
+    --rest: 322px;
+  }
+}
+
+.room-code {
+  margin-top: var(--gap-16);
+  font-family: "Bricolage Grotesque Variable", "Nunito Sans Variable", system-ui, sans-serif;
+  font-size: 34px;
+  line-height: 40px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-align: center;
+}
+
+/* Copy link stands beside Close, and what became of the press above them both. */
+dialog .choices:has(.copy-link) {
+  row-gap: 0;
+  margin-top: 0;
+}
+
+dialog .copy-link {
+  display: contents;
+}
+
+/* A line that is there before it says anything, so that "Link copied." moves nothing. */
+dialog .copy-link p[role="status"] {
+  order: -1;
+  width: 100%;
+  min-height: 24px;
+  margin: 0;
+  text-align: center;
+}
+
+dialog .copy-link p:has(.link) {
+  margin-block: var(--gap-8);
+}
