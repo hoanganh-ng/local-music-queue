@@ -132,8 +132,8 @@ The owner can unpair a player, after confirmation. That ends its open room, if i
 - Codes are random, avoid look-alike characters, and are long enough that guessing is impractical. Failed join attempts are rate limited. A code that is wrong and one whose room has ended give the same message. **(call)**
 - Guest flow: scan, sign in with Google, in the room.
 - The owner can end the room at any time.
-- If the player disconnects, the room survives for 4 hours so it can return, then ends.
-- A room with no human activity for 12 hours ends, even if the player is connected. **(call)**
+- If the player disconnects, the room survives for 3 days so it can return, then ends. Changed from 4 hours by the Product Owner on 2027-01-02.
+- A room with no human activity for 3 days ends, even if the player is connected, so a room outlives a weekend. Changed from 12 hours by the Product Owner on 2027-01-02.
 - Ending a room takes effect at once: it deletes all the room's data and frees its place and its code. A connected player stops the music immediately and returns to waiting. A player that is offline cannot be told, so it may finish the current song, but it plays nothing after that; when it reconnects it stops, drops the old room and returns to waiting. Ending a room does not remove the pairing.
 
 ### 7.4 Permissions
@@ -371,4 +371,4 @@ Known weaknesses that are accepted for the first version and not designed around
 | RC1 | Guests who have left still count for up to an hour, which makes a skip harder for a while. The owner can skip. | Architect; follows from the approved vote rule |
 | RC2 | A very long song holds the speaker until it ends, is voted out, or the owner skips it. | Architect |
 | RC3 | A song a person adds in the few seconds while an auto pick is starting waits for that auto song to finish. | Architect |
-| RC4 | If the service stops at an unlucky moment while two starts overlap, a room nobody can reach may keep the owner's ID, name and picture for up to 4 hours, then deletes itself. It holds no place or code. | Product Owner |
+| RC4 | If the service stops at an unlucky moment while two starts overlap, a room nobody can reach may keep the owner's ID, name and picture for up to 3 days, then deletes itself. It holds no place or code. | Product Owner |

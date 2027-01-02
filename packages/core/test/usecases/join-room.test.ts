@@ -240,11 +240,11 @@ test("wrong, starting and expired codes read the same and count once each", asyn
 
   await changeRegistry(w.deps, ({ registry }) => {
     // Two attempts so near the end that they are still counted when the room expires.
-    registry.recordWrongCode("room", annKey, w.now + 12 * HOUR - SECOND);
-    registry.recordWrongCode("room", annKey, w.now + 12 * HOUR - SECOND);
+    registry.recordWrongCode("room", annKey, w.now + 72 * HOUR - SECOND);
+    registry.recordWrongCode("room", annKey, w.now + 72 * HOUR - SECOND);
   });
   const before = counted(w);
-  w.now += 12 * HOUR; // no wake-up ran, so the Registry still lists the room
+  w.now += 72 * HOUR; // no wake-up ran, so the Registry still lists the room
   expect(await tryCode(w, code)).toEqual(noSuchRoom);
   expect(before).toBe(2);
   expect(counted(w)).toBe(3);
@@ -277,7 +277,7 @@ test("joining at the moment a room expires does not revive it", async () => {
   const p = await party();
   const w = p.world;
   const code = codeOf(p);
-  w.now += 12 * HOUR;
+  w.now += 72 * HOUR;
   const tries = await Promise.all([tryCode(w, code), tryCode(w, code, ben)]);
   expect(tries).toEqual([noSuchRoom, noSuchRoom]);
   expect(w.rooms.size).toBe(0);
@@ -288,7 +288,7 @@ test("neither kind of reconnect revives an expired room", async () => {
     const p = await party();
     const w = p.world;
     await p.join(ann);
-    w.now += 12 * HOUR;
+    w.now += 72 * HOUR;
     expect(await connectMember(w.deps, { room: p.room, profile: ann, isDeliberate })).toEqual({
       ok: false,
       reason: "room-ended",
@@ -547,7 +547,7 @@ test("the big screen shows the current song and the next three, and belongs to n
     expect(song).toMatchObject({ isMine: false, canRemove: false });
   }
   expect(w.count.roomWrites).toBe(roomWrites);
-  w.now += 12 * HOUR;
+  w.now += 72 * HOUR;
   expect(await watchRoom(w.deps, p.room)).toEqual({ ok: false, reason: "room-ended" });
 });
 

@@ -250,7 +250,7 @@ Asked for and approved by the Product Owner on 2027-01-01. It replaces the arran
 - It is 328 pixels wide at most, larger than in the mockup. People hold their phone close to scan it, so reading from far away is not needed. In a low or narrow window it shrinks so that the window fits without scrolling. On a phone held sideways it stands beside the rest. **(call)**
 - It is drawn on the page itself. The link is not sent to any other service to make a picture of it.
 - Screen readers hear "QR code with the invite link". The code and **Copy link** stay for everyone who cannot scan.
-- With the speaker offline, the owner's warning says when the room ends: "Check that its computer is on and connected. The room ends at 18:40 if it stays away." This replaces "if it stays away too long". Guests do not see the time, because they can do nothing about it. **(call)**
+- With the speaker offline, the owner's warning says when the room ends: "Check that its computer is on and connected. The room ends on Tuesday at 18:40 if it stays away." On the last day it leaves the day out. This replaces "if it stays away too long". Guests do not see the time, because they can do nothing about it. **(call)**
 
 **6. Names and several speakers**
 

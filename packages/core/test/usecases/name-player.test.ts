@@ -146,7 +146,7 @@ test("only the owner is told which speaker it is", async () => {
 test("a new name does not keep a quiet room open", async () => {
   const p = await party();
   const w = p.world;
-  await w.advance(11 * HOUR);
+  await w.advance(71 * HOUR);
   await give(w, "IT");
   await w.advance(HOUR);
   expect(w.rooms.size).toBe(0);
