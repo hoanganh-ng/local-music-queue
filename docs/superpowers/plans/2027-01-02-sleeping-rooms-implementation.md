@@ -433,7 +433,7 @@ test("a room that fell asleep is still remembered, one that is gone is not", ...
 - Codex reviews the whole branch once, with the Review Focus above. Only what a person would notice is fixed; rarer cases go on the list for later.
 - **Trial on a local cloud:** the live version saves an open room with songs and a second paired speaker. The new version starts on that data. The room goes on; the other speaker starts and the room sleeps; it wakes with its songs, link and position; it is ended from its sleeping page.
 - The Product Owner says yes to merging and deploying.
-- **Right before the deploy** both 3-day clocks of each open room are checked; there are only the Product Owner's own rooms. They change the volume in each, and its page says that the speaker is connected, or shows an end that is at least a day away. Otherwise the speaker is connected first. No speaker is started or changed until the deploy is complete.
+- **Right before the deploy** both 3-day clocks of each open room are checked; there are only the Product Owner's own rooms. They open each from Home, which counts as activity. Its page says that the speaker is connected, or shows an end that is at least a day away. Otherwise the speaker is connected first. No speaker is started or changed until the deploy is complete.
 
 ## After it is live
 
