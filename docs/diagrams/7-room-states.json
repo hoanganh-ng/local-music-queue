@@ -160,7 +160,7 @@
       "id": "online-closing",
       "from": "online",
       "to": "closing",
-      "label": "owner ends it or 12 h idle",
+      "label": "owner ends it or 3 days idle",
       "detail": "Also when the owner replaces or unpairs the player.",
       "citations": [
         {
@@ -181,8 +181,8 @@
       "id": "offline-closing",
       "from": "offline",
       "to": "closing",
-      "label": "same, or 4 h no speaker",
-      "detail": "The owner ends it, 12 hours pass without activity, the pairing ends, or the speaker stays away for 4 hours.",
+      "label": "same, or 3 days no speaker",
+      "detail": "The owner ends it, 3 days pass without activity, the pairing ends, or the speaker stays away for 3 days.",
       "citations": [
         {
           "path": "packages/core/src/domain/room-schedule.ts",

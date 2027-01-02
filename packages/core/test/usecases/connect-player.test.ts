@@ -75,7 +75,7 @@ test("a speaker waits while its room is still starting", async () => {
 test("a speaker is not sent to an expired room, which is cleaned up instead", async () => {
   const p = await party();
   const w = p.world;
-  w.now += 12 * HOUR;
+  w.now += 72 * HOUR;
   expect(await routePlayer(w.deps, speaker)).toBe("wait");
   expect(w.rooms.size).toBe(0);
   expect(w.registry.registry.openRooms.rooms).toEqual([]);
@@ -89,7 +89,7 @@ test("a speaker is told to wait when an ended room cannot be cleared away", asyn
 test("a speaker is sent to the room the owner started while an ended one was cleared", async () => {
   const p = await party();
   const w = p.world;
-  w.now += 12 * HOUR;
+  w.now += 72 * HOUR;
   const { registry } = w.deps;
   let next: string | null = null;
   // Between the cleanup and the second look: the first Registry call that finds the room gone.
@@ -142,7 +142,7 @@ test("the view says when the room ends while the speaker is away, and forgets it
   expect(endsAt()).toBeNull();
   w.now += HOUR;
   await disconnectPlayer(w.deps, p.player());
-  expect(endsAt()).toBe(w.now + 4 * HOUR);
+  expect(endsAt()).toBe(w.now + 71 * HOUR); // 3 days after the last activity comes first
   await p.connect();
   expect(endsAt()).toBeNull();
 
@@ -151,7 +151,7 @@ test("the view says when the room ends while the speaker is away, and forgets it
   const started = await startRoom(unreached.deps, owner);
   if (!started.ok) throw new Error(started.reason);
   const view = roomView(unreached.record(started.room), owner.id, unreached.now);
-  expect(view.endsAt).toBe(unreached.now + 4 * HOUR);
+  expect(view.endsAt).toBe(unreached.now + 72 * HOUR);
 });
 test("a speaker coming and going reads nothing from the Registry", async () => {
   const p = await party();

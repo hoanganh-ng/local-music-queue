@@ -373,7 +373,7 @@ test("a speaker that restarts before its loss is noticed gets the play again", a
   expect(p.current?.startDeadline).toBeNull();
   expect(logged(p)).toEqual(log);
 });
-test("a speaker may return until just before 4 hours, when the room ends", async () => {
+test("a speaker may return until just before 3 days, when the room ends", async () => {
   for (const [away, outcome] of [
     [PLAYER_AWAY_MS - 1, { ok: true }],
     [PLAYER_AWAY_MS, { ok: false, reason: "room-ended" }],

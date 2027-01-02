@@ -116,7 +116,7 @@ test("starts one room, sends the waiting speaker there and plays nothing before 
   ]);
   expect(w.record(first.room)).toMatchObject({ player: null, room: { playerLostAt: w.now } });
   expect(w.rooms.get(first.room)?.log.map((entry) => entry.event.type)).toEqual(["joined"]);
-  await w.advance(4 * HOUR);
+  await w.advance(72 * HOUR);
   expect(w.rooms.size).toBe(0);
 });
 test("a start stopped anywhere ends usable or gone, never half way", async () => {
@@ -153,7 +153,7 @@ test("starting again never leads back to a room that has ended", async () => {
   ending.world.failNext = "registry.change";
   await endRoom(ending.world.deps, ending.from(owner.id));
   const expired = await party();
-  expired.world.now += 12 * HOUR;
+  expired.world.now += 72 * HOUR;
   for (const p of [ending, expired]) {
     const again = await startRoom(p.world.deps, owner);
     if (!again.ok) throw new Error(again.reason);
@@ -432,7 +432,7 @@ test("a room created but not published is published by the saved wake-up alone",
 test("an old room that cannot be closed fails the start and is finished later", async () => {
   const p = await party();
   const w = p.world;
-  w.now += 12 * HOUR;
+  w.now += 72 * HOUR;
   w.steps = 0;
   w.stopAfter = 2; // the room is saved as closing, and nothing after that
   expect(await startRoom(w.deps, owner)).toEqual(startFailed);

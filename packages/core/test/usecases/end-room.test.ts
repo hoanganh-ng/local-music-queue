@@ -61,7 +61,7 @@ test("refuses everything while closing and tells the speaker to stop", async () 
 });
 test("an expired room frees its place", async () => {
   const p = await party();
-  await p.world.advance(12 * HOUR);
+  await p.world.advance(72 * HOUR);
   expect(p.world.rooms.size).toBe(0);
   expect(p.world.registry.registry.openRooms.rooms).toEqual([]);
   expect(p.world.to(PLAYER).at(-1)).toEqual({ type: "room-ended" });
