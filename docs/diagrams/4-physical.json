@@ -138,7 +138,7 @@
       "from": "registry",
       "to": "room",
       "label": "Steps, both ways",
-      "detail": "The Registry asks a Room to create, check, let in or close. A Room asks the Registry to release its place."
+      "detail": "The Registry asks a Room to create, check, rename, let in or close. A Room asks the Registry to release its place."
     },
     {
       "id": "registry-regdb",

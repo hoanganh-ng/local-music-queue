@@ -33,7 +33,7 @@
         {
           "name": "whereToGo",
           "parameters": "playerId",
-          "returns": "unpaired | wait | OpenRoom",
+          "returns": "unpaired | wait | place",
           "visibility": "public"
         }
       ],
@@ -52,7 +52,7 @@
       "attributes": [
         {
           "name": "paired",
-          "type": "Map<PersonId, PlayerId>",
+          "type": "Map<PairingId, Paired>",
           "visibility": "private"
         }
       ],
@@ -70,7 +70,7 @@
           "line": 17
         }
       ],
-      "sublabel": "Which player belongs to whom"
+      "sublabel": "Whose players, and their names"
     },
     {
       "id": "OpenRooms",
