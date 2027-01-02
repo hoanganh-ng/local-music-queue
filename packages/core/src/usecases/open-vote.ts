@@ -3,7 +3,7 @@ import { type Outcome, refuse } from "../domain/outcome.ts";
 import { isAllowed } from "../domain/permissions.ts";
 import type { Room } from "../domain/room.ts";
 import type { MemberRequest, RoomDeps } from "./messages.ts";
-import { runMemberAction } from "./run-room-event.ts";
+import { type MemberRefusal, runMemberAction } from "./run-room-event.ts";
 
 type OpenVoteRefusal = "forbidden" | Extract<ReturnType<Room["openVote"]>, { ok: false }>["reason"];
 
@@ -12,7 +12,7 @@ export function openVote(
   deps: RoomDeps,
   from: MemberRequest,
   seen: PlayId,
-): Promise<Outcome<OpenVoteRefusal | "room-ended" | "not-a-member">> {
+): Promise<Outcome<OpenVoteRefusal | MemberRefusal>> {
   return runMemberAction(deps, from, (work): Outcome<OpenVoteRefusal> => {
     const { room, now } = work;
     const role = room.roleOf(from.person);

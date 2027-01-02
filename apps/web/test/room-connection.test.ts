@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { elapsedSeconds } from "../src/progress.ts";
 import { RoomConnection } from "../src/room-connection.ts";
 import { Clock } from "./clock.ts";
-import { play, roomView, StandInSocket, until, video } from "./stand-ins.ts";
+import { play, roomView, StandInSocket, sleepingView, until, video } from "./stand-ins.ts";
 
 const LINK = "https://youtu.be/A1b2C3d4E_5";
 
@@ -55,7 +55,7 @@ test("two quick clicks on Add send one action", () => {
   connection.add(video().videoId);
   connection.add(video().videoId);
   expect(adds(socket())).toEqual([
-    { type: "add-song", command: expect.any(String), lookup, videoId: video().videoId },
+    { type: "add-song", command: expect.any(String), turn: 1, lookup, videoId: video().videoId },
   ]);
 });
 
@@ -69,6 +69,28 @@ test("a reconnect repeats an unanswered add once with the same command", () => {
   socket(2).tell({ type: "room", view: roomView() as never }); // a later view sends nothing
   expect(adds(socket(2))).toEqual([first]);
   expect(sockets).toHaveLength(2);
+});
+
+test("an action keeps the turn in which it was asked, also when it is sent again", () => {
+  const { connection, clock, socket } = open();
+  socket().accept();
+  connection.setVolume(30);
+  socket(1).drop(1011);
+  clock.advance(1_000);
+  socket(2).accept("person-1", roomView({ turn: 3 }));
+  connection.end();
+  expect(socket(2).actions).toMatchObject([
+    { type: "set-volume", turn: 1 },
+    { type: "end-room", turn: 3 },
+  ]);
+});
+
+test("a question answered while the room sleeps is about that sleep", () => {
+  const { connection, socket } = open();
+  socket().accept();
+  socket().tell({ type: "sleeping", view: sleepingView() });
+  connection.end();
+  expect(socket().actions).toMatchObject([{ type: "end-room", turn: 2 }]);
 });
 
 test("a different person after expiry repeats nothing", () => {
@@ -471,7 +493,7 @@ test("a move lost with the connection is repeated once with the same command", (
   connection.move("entry-2", 0); // one move at a time
   const [first] = socket(1).actions;
   expect(socket(1).actions).toEqual([
-    { type: "move-song", command: expect.any(String), entry: "entry-1", toIndex: 2 },
+    { type: "move-song", command: expect.any(String), turn: 1, entry: "entry-1", toIndex: 2 },
   ]);
   socket(1).drop(1011);
   clock.advance(1_000);

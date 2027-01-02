@@ -8,7 +8,7 @@ import { connectionId } from "@lmq/core/domain/ids.ts";
 import { CLEANUP_RETRY_MS, LOG_ENTRIES_KEPT, MAX_OPEN_ROOMS } from "@lmq/core/domain/limits.ts";
 import { parseVideoId } from "@lmq/core/domain/song.ts";
 import { closeRoom } from "@lmq/core/usecases/close-room.ts";
-import { saveAndSendRoomEvent } from "@lmq/core/usecases/run-room-event.ts";
+import { saveAndSendRoomEvent } from "@lmq/core/usecases/save-room-event.ts";
 import { startRoom } from "@lmq/core/usecases/start-room.ts";
 import { afterEach, expect, test, vi } from "vitest";
 import { RegistryObject } from "../src/registry-object.ts";
@@ -127,7 +127,7 @@ test("a room saved before unloading is the same after", async () => {
 test("an unknown room is not live and stores nothing", async () => {
   const { id } = newRoom("unknown").place;
   const stub = room(id);
-  expect(await stub.isLive(id)).toBe(false);
+  expect(await stub.settle({ id, turn: 1 })).toBe("gone");
   await runInDurableObject(stub, async (_object, { storage }) => {
     expect(tableNames(storage)).toEqual([]);
     expect(await storage.getAlarm()).toBeNull();
@@ -264,7 +264,7 @@ test("a room closes while the Registry is waiting for it", async () => {
     const pairing = await pair(deps, owner);
     const result = await startRoom(deps, owner, { pairing, ends: null });
     if (!result.ok) throw new Error(result.reason);
-    await closeRoom(deps, result.room);
+    await closeRoom(deps, { id: result.room, turn: 1 });
     return result.room;
   });
   expect((await savedRegistry()).record.registry.openRooms.rooms).toEqual([]);

@@ -31,12 +31,17 @@ const songViewFields = {
   canRemove: v.boolean(),
 };
 
+/** Missing for a moment after a deploy, while the room still runs the version before turns. */
+const turn = v.optional(sequence, 1);
+const role = v.picklist(["owner", "guest"]);
+
 const roomView = v.object({
+  turn,
   code: id,
   // Missing for a moment after a deploy, while the room still runs the version before names.
   name: v.optional(v.nullable(v.string())),
   speaker: v.optional(v.nullable(id)),
-  role: v.picklist(["owner", "guest"]),
+  role,
   actions: v.pipe(v.array(action), v.readonly()),
   voteBlocked: v.nullable(v.picklist(["too-few-guests", "already-kept"])),
   current: v.nullable(
@@ -67,6 +72,17 @@ const roomView = v.object({
   ownWaiting: v.object({ count: nonnegativeInteger, limit: nonnegativeInteger }),
 });
 
+const sleepingView = v.object({
+  code: id,
+  name: v.nullable(v.string()),
+  speaker: v.nullable(id),
+  role,
+  owner: v.pipe(v.string(), v.maxLength(100)),
+  turn: sequence,
+  songs: nonnegativeInteger,
+  keptUntil: nonnegativeInteger,
+});
+
 export const ToPage = v.variant("type", [
   v.object({
     type: v.literal("welcome"),
@@ -75,6 +91,7 @@ export const ToPage = v.variant("type", [
     now: nonnegativeInteger,
   }),
   v.object({ type: v.literal("room"), view: roomView }),
+  v.object({ type: v.literal("sleeping"), view: sleepingView }),
   v.object({ type: v.literal("results"), lookup: id, videos: foundVideos }),
   v.object({
     type: v.literal("lookup-failed"),

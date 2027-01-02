@@ -182,9 +182,13 @@ export class Registry {
     return this.#openRooms.onPlayer(playerId);
   }
 
+  find(id: RoomId): FoundRoom | null {
+    return this.#openRooms.get(id);
+  }
+
   /** What the player of this room is called. Undefined if the room is unknown. */
   nameOf(id: RoomId): PlayerName | null | undefined {
-    const found = this.#openRooms.get(id);
+    const found = this.find(id);
     if (found === null) return undefined;
     return this.#pairings.ofPlayer(found.room.playerId)?.name ?? null;
   }

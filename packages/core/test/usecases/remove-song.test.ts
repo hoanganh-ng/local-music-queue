@@ -4,7 +4,7 @@ import { connectMember } from "../../src/usecases/connect-member.ts";
 import { moveSong } from "../../src/usecases/move-song.ts";
 import { removeSong } from "../../src/usecases/remove-song.ts";
 import { reportEnded } from "../../src/usecases/report-ended.ts";
-import { ann, cur, owner, type Party, PLAYER, party } from "./world.ts";
+import { ann, cur, openView, owner, type Party, PLAYER, party } from "./world.ts";
 
 /** Olga's song plays, while one of Olga's and one of Ann's wait. */
 async function queued(): Promise<Party> {
@@ -29,8 +29,7 @@ async function end(p: Party): Promise<void> {
 async function viewOf(p: Party, profile: typeof ann) {
   const request = { room: p.room, profile, isDeliberate: false };
   const connected = await connectMember(p.world.deps, request);
-  if (!connected.ok) throw new Error(connected.reason);
-  return connected.view;
+  return openView(connected);
 }
 
 async function removable(p: Party, profile: typeof ann) {

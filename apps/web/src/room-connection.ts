@@ -201,6 +201,7 @@ export class RoomConnection {
     else if (message.type === "room") this.#show(message.view as RoomView);
     else if (message.type === "room-ended") this.#finish("ended");
     else if (message.type === "log" || message.type === "activity") this.#hearLog(message);
+    else if (message.type === "sleeping") this.#actions.enter(message.view.turn);
     else this.#actions.hear(message);
   }
 
@@ -223,6 +224,7 @@ export class RoomConnection {
   }
 
   #show(view: RoomView): void {
+    this.#actions.enter(view.turn);
     this.#view = view;
     this.#status = "open";
     if (!this.#isMember) {

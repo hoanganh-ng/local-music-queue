@@ -8,7 +8,7 @@ import { runRoomEvent } from "./run-room-event.ts";
 export function watchRoom(
   deps: RoomDeps,
   room: RoomId,
-): Promise<Outcome<"room-ended", { readonly view: ScreenView }>> {
+): Promise<Outcome<"room-ended" | "room-sleeping", { readonly view: ScreenView }>> {
   return runRoomEvent(
     deps,
     room,

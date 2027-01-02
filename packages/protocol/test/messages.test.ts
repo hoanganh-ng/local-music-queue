@@ -44,6 +44,40 @@ const songView = {
   canRemove: true,
 };
 const expiresAt = 1_800_000_000_000;
+const openView = {
+  turn: 3,
+  code: "ABC234",
+  role: "guest",
+  actions: ["search", "add-song", "vote"],
+  voteBlocked: "already-kept",
+  current: {
+    ...songView,
+    play,
+    isStarting: false,
+    positionSeconds: 2.5,
+    measuredAt: expiresAt,
+  },
+  waiting: [songView, { ...songView, addedBy: null, isMine: false, canRemove: false }],
+  vote: { closesAt: expiresAt, totals: { skip: 2, keep: 1 }, mine: "skip", skipsNeeded: 2 },
+  kept: null,
+  pausedBecause: "failures",
+  volume: 80,
+  isAutoQueueOn: true,
+  afterQueue: "similar-songs",
+  isSpeakerOnline: false,
+  endsAt: expiresAt,
+  ownWaiting: { count: 1, limit: 5 },
+} satisfies Extract<ToPage, { type: "room" }>["view"];
+const sleepingView = {
+  turn: 4,
+  code: "ABC234",
+  name: "IT",
+  speaker: null,
+  role: "guest",
+  owner: "Nguyễn Ánh 🎵",
+  songs: 6,
+  keptUntil: expiresAt,
+} satisfies Extract<ToPage, { type: "sleeping" }>["view"];
 
 test("core messages fit the schemas in the direction they travel", () => {
   type PageMessages = Extract<RoomMessage, { type: ToPage["type"] }>;
@@ -51,7 +85,7 @@ test("core messages fit the schemas in the direction they travel", () => {
   type ParsedHeld = Extract<FromPlayer, { type: "hello" }>["held"];
 
   expectTypeOf<PageMessages["type"]>().toEqualTypeOf<
-    "room" | "results" | "lookup-failed" | "room-ended" | "log"
+    "room" | "sleeping" | "results" | "lookup-failed" | "room-ended" | "log"
   >();
   expectTypeOf<CoreLogLine>().toExtend<LogLine>();
   expectTypeOf<LogLine["event"]["type"]>().toEqualTypeOf<RoomEvent["type"]>();
@@ -65,22 +99,35 @@ test("core messages fit the schemas in the direction they travel", () => {
 });
 
 test.each([
-  { type: "find", command, text: `https://youtu.be/${videoId}` },
-  { type: "add-song", command, lookup, videoId },
-  { type: "remove-song", command, entry },
-  { type: "move-song", command, entry, toIndex: 0 },
-  { type: "end-room", command },
-  { type: "skip-song", command, play },
-  { type: "pause-room", command, play },
-  { type: "pause-room", command, play: null },
-  { type: "resume-room", command, play },
-  { type: "resume-room", command, play: null },
-  { type: "set-volume", command, percent: 40 },
-  { type: "open-vote", command, play },
-  { type: "cast-vote", command, play, choice: "skip" },
-  { type: "cast-vote", command, play, choice: "keep" },
+  { type: "find", command, turn: 3, text: `https://youtu.be/${videoId}` },
+  { type: "add-song", command, turn: 3, lookup, videoId },
+  { type: "remove-song", command, turn: 3, entry },
+  { type: "move-song", command, turn: 3, entry, toIndex: 0 },
+  { type: "end-room", command, turn: 3 },
+  { type: "skip-song", command, turn: 3, play },
+  { type: "pause-room", command, turn: 3, play },
+  { type: "pause-room", command, turn: 3, play: null },
+  { type: "resume-room", command, turn: 3, play },
+  { type: "resume-room", command, turn: 3, play: null },
+  { type: "set-volume", command, turn: 3, percent: 40 },
+  { type: "open-vote", command, turn: 3, play },
+  { type: "cast-vote", command, turn: 3, play, choice: "skip" },
+  { type: "cast-vote", command, turn: 3, play, choice: "keep" },
 ] satisfies FromPage[])("round-trips the page's $type message", (message) => {
   expect(parseMessage(FromPage, JSON.stringify(message))).toEqual(message);
+});
+
+test("a page or a room from before turns means the first", () => {
+  const { turn: _open, ...fromBefore } = openView;
+  const { turn: _asleep, ...incomplete } = sleepingView;
+  const old = { type: "set-volume", command, percent: 40 };
+  expect(parseMessage(FromPage, JSON.stringify(old))).toEqual({ ...old, turn: 1 });
+  expect(parseMessage(FromPage, JSON.stringify({ ...old, turn: 0 }))).toBeNull();
+  // A room that sleeps always knows its turn.
+  expect(parseMessage(ToPage, JSON.stringify({ type: "sleeping", view: incomplete }))).toBeNull();
+  expect(parseMessage(ToPage, JSON.stringify({ type: "room", view: fromBefore }))).toMatchObject({
+    view: { turn: 1 },
+  });
 });
 
 test("accepts read-activity with a whole before from 1", () => {
@@ -89,8 +136,8 @@ test("accepts read-activity with a whole before from 1", () => {
 });
 
 test('accepts switch-auto-queue; refuses a missing isOn and "on"', () => {
-  const off = { type: "switch-auto-queue" as const, command, isOn: false };
-  const on = { type: "switch-auto-queue" as const, command, isOn: true };
+  const off = { type: "switch-auto-queue" as const, command, turn: 1, isOn: false };
+  const on = { type: "switch-auto-queue" as const, command, turn: 1, isOn: true };
   expect(parseMessage(FromPage, JSON.stringify(off))).toEqual(off);
   expect(parseMessage(FromPage, JSON.stringify(on))).toEqual(on);
   expect(parseMessage(FromPage, JSON.stringify({ type: "switch-auto-queue", command }))).toBeNull();
@@ -100,8 +147,8 @@ test('accepts switch-auto-queue; refuses a missing isOn and "on"', () => {
 });
 
 test("accepts remove-song and move-song", () => {
-  const remove = { type: "remove-song" as const, command, entry };
-  const move = { type: "move-song" as const, command, entry, toIndex: 2 };
+  const remove = { type: "remove-song" as const, command, turn: 1, entry };
+  const move = { type: "move-song" as const, command, turn: 1, entry, toIndex: 2 };
   expect(parseMessage(FromPage, JSON.stringify(remove))).toEqual(remove);
   expect(parseMessage(FromPage, JSON.stringify(move))).toEqual(move);
 });
@@ -253,30 +300,9 @@ test.each([
   { type: "welcome", who: "opaque-person", expiresAt, now: expiresAt },
   {
     type: "room",
-    view: {
-      code: "ABC234",
-      role: "guest",
-      actions: ["search", "add-song", "vote"],
-      voteBlocked: "already-kept",
-      current: {
-        ...songView,
-        play,
-        isStarting: false,
-        positionSeconds: 2.5,
-        measuredAt: expiresAt,
-      },
-      waiting: [songView, { ...songView, addedBy: null, isMine: false, canRemove: false }],
-      vote: { closesAt: expiresAt, totals: { skip: 2, keep: 1 }, mine: "skip", skipsNeeded: 2 },
-      kept: null,
-      pausedBecause: "failures",
-      volume: 80,
-      isAutoQueueOn: true,
-      afterQueue: "similar-songs",
-      isSpeakerOnline: false,
-      endsAt: expiresAt,
-      ownWaiting: { count: 1, limit: 5 },
-    },
+    view: openView,
   },
+  { type: "sleeping", view: sleepingView },
   { type: "results", lookup, videos: [video] },
   { type: "lookup-failed", lookup, reason: "timed-out" },
   { type: "lookup-failed", lookup, reason: "player-failed" },
@@ -379,12 +405,12 @@ test.each(["A1b2C3d4E_", "--abc", "--abcdefghi\n", "--abcdefg/i"])(
 );
 
 test("accepts an 11-character video ID starting with two hyphens", () => {
-  const message = { type: "add-song", command, lookup, videoId: "--abcdefghi" };
+  const message = { type: "add-song", command, turn: 1, lookup, videoId: "--abcdefghi" };
   expect(parseMessage(FromPage, JSON.stringify(message))).toEqual(message);
 });
 
 test("bounds find text without changing it", () => {
-  const message = { type: "find", command: "c".repeat(64), text: ` ${"x".repeat(2046)} ` };
+  const message = { type: "find", command: "c".repeat(64), turn: 1, text: ` ${"x".repeat(2046)} ` };
   expect(parseMessage(FromPage, JSON.stringify(message))).toEqual(message);
   expect(parseMessage(FromPage, JSON.stringify({ ...message, text: "x" }))).toEqual({
     ...message,
@@ -436,7 +462,7 @@ test("an answer may hold 60 songs, and not 61", () => {
 });
 
 test("drops unknown fields, including claimed identity and nested fields", () => {
-  const action = { type: "end-room", command };
+  const action = { type: "end-room", command, turn: 1 };
   expect(parseMessage(FromPage, JSON.stringify({ ...action, person: "someone-else" }))).toEqual(
     action,
   );

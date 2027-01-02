@@ -49,10 +49,11 @@ export function withRegistry<T>(run: (deps: RegistryDeps) => Promise<T>): Promis
       players: { isOnline: () => true, send: async () => {} },
       roomSteps: {
         create: (input) => room(input.place.id).create(input),
-        isLive: (id) => room(id).isLive(id),
-        letIn: (id, person) => room(id).letIn(id, person),
+        sleep: (seen) => room(seen.id).sleep(seen),
+        settle: (open) => room(open.id).settle(open),
+        admit: (id, person) => room(id).admit(id, person),
         rename: (id, name) => room(id).rename(id, name),
-        close: (id) => room(id).close(id),
+        end: (seen) => room(seen.id).end(seen),
       },
       now: Date.now,
       newId: () => crypto.randomUUID(),
@@ -110,7 +111,10 @@ export function roomDeps(
     rooms: createRoomStorage(storage),
     connections: { inRoom: () => [] },
     delivery: { send },
-    registrySteps: { releasePlace: (id) => registry().releasePlace(id) },
+    registrySteps: {
+      releasePlace: (id) => registry().releasePlace(id),
+      sleepPlace: (asleep) => registry().sleepPlace(asleep),
+    },
     now: Date.now,
     newId: () => crypto.randomUUID(),
   };

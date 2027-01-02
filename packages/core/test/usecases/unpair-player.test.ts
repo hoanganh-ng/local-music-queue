@@ -156,7 +156,8 @@ test("unpairing cannot be undone by an overlapping start that creates its room l
   const accepted: string[] = [];
   const tryFormer = async (when: string) => {
     for (const former of formers) {
-      if ((await connectPlayer(w.deps, former, null)).ok) accepted.push(`connect ${when}`);
+      if ((await connectPlayer(w.deps, { ...former, turn: 1 }, null)).ok)
+        accepted.push(`connect ${when}`);
       if ((await runPlayerReport(w.deps, former, () => {})).ok) accepted.push(`report ${when}`);
     }
   };
@@ -204,7 +205,8 @@ test.each([
   const accepted: string[] = [];
   const tryFormer = async (when: string) => {
     for (const former of formers) {
-      if ((await connectPlayer(w.deps, former, null)).ok) accepted.push(`connect ${when}`);
+      if ((await connectPlayer(w.deps, { ...former, turn: 1 }, null)).ok)
+        accepted.push(`connect ${when}`);
       if ((await runPlayerReport(w.deps, former, () => {})).ok) accepted.push(`report ${when}`);
     }
   };
@@ -301,7 +303,7 @@ test("nothing left over from before an unpairing touches the next room", async (
   const intruder = { ...former, room: next.room }; // even on the same connection ID
   const refused = { ok: false, reason: "not-the-player" };
   expect(await runPlayerReport(w.deps, intruder, () => {})).toEqual(refused);
-  expect(await connectPlayer(w.deps, intruder, null)).toEqual(refused);
+  expect(await connectPlayer(w.deps, { ...intruder, turn: 1 }, null)).toEqual(refused);
   expect(await unpair(s)).toEqual(stale);
   await wakeRoom(w.deps, p.room);
   await w.advance(CLEANUP_RETRY_MS);

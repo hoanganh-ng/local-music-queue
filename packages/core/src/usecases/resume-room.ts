@@ -2,7 +2,7 @@ import type { PlayId } from "../domain/ids.ts";
 import { type Outcome, refuse } from "../domain/outcome.ts";
 import { isAllowed } from "../domain/permissions.ts";
 import type { MemberRequest, RoomDeps } from "./messages.ts";
-import { runMemberAction } from "./run-room-event.ts";
+import { type MemberRefusal, runMemberAction } from "./run-room-event.ts";
 
 type ResumeRefusal = "forbidden" | "stale-play" | "not-paused";
 
@@ -11,7 +11,7 @@ export function resumeRoom(
   deps: RoomDeps,
   from: MemberRequest,
   seen: PlayId | null,
-): Promise<Outcome<ResumeRefusal | "room-ended" | "not-a-member">> {
+): Promise<Outcome<ResumeRefusal | MemberRefusal>> {
   return runMemberAction(deps, from, (work): Outcome<ResumeRefusal> => {
     const { room } = work;
     const role = room.roleOf(from.person);

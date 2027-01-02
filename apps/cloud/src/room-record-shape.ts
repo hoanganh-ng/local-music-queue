@@ -142,4 +142,6 @@ export const isRoomRecord = shape<RoomRecord>({
   askedAt: arrayOf(pairOf(isId<PersonId>, arrayOf(isNumber))),
   commands: arrayOf(isId<CommandId>),
   isClosing: isBoolean,
+  turn: optional(isNumber),
+  holdsPlace: optional(isBoolean),
 });

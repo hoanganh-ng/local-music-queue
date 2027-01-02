@@ -373,10 +373,10 @@ test("a speaker that restarts before its loss is noticed gets the play again", a
   expect(p.current?.startDeadline).toBeNull();
   expect(logged(p)).toEqual(log);
 });
-test("a speaker may return until just before 3 days, when the room ends", async () => {
+test("a speaker may return until just before 3 days, when the room falls asleep", async () => {
   for (const [away, outcome] of [
     [PLAYER_AWAY_MS - 1, { ok: true }],
-    [PLAYER_AWAY_MS, { ok: false, reason: "room-ended" }],
+    [PLAYER_AWAY_MS, { ok: false, reason: "room-sleeping" }],
   ] as const) {
     const p = await playing("one");
     const w = p.world;
@@ -386,6 +386,6 @@ test("a speaker may return until just before 3 days, when the room ends", async 
     const held: HeldPlay = { play: id, state: "sounding", atSeconds: 5 };
     expect(await p.connect(held, PLAYER_2)).toEqual(outcome);
     expect(w.playback(PLAYER_2)).toMatchObject(outcome.ok ? [{ play: { id } }] : []);
-    expect(w.rooms.has(p.room)).toBe(outcome.ok);
+    expect(p.turn).toBe(outcome.ok ? 1 : 2);
   }
 });

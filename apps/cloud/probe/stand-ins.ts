@@ -119,11 +119,11 @@ export class StandInGuest {
   add(videoId: string): void {
     this.#isAdding = true;
     const text = `https://www.youtube.com/watch?v=${videoId}`;
-    this.#line?.send({ type: "find", command: randomUUID(), text });
+    this.#line?.send({ type: "find", command: randomUUID(), turn: 1, text });
   }
 
   endRoom(): void {
-    this.#line?.send({ type: "end-room", command: randomUUID() });
+    this.#line?.send({ type: "end-room", command: randomUUID(), turn: 1 });
   }
 
   leave(): void {
@@ -142,7 +142,13 @@ export class StandInGuest {
         if (video === undefined || !this.#isAdding) return;
         this.#isAdding = false;
         const { videoId } = video;
-        line.send({ type: "add-song", command: randomUUID(), lookup: message.lookup, videoId });
+        line.send({
+          type: "add-song",
+          turn: 1,
+          command: randomUUID(),
+          lookup: message.lookup,
+          videoId,
+        });
       } else if (message?.type === "answer" && message.refused !== null) {
         this.#site.counts.add(`refused: ${message.refused}`);
       } else if (message?.type === "lookup-failed") this.#site.counts.add("lookup failed");

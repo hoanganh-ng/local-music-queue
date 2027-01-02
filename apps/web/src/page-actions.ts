@@ -57,9 +57,12 @@ function refusal(message: FromPage, reason: string): Refusal {
   return { action: message.type, reason, ...about };
 }
 
+type WithoutTurn<Message> = Message extends { turn: number } ? Omit<Message, "turn"> : never;
+
 /** What this page asked for and has had no answer to. It outlives a lost connection. */
 export class PageActions {
   readonly #deps: Deps;
+  #turn = 1;
   #pending: FromPage[] = [];
   #lookup: Lookup = null;
   #refused: Refusal | null = null;
@@ -210,6 +213,14 @@ export class PageActions {
     if (about === "find" || about === "add-song") this.#refused = null;
   }
 
+  /**
+   * The turn of the room that the page shows from now on. What was asked before keeps its own, also
+   * when it is sent again, so that the room refuses it if it has slept since.
+   */
+  enter(turn: number): void {
+    this.#turn = turn;
+  }
+
   /** Timers stand still while a computer sleeps, so the time is checked too. */
   expire(): void {
     if (this.#lookup?.status === "asking" && this.#deps.now() >= this.#due) this.#timeOut();
@@ -224,7 +235,8 @@ export class PageActions {
   }
 
   /** A message the room cannot accept closes the connection, so it is checked here first. */
-  #start(message: FromPage, otherwise: string): FromPage | null {
+  #start(asked: WithoutTurn<FromPage>, otherwise: string): FromPage | null {
+    const message: FromPage = { ...asked, turn: this.#turn };
     const isAcceptable = parseMessage(FromPage, JSON.stringify(message)) !== null;
     this.#refused = isAcceptable ? null : refusal(message, otherwise);
     this.#arranged = null;

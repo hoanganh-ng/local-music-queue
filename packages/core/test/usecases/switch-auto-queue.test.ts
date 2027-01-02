@@ -22,7 +22,7 @@ import { setVolume } from "../../src/usecases/set-volume.ts";
 import { switchAutoQueue } from "../../src/usecases/switch-auto-queue.ts";
 import { wakeRoom } from "../../src/usecases/wake-room.ts";
 import { MINUTE, SECOND } from "../domain/builders.ts";
-import { ann, cur, owner, type Party, PLAYER, party, video } from "./world.ts";
+import { ann, cur, openView, owner, type Party, PLAYER, party, video } from "./world.ts";
 
 const PLAYER_2 = connectionId("player-2");
 const ok = { ok: true };
@@ -413,8 +413,7 @@ async function viewOf(p: Party): Promise<RoomView> {
     profile: owner,
     isDeliberate: false,
   });
-  if (!connected.ok) throw new Error(connected.reason);
-  return connected.view;
+  return openView(connected);
 }
 
 function lastView(p: Party, person: typeof owner): RoomView {

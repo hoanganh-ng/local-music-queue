@@ -37,6 +37,7 @@ export type VoteView = {
 };
 
 export type RoomView = {
+  readonly turn: number; // sent back with every action
   readonly code: Code;
   readonly name: PlayerName | null;
   readonly speaker: PairingId | null; // what renaming names; only the owner is told
@@ -65,6 +66,11 @@ export type ScreenView = {
   readonly isSpeakerOnline: boolean;
 };
 
+/** A room saved before it could sleep is open for the first time. */
+export function turnOf({ turn = 1 }: Pick<RoomRecord, "turn">): number {
+  return turn;
+}
+
 export function roomView(record: RoomRecord, person: PersonId, now: EpochMs): RoomView {
   const { room } = record;
   const { code, members, playback, volume, autoQueue } = room;
@@ -72,6 +78,7 @@ export function roomView(record: RoomRecord, person: PersonId, now: EpochMs): Ro
   if (role === undefined) throw new Error("Only members have a view of the room");
   const vote = runningVote(room);
   return {
+    turn: turnOf(record),
     code,
     name: record.name ?? null,
     speaker: role === "owner" ? record.pairing : null,

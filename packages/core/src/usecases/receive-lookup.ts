@@ -5,7 +5,7 @@ import type { FoundVideo } from "../domain/song.ts";
 import type { PersonLookup } from "../ports/room-store.ts";
 import type { PlayerSource, RoomDeps } from "./messages.ts";
 import type { RoomWork } from "./room-work.ts";
-import { runPlayerReport } from "./run-room-event.ts";
+import { type PlayerRefusal, runPlayerReport } from "./run-room-event.ts";
 
 export type LookupAnswer = {
   readonly lookup: CommandId | EntryId;
@@ -17,7 +17,7 @@ export function receiveLookup(
   deps: RoomDeps,
   from: PlayerSource,
   answer: LookupAnswer,
-): Promise<Outcome<"room-ended" | "not-the-player">> {
+): Promise<Outcome<PlayerRefusal>> {
   return runPlayerReport(deps, from, (work) => {
     const { draft } = work;
     const lookup = draft.lookups.find(({ id }) => id === answer.lookup);

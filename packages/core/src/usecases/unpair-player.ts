@@ -1,4 +1,5 @@
 import type { PairingId, PersonId, PlayerId, RoomId } from "../domain/ids.ts";
+import type { Seen } from "../domain/open-rooms.ts";
 import { type Outcome, refuse } from "../domain/outcome.ts";
 import { changeRegistry } from "./change-registry.ts";
 import { closeRoom } from "./close-room.ts";
@@ -8,7 +9,7 @@ import { settleStart } from "./settle-start.ts";
 /** What the question showed and sends back, so that an old one cannot act on a newer state. */
 export type Confirmed = { readonly pairing: PairingId; readonly room: RoomId | null };
 
-type Checked = { readonly room: RoomId | null; readonly isStarting: boolean };
+type Checked = { readonly room: Seen | null; readonly isStarting: boolean };
 
 /**
  * Ends the room that is open on this player and frees the player, in the one safe order: check, end
@@ -26,7 +27,7 @@ export async function unpairPlayer(
     await settleStart(deps, checked.room);
     checked = await check(deps, by, seen.pairing);
   }
-  if (checked === null || (checked.room !== null && checked.room !== seen.room)) {
+  if (checked === null || (checked.room !== null && checked.room.id !== seen.room)) {
     return refuse("stale-confirmation");
   }
   if (checked.room !== null) await closeRoom(deps, checked.room);
@@ -47,7 +48,7 @@ function check(deps: RegistryDeps, by: PersonId, pairing: PairingId): Promise<Ch
   return changeRegistry(deps, ({ registry, starting }) => {
     const paired = registry.findPlayer(by, pairing);
     if (paired === null) return null;
-    const room = registry.roomOn(paired)?.room.id ?? null;
-    return { room, isStarting: room !== null && starting.has(room) };
+    const room = registry.roomOn(paired)?.room ?? null;
+    return { room, isStarting: room !== null && starting.has(room.id) };
   });
 }

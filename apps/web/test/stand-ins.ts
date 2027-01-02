@@ -96,8 +96,16 @@ export function play(changes: PlayChanges = {}): PlayView {
   return current as unknown as PlayView;
 }
 
+export function sleepingView(
+  changes: Partial<Extract<ToPage, { type: "sleeping" }>["view"]> = {},
+): Extract<ToPage, { type: "sleeping" }>["view"] {
+  const view = { turn: 2, code: "ABCDEF", name: null, speaker: null, role: "owner" } as const;
+  return { ...view, owner: "Robin", songs: 4, keptUntil: 1, ...changes };
+}
+
 export function roomView(changes: Record<string, unknown> = {}): RoomView {
   const view = {
+    turn: 1,
     code: "ABCDEF",
     role: "guest",
     actions: ["search", "add-song", "vote"],

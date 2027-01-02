@@ -3,7 +3,7 @@ import { type Outcome, refuse } from "../domain/outcome.ts";
 import { isAllowed } from "../domain/permissions.ts";
 import type { Room } from "../domain/room.ts";
 import type { MemberRequest, RoomDeps } from "./messages.ts";
-import { runMemberAction } from "./run-room-event.ts";
+import { type MemberRefusal, runMemberAction } from "./run-room-event.ts";
 
 type MoveRefusal = "not-waiting" | "auto-pick" | "forbidden";
 
@@ -12,7 +12,7 @@ export function moveSong(
   from: MemberRequest,
   id: EntryId,
   toIndex: number,
-): Promise<Outcome<MoveRefusal | "room-ended" | "not-a-member">> {
+): Promise<Outcome<MoveRefusal | MemberRefusal>> {
   const { person } = from;
   return runMemberAction(deps, from, (work): Outcome<MoveRefusal> => {
     const { room } = work;

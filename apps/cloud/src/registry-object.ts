@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import type { PairingId, PersonId, PlayerId, RoomId } from "@lmq/core/domain/ids.ts";
 import { CLEANUP_RETRY_MS } from "@lmq/core/domain/limits.ts";
 import type { Profile } from "@lmq/core/domain/members.ts";
+import type { Seen } from "@lmq/core/domain/open-rooms.ts";
 import type { PlayerName } from "@lmq/core/domain/player-name.ts";
 import type { RegistrySteps } from "@lmq/core/ports/registry-steps.ts";
 import { type Join, joinRoom } from "@lmq/core/usecases/join-room.ts";
@@ -12,6 +13,7 @@ import { type Claim, pairPlayer } from "@lmq/core/usecases/pair-player.ts";
 import { readSpeakers, type Speaker } from "@lmq/core/usecases/read-speakers.ts";
 import { releasePlace } from "@lmq/core/usecases/release-place.ts";
 import { routePlayer } from "@lmq/core/usecases/route-player.ts";
+import { sleepPlace } from "@lmq/core/usecases/sleep-place.ts";
 import { startRoom, type Wanted } from "@lmq/core/usecases/start-room.ts";
 import { type Confirmed, unpairPlayer } from "@lmq/core/usecases/unpair-player.ts";
 import { wakeRegistry } from "@lmq/core/usecases/wake-registry.ts";
@@ -106,6 +108,10 @@ export class RegistryObject extends DurableObject implements RegistrySteps {
     return releasePlace(this.#deps(), id);
   }
 
+  sleepPlace(asleep: Seen): Promise<boolean> {
+    return sleepPlace(this.#deps(), asleep);
+  }
+
   override async alarm(): Promise<void> {
     // Cloudflare takes the current alarm before running it.
     this.#registry.forgetAlarm();
@@ -133,10 +139,11 @@ export class RegistryObject extends DurableObject implements RegistrySteps {
       players: this.#waiting,
       roomSteps: {
         create: (input) => room(input.place.id).create(input),
-        isLive: (id) => room(id).isLive(id),
-        letIn: (id, profile) => room(id).letIn(id, profile),
+        sleep: (seen) => room(seen.id).sleep(seen),
+        settle: (open) => room(open.id).settle(open),
+        admit: (id, profile) => room(id).admit(id, profile),
         rename: (id, name) => room(id).rename(id, name),
-        close: (id) => room(id).close(id),
+        end: (seen) => room(seen.id).end(seen),
       },
       now: Date.now,
       newId: () => crypto.randomUUID(),

@@ -74,12 +74,12 @@ test("a refused action is still activity, a repeated one is not", async () => {
   expect(w.record(p.room).room.volume).toBe(50);
   expect(active()).toBe(before);
 });
-test("an action at the twelfth idle hour finds the room ended", async () => {
+test("an action after 3 idle days finds the room asleep", async () => {
   const p = await party();
   p.world.now = p.world.record(p.room).room.lastActivityAt + 72 * HOUR;
   expect(await setVolume(p.world.deps, p.from(owner.id), 10)).toEqual({
     ok: false,
-    reason: "room-ended",
+    reason: "room-sleeping",
   });
 });
 test("an extra wake-up saves nothing and leaves the next one set", async () => {
@@ -192,7 +192,7 @@ test("an expired room is saved as closing and only says that it ended", async ()
   const w = p.world;
   openScreen(p);
   w.sent.length = 0;
-  w.now += 72 * HOUR;
+  w.now += 720 * HOUR;
   w.failNext = "registry.change"; // so that the closing room is still there to look at
   await wakeRoom(w.deps, p.room);
   expect(w.record(p.room).isClosing).toBe(true);

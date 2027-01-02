@@ -152,7 +152,7 @@ test("a new name reaches the open room's pages, and its next room has it from th
   expect((await savedRoom(live.id)).record?.name).toBe("IT");
 
   await live.player.close();
-  await room(live.id).close(live.id);
+  await room(live.id).end({ id: live.id, turn: 1 });
   const waiting = await connect(secret(1));
   expect(await waiting.next()).toEqual({ type: "waiting" });
   expect((await savedRoom(await start(owner))).record?.name).toBe("IT");

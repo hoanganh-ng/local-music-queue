@@ -127,7 +127,7 @@ test("starts one room, sends the waiting speaker there and plays nothing before 
   expect(w.record(first.room)).toMatchObject({ player: null, room: { playerLostAt: w.now } });
   expect(w.rooms.get(first.room)?.log.map((entry) => entry.event.type)).toEqual(["joined"]);
   await w.advance(72 * HOUR);
-  expect(w.rooms.size).toBe(0);
+  expect(w.record(first.room).turn).toBe(2);
 });
 test("a start stopped anywhere ends usable or gone, never half way", async () => {
   const setUp = async () => ({ world: await paired() });
@@ -163,7 +163,7 @@ test("starting again never leads back to a room that has ended", async () => {
   ending.world.failNext = "registry.change";
   await endRoom(ending.world.deps, ending.from(owner.id));
   const expired = await party();
-  expired.world.now += 72 * HOUR;
+  expired.world.now += 720 * HOUR;
   for (const p of [ending, expired]) {
     const again = await p.world.start();
     if (!again.ok) throw new Error(again.reason);
@@ -210,7 +210,7 @@ test("a place freed by an ended room can be taken", async () => {
   const last = await w.start();
   if (!last.ok) throw new Error(last.reason);
   expect(await w.start(ann)).toEqual({ ok: false, reason: "service-full" });
-  await closeRoom(w.deps, last.room);
+  await closeRoom(w.deps, { id: last.room, turn: 1 });
   expect(await w.start(ann)).toMatchObject({ ok: true });
 });
 test("refuses an owner without a player, or whose player is offline, without a write", async () => {
@@ -304,7 +304,7 @@ test("closing removes a room created after the first look before its creator con
     },
   });
   try {
-    await closeRoom(closer, room);
+    await closeRoom(closer, { id: room, turn: 1 });
     expect(w.rooms.has(room)).toBe(false);
     expect(wasClosingWhenRemoved).toBe(true);
   } finally {
@@ -323,7 +323,7 @@ test("settling on an old reading leaves a room published meanwhile its place", a
         hasRead();
         return starting;
       });
-      settling = settleStart(late, places(w)[0]?.id ?? roomId("none"));
+      settling = settleStart(late, { id: places(w)[0]?.id ?? roomId("none"), turn: 1 });
     });
   const starting: ReturnType<typeof startRoom> = w.start(owner, overtaken(w, "rooms", readFirst));
   const started = await starting;
@@ -442,7 +442,7 @@ test("a room created but not published is published by the saved wake-up alone",
 test("an old room that cannot be closed fails the start and is finished later", async () => {
   const p = await party();
   const w = p.world;
-  w.now += 72 * HOUR;
+  w.now += 720 * HOUR;
   w.steps = 0;
   w.stopAfter = 2; // the room is saved as closing, and nothing after that
   expect(await w.start()).toEqual(startFailed);
@@ -542,7 +542,7 @@ test("starting another player that is offline ends nothing", async () => {
 });
 test("a room that has ended by itself does not need to be named", async () => {
   const { world: w, room } = await switchable();
-  w.now += 72 * HOUR;
+  w.now += 720 * HOUR;
   expect(await startOn(w, second, null)).toMatchObject({ ok: true });
   expect(w.rooms.has(room)).toBe(false);
 });

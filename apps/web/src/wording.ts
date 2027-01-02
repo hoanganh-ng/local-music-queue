@@ -77,6 +77,7 @@ const words: Record<Reason, string> = {
   "player-failed": "The speaker could not search. Try again.",
   "player-offline": "The speaker is offline.",
   "room-ended": "The room has ended.",
+  "room-sleeping": "This room is sleeping.",
   "search-again": "Search again, then add the song.",
   "service-full": "Every room is in use. Try again later, once another room has ended.",
   "stale-confirmation": "Something has changed. Check it, then try again.",

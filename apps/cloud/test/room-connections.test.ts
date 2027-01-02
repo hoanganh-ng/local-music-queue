@@ -111,7 +111,7 @@ test("a room that ends before the player's hello still sends the player away", a
   await waiting.close();
   const player = await connect(secret(1));
   expect(await player.next()).toEqual({ type: "in-room", room: id });
-  await room(id).close(id);
+  await room(id).end({ id, turn: 1 });
   expect(await player.next()).toEqual({ type: "room-ended" });
   expect(await player.closed).toBe(CLOSED.roomEnded);
 });

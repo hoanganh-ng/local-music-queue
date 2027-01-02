@@ -2,16 +2,19 @@ import { DurableObject } from "cloudflare:workers";
 import { connectionId, type RoomId } from "@lmq/core/domain/ids.ts";
 import { CLEANUP_RETRY_MS } from "@lmq/core/domain/limits.ts";
 import type { Profile } from "@lmq/core/domain/members.ts";
+import { isOpenTurn, type Seen } from "@lmq/core/domain/open-rooms.ts";
 import type { PlayerName } from "@lmq/core/domain/player-name.ts";
 import type { NewRoom, RoomSteps } from "@lmq/core/ports/room-steps.ts";
-import { closeOwnRoom } from "@lmq/core/usecases/close-own-room.ts";
+import { admit } from "@lmq/core/usecases/admit.ts";
 import { createRoom } from "@lmq/core/usecases/create-room.ts";
 import { disconnectMember } from "@lmq/core/usecases/disconnect-member.ts";
 import { disconnectPlayer } from "@lmq/core/usecases/disconnect-player.ts";
-import { isRoomLive } from "@lmq/core/usecases/is-room-live.ts";
-import { letIn } from "@lmq/core/usecases/let-in.ts";
+import { endOwnRoom } from "@lmq/core/usecases/end-own-room.ts";
 import type { RoomDeps } from "@lmq/core/usecases/messages.ts";
 import { renameRoom } from "@lmq/core/usecases/rename-room.ts";
+import { turnOf } from "@lmq/core/usecases/room-view.ts";
+import { settleTurn } from "@lmq/core/usecases/settle-turn.ts";
+import { sleepOwnRoom } from "@lmq/core/usecases/sleep-own-room.ts";
 import { wakeRoom } from "@lmq/core/usecases/wake-room.ts";
 import { isWebSocket, readRoomCaller } from "./player-identity.ts";
 import { onPageMessage, openPage, roomIdFromPage } from "./room-pages.ts";
@@ -34,8 +37,15 @@ export class RoomObject extends DurableObject implements RoomSteps {
       if (room === null) return new Response(null, { status: 404 });
       return openPage(this.#sockets, this.#deps(), caller, room, this.env.SESSION_KEY);
     }
+    return openPlayer(this.#sockets, caller, this.#openRoom());
+  }
+
+  /** What a player may come into. */
+  #openRoom(): Seen | null {
     const record = this.#rooms.load();
-    return openPlayer(this.#sockets, caller, record?.isClosing ? null : (record?.room.id ?? null));
+    if (record === null || record.isClosing) return null;
+    const turn = turnOf(record);
+    return isOpenTurn(turn) ? { id: record.room.id, turn } : null;
   }
 
   override async webSocketMessage(socket: WebSocket, data: string | ArrayBuffer): Promise<void> {
@@ -77,20 +87,24 @@ export class RoomObject extends DurableObject implements RoomSteps {
     return this.#step(() => createRoom(this.#deps(), room));
   }
 
-  isLive(id: RoomId): Promise<boolean> {
-    return this.#step(() => isRoomLive(this.#deps(), id));
+  sleep(seen: Seen): Promise<"asleep" | "stale" | "gone"> {
+    return this.#step(() => sleepOwnRoom(this.#deps(), seen));
   }
 
-  letIn(id: RoomId, profile: Profile): Promise<boolean> {
-    return this.#step(() => letIn(this.#deps(), id, profile));
+  settle(open: Seen): Promise<"open" | "asleep" | "gone"> {
+    return this.#step(() => settleTurn(this.#deps(), open));
+  }
+
+  admit(id: RoomId, profile: Profile): Promise<"in" | "sleeping" | "gone"> {
+    return this.#step(() => admit(this.#deps(), id, profile));
   }
 
   rename(id: RoomId, name: PlayerName | null): Promise<void> {
     return this.#step(() => renameRoom(this.#deps(), id, name));
   }
 
-  close(id: RoomId): Promise<"closed" | "missing"> {
-    return this.#step(() => closeOwnRoom(this.#deps(), id));
+  end(seen: Seen): Promise<"ended" | "stale" | "gone"> {
+    return this.#step(() => endOwnRoom(this.#deps(), seen));
   }
 
   override async alarm(): Promise<void> {
@@ -175,6 +189,8 @@ export class RoomObject extends DurableObject implements RoomSteps {
   }
 
   #deps(): RoomDeps {
+    const { REGISTRY } = this.env;
+    const registry = () => REGISTRY.get(REGISTRY.idFromName("registry"));
     return {
       rooms: {
         change: (id, apply) => this.#rooms.change(id, apply),
@@ -188,10 +204,8 @@ export class RoomObject extends DurableObject implements RoomSteps {
       connections: this.#sockets,
       delivery: this.#sockets.delivery(),
       registrySteps: {
-        releasePlace: (id) => {
-          const binding = this.env.REGISTRY;
-          return binding.get(binding.idFromName("registry")).releasePlace(id);
-        },
+        releasePlace: (id) => registry().releasePlace(id),
+        sleepPlace: (asleep) => registry().sleepPlace(asleep),
       },
       now: Date.now,
       newId: () => crypto.randomUUID(),

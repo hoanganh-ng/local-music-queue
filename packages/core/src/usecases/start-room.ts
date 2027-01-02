@@ -2,7 +2,7 @@ import { makeCode } from "../domain/code.ts";
 import { type PairingId, type PersonId, type RoomId, roomId } from "../domain/ids.ts";
 import { CLEANUP_RETRY_MS, CODE_ATTEMPTS, ROOM_CODE_LENGTH } from "../domain/limits.ts";
 import type { Profile } from "../domain/members.ts";
-import type { OpenRoom } from "../domain/open-rooms.ts";
+import type { OpenRoom, Seen } from "../domain/open-rooms.ts";
 import { type Outcome, type Refused, refuse } from "../domain/outcome.ts";
 import { changeRegistry } from "./change-registry.ts";
 import { closeRoom } from "./close-room.ts";
@@ -18,7 +18,7 @@ type Reserved = {
   readonly state: "new" | "starting" | "published";
 };
 type InTheWay = Refused<"other-room-open"> & {
-  readonly room: RoomId;
+  readonly room: Seen;
   readonly isStarting: boolean;
 };
 type NotReserved = "no-such-speaker" | "stale-confirmation" | "player-offline" | "service-full";
@@ -71,9 +71,9 @@ async function makeWay(
     await settleStart(deps, room);
     return "look-again";
   }
-  if (room !== ends && (await deps.roomSteps.isLive(room))) return "stays";
+  if (room.id !== ends && (await deps.roomSteps.settle(room)) === "open") return "stays";
   await closeRoom(deps, room);
-  return room === ends ? "ended" : "look-again";
+  return room.id === ends ? "ended" : "look-again";
 }
 
 /**
@@ -88,14 +88,14 @@ async function open(
 ): Promise<"open" | "gone" | "failed"> {
   const { place, pairing, state } = reserved;
   if (state === "published") {
-    if (await deps.roomSteps.isLive(place.id)) return "open";
-    await closeRoom(deps, place.id);
+    if ((await deps.roomSteps.settle(place)) === "open") return "open";
+    await closeRoom(deps, place);
     return "gone";
   }
-  if (state === "starting") return (await settleStart(deps, place.id)) ? "open" : "gone";
+  if (state === "starting") return (await settleStart(deps, place)) ? "open" : "gone";
   const [created] = await Promise.allSettled([deps.roomSteps.create({ place, owner, pairing })]);
   // Settled even if creating failed: the room may have been stored, or its place must go back.
-  if (await settleStart(deps, place.id)) return "open";
+  if (await settleStart(deps, place)) return "open";
   return created.status === "rejected" ? "failed" : "gone";
 }
 
@@ -116,7 +116,7 @@ function reserve(
       if (reason !== "other-room-open") return refuse(reason);
       const other = registry.roomOf(ownerId);
       if (other === null) throw new Error("No room is in the way");
-      return { ...refuse(reason), room: other.id, isStarting: starting.has(other.id) };
+      return { ...refuse(reason), room: other, isStarting: starting.has(other.id) };
     }
     const { room: place, isNew } = result;
     if (isNew) starting.set(place.id, now + CLEANUP_RETRY_MS);

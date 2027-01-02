@@ -1,4 +1,4 @@
-import type { RoomId } from "../domain/ids.ts";
+import type { Seen } from "../domain/open-rooms.ts";
 import { changeRegistry } from "./change-registry.ts";
 import { closeRoom } from "./close-room.ts";
 import type { RegistryDeps } from "./messages.ts";
@@ -8,8 +8,9 @@ import { tellName } from "./tell-name.ts";
  * Publishes a reserved room that was created, or releases its place. Safe to repeat. Not for
  * adapters. Answers whether the room was seen to be usable.
  */
-export async function settleStart(deps: RegistryDeps, id: RoomId): Promise<boolean> {
-  const isLive = await deps.roomSteps.isLive(id);
+export async function settleStart(deps: RegistryDeps, seen: Seen): Promise<boolean> {
+  const { id } = seen;
+  const isLive = (await deps.roomSteps.settle(seen)) === "open";
   // Before anyone can open it, so that nobody sees a room without its name.
   if (isLive) await tellName(deps, id);
   const place = await changeRegistry(deps, ({ registry, starting }) => {
@@ -20,7 +21,7 @@ export async function settleStart(deps: RegistryDeps, id: RoomId): Promise<boole
   });
   if (!isLive) return false;
   if (place === null) {
-    await closeRoom(deps, id);
+    await closeRoom(deps, seen);
     return false;
   }
   const { playerId } = place;

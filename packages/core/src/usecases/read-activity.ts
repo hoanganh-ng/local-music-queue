@@ -17,7 +17,7 @@ type ActivityPage = { readonly lines: readonly LogLine[]; readonly hasOlder: boo
 export async function readActivity(
   deps: RoomDeps,
   { room: id, person, before }: ActivityRequest,
-): Promise<Outcome<"room-ended" | "not-a-member", ActivityPage>> {
+): Promise<Outcome<"room-ended" | "room-sleeping" | "not-a-member", ActivityPage>> {
   const checked = await runRoomEvent(
     deps,
     id,

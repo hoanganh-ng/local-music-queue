@@ -41,6 +41,7 @@ import {
   atEveryStop,
   ben,
   cur,
+  openView,
   owner,
   Party,
   party,
@@ -115,8 +116,7 @@ async function closeTab(p: Party, person: PersonId, tab: string): Promise<void> 
 async function viewOf(p: Party, profile: Profile): Promise<RoomView> {
   const request = { room: p.room, profile, isDeliberate: false };
   const connected = await connectMember(p.world.copy().deps, request);
-  if (!connected.ok) throw new Error(connected.reason);
-  return connected.view;
+  return openView(connected);
 }
 
 async function screenOf(p: Party) {
@@ -179,7 +179,7 @@ test("joining answers the room and is activity", async () => {
   expect(w.record(p.room).room.lastActivityAt).toBe(w.now);
   expect(counted(w)).toBe(0);
   expect(await p.openTab(ann)).toMatchObject({
-    view: { code: codeOf(p), role: "guest", isSpeakerOnline: true },
+    shown: { type: "room", view: { code: codeOf(p), role: "guest", isSpeakerOnline: true } },
   });
 });
 test("a let-in stopped anywhere leaves one member or none, and joining again works", async () => {
@@ -190,7 +190,7 @@ test("a let-in stopped anywhere leaves one member or none, and joining again wor
   const joinedBeforeRetry = new Set<boolean>();
   const stops = await atEveryStop(
     setUp,
-    ({ world, p }) => world.deps.roomSteps.letIn(p.room, ann),
+    ({ world, p }) => world.deps.roomSteps.admit(p.room, ann),
     async ({ world, p }) => {
       const members = () =>
         world.record(p.room).room.members.members.filter(({ id }) => id === ann.id);
@@ -240,11 +240,11 @@ test("wrong, starting and expired codes read the same and count once each", asyn
 
   await changeRegistry(w.deps, ({ registry }) => {
     // Two attempts so near the end that they are still counted when the room expires.
-    registry.recordWrongCode("room", annKey, w.now + 72 * HOUR - SECOND);
-    registry.recordWrongCode("room", annKey, w.now + 72 * HOUR - SECOND);
+    registry.recordWrongCode("room", annKey, w.now + 720 * HOUR - SECOND);
+    registry.recordWrongCode("room", annKey, w.now + 720 * HOUR - SECOND);
   });
   const before = counted(w);
-  w.now += 72 * HOUR; // no wake-up ran, so the Registry still lists the room
+  w.now += 720 * HOUR; // no wake-up ran, so the Registry still lists the room
   expect(await tryCode(w, code)).toEqual(noSuchRoom);
   expect(before).toBe(2);
   expect(counted(w)).toBe(3);
@@ -277,7 +277,7 @@ test("joining at the moment a room expires does not revive it", async () => {
   const p = await party();
   const w = p.world;
   const code = codeOf(p);
-  w.now += 72 * HOUR;
+  w.now += 720 * HOUR;
   const tries = await Promise.all([tryCode(w, code), tryCode(w, code, ben)]);
   expect(tries).toEqual([noSuchRoom, noSuchRoom]);
   expect(w.rooms.size).toBe(0);
@@ -288,7 +288,7 @@ test("neither kind of reconnect revives an expired room", async () => {
     const p = await party();
     const w = p.world;
     await p.join(ann);
-    w.now += 72 * HOUR;
+    w.now += 720 * HOUR;
     expect(await connectMember(w.deps, { room: p.room, profile: ann, isDeliberate })).toEqual({
       ok: false,
       reason: "room-ended",
@@ -360,7 +360,7 @@ test("connecting returns the person's own kept results and nobody else's", async
   expect(anns).toMatchObject({ ok: true });
   expect(anns.ok && anns.results).toEqual({ lookup: "for-ann", videos: [video("for-ann")] });
   expect(await connect(owner)).toMatchObject({ ok: true, results: null });
-  const shown = [w.sent, anns.ok && anns.view, await screenOf(p)];
+  const shown = [w.sent, openView(anns), await screenOf(p)];
   expect(JSON.stringify(shown)).not.toContain("for-");
   w.now = keptUntil;
   expect(await connect(ann)).toMatchObject({ ok: true, results: null });
@@ -382,6 +382,7 @@ test("a view shows the songs, whose they are and what the reader may remove", as
   const view = await viewOf(p, ann);
   const startedAt = p.world.now;
   expect(view).toEqual({
+    turn: 1,
     code: codeOf(p),
     name: null,
     speaker: null,
@@ -548,7 +549,7 @@ test("the big screen shows the current song and the next three, and belongs to n
   }
   expect(w.count.roomWrites).toBe(roomWrites);
   w.now += 72 * HOUR;
-  expect(await watchRoom(w.deps, p.room)).toEqual({ ok: false, reason: "room-ended" });
+  expect(await watchRoom(w.deps, p.room)).toEqual({ ok: false, reason: "room-sleeping" });
 });
 
 test("the big screen is told when the music pauses or resumes and when the speaker is lost or back", async () => {

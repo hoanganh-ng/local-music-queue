@@ -76,7 +76,7 @@ test("the whole path from an unpaired player to reconnect after its owner starts
     ]),
   );
 
-  await room(id).close(id);
+  await room(id).end({ id, turn: 1 });
   await refusal(await api("/api/join", guest, { code: joinCode }), 409, "no-such-room");
   await refusal(await api("/api/join", guest, { code: "222222" }), 409, "no-such-room");
 });

@@ -35,6 +35,7 @@ const playerAttachment = v.object({
   player: v.pipe(v.string(), v.transform(playerId)),
   pairing: v.pipe(v.string(), v.transform(pairingId)),
   hasSaidHello: v.boolean(),
+  turn: v.optional(v.number(), 1), // the one it was let into; missing in a socket from before turns
 });
 
 export type PageSocket = v.InferOutput<typeof pageAttachment>;
@@ -83,6 +84,7 @@ export class RoomSockets implements Connections {
   acceptPlayer(
     player: PlayerId,
     pairing: PairingId,
+    turn: number,
   ): { client: WebSocket; server: WebSocket; held: PlayerSocket } {
     const held: PlayerSocket = {
       kind: "player",
@@ -90,6 +92,7 @@ export class RoomSockets implements Connections {
       player,
       pairing,
       hasSaidHello: false,
+      turn,
     };
     return { ...this.#accept("player"), held };
   }

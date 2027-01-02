@@ -17,6 +17,7 @@ import {
 } from "../../src/domain/ids.ts";
 import { LOG_ENTRIES_KEPT, PAIRING_CODE_LENGTH } from "../../src/domain/limits.ts";
 import type { Profile } from "../../src/domain/members.ts";
+import type { Seen } from "../../src/domain/open-rooms.ts";
 import type { PlaySnapshot } from "../../src/domain/play.ts";
 import { Registry } from "../../src/domain/registry.ts";
 import type { FoundVideo } from "../../src/domain/song.ts";
@@ -25,13 +26,12 @@ import type { PlayerNotice } from "../../src/ports/players.ts";
 import type { RegistryRecord, RegistryStore } from "../../src/ports/registry-store.ts";
 import type { LogEntry, RoomRecord, RoomStore } from "../../src/ports/room-store.ts";
 import { addSong } from "../../src/usecases/add-song.ts";
-import { closeOwnRoom } from "../../src/usecases/close-own-room.ts";
+import { admit } from "../../src/usecases/admit.ts";
 import { connectMember } from "../../src/usecases/connect-member.ts";
 import { connectPlayer, type HeldPlay } from "../../src/usecases/connect-player.ts";
 import { createRoom } from "../../src/usecases/create-room.ts";
-import { isRoomLive } from "../../src/usecases/is-room-live.ts";
+import { endOwnRoom } from "../../src/usecases/end-own-room.ts";
 import { joinRoom } from "../../src/usecases/join-room.ts";
-import { letIn } from "../../src/usecases/let-in.ts";
 import type {
   Deps,
   MemberRequest,
@@ -43,8 +43,12 @@ import { pairPlayer } from "../../src/usecases/pair-player.ts";
 import { receiveLookup } from "../../src/usecases/receive-lookup.ts";
 import { releasePlace } from "../../src/usecases/release-place.ts";
 import { renameRoom } from "../../src/usecases/rename-room.ts";
+import type { RoomView } from "../../src/usecases/room-view.ts";
 import { runPlayerReport } from "../../src/usecases/run-room-event.ts";
 import { searchSongs } from "../../src/usecases/search-songs.ts";
+import { settleTurn } from "../../src/usecases/settle-turn.ts";
+import { sleepOwnRoom } from "../../src/usecases/sleep-own-room.ts";
+import { sleepPlace } from "../../src/usecases/sleep-place.ts";
 import { startRoom } from "../../src/usecases/start-room.ts";
 import type { Confirmed } from "../../src/usecases/unpair-player.ts";
 import { wakeRegistry } from "../../src/usecases/wake-registry.ts";
@@ -138,13 +142,15 @@ export class World {
       ...changes,
       roomSteps: changes.roomSteps ?? {
         create: (room) => this.#cross(() => createRoom(deps, room)),
-        isLive: (id) => this.#cross(() => isRoomLive(deps, id)),
-        letIn: (id, profile) => this.#cross(() => letIn(deps, id, profile)),
+        sleep: (seen) => this.#cross(() => sleepOwnRoom(deps, seen)),
+        settle: (open) => this.#cross(() => settleTurn(deps, open)),
+        admit: (id, profile) => this.#cross(() => admit(deps, id, profile)),
         rename: (id, name) => this.#cross(() => renameRoom(deps, id, name)),
-        close: (id) => this.#cross(() => closeOwnRoom(deps, id)),
+        end: (seen) => this.#cross(() => endOwnRoom(deps, seen)),
       },
       registrySteps: changes.registrySteps ?? {
         releasePlace: (id) => this.#cross(() => releasePlace(deps, id)),
+        sleepPlace: (asleep) => this.#cross(() => sleepPlace(deps, asleep)),
       },
     };
     return deps;
@@ -309,9 +315,22 @@ export class Party {
     this.room = room;
   }
 
-  from(person: PersonId, connection: ConnectionId = tabOf(person)): MemberRequest {
+  /** Asks on what the page shows now, unless another turn is given. */
+  from(
+    person: PersonId,
+    connection: ConnectionId = tabOf(person),
+    turn: number = this.turn,
+  ): MemberRequest {
     const command = commandId(`command-${++this.#commands}`);
-    return { room: this.room, person, connection, command };
+    return { room: this.room, person, connection, command, turn };
+  }
+
+  get seen(): Seen {
+    return { id: this.room, turn: this.turn };
+  }
+
+  get turn(): number {
+    return this.world.rooms.get(this.room)?.record.turn ?? 1;
   }
 
   player(connection: ConnectionId = PLAYER): PlayerSource {
@@ -319,7 +338,7 @@ export class Party {
   }
 
   connect(held: HeldPlay | null = null, connection: ConnectionId = PLAYER) {
-    return connectPlayer(this.world.deps, this.player(connection), held);
+    return connectPlayer(this.world.deps, { ...this.player(connection), turn: this.turn }, held);
   }
 
   async join(profile: Profile): Promise<void> {
@@ -364,6 +383,13 @@ export class Party {
   }
 }
 
+/** What a page that connected to an open room shows. */
+export function openView(connected: Awaited<ReturnType<typeof connectMember>>): RoomView {
+  if (!connected.ok) throw new Error(connected.reason);
+  if (connected.shown.type !== "room") throw new Error("The room sleeps");
+  return connected.shown.view;
+}
+
 /** The current play's ID, or one that no play has. */
 export function cur(p: Party): PlayId {
   return p.current?.id ?? playId("none");
@@ -383,7 +409,7 @@ function distinctBytes(draw: number): Uint8Array {
   );
 }
 
-function tabOf(person: PersonId): ConnectionId {
+export function tabOf(person: PersonId): ConnectionId {
   return connectionId(`tab-${person}`);
 }
 

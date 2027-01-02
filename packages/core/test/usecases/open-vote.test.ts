@@ -15,7 +15,7 @@ import type { RoomView } from "../../src/usecases/room-view.ts";
 import { skipSong } from "../../src/usecases/skip-song.ts";
 import { watchRoom } from "../../src/usecases/watch-room.ts";
 import { HOUR, SECOND } from "../domain/builders.ts";
-import { ann, ben, cur, owner, type Party, PLAYER, party } from "./world.ts";
+import { ann, ben, cur, openView, owner, type Party, PLAYER, party } from "./world.ts";
 
 const cat: Profile = { id: personId("sub-cat"), name: "Cat", picture: null };
 const dan: Profile = { id: personId("sub-dan"), name: "Dan", picture: null };
@@ -52,8 +52,7 @@ const cast = (p: Party, by: Profile, choice: Choice, seen = cur(p)) =>
 async function viewOf(p: Party, person: Profile): Promise<RoomView> {
   const request = { room: p.room, profile: person, isDeliberate: false };
   const answer = await connectMember(p.world.deps, request);
-  if (!answer.ok) throw new Error(answer.reason);
-  return answer.view;
+  return openView(answer);
 }
 
 async function screenOf(p: Party) {
@@ -284,7 +283,7 @@ test("a member returning to an overdue vote that passes sees the next song at on
   w.now += VOTE_LENGTH_MS;
   expect(await p.openTab(dan)).toMatchObject({
     ok: true,
-    view: { current: { song: { title: "two" } }, vote: null },
+    shown: { type: "room", view: { current: { song: { title: "two" } }, vote: null } },
   });
 });
 
