@@ -15,7 +15,7 @@
 - `docs/ARCHITECTURE.md`, `docs/CONVENTIONS.md` and `docs/TESTING.md` are binding. `pnpm check` passes at the end.
 - "Pages never work these out": the page gets the time from the cloud.
 - Text, exactly: "Scan this, or share the link. Nothing to install." · "QR code with the invite link" · "Check that its computer is on and connected. The room ends at {time} if it stays away."
-- Black on a white field in the light and the dark look. Squares of 8 pixels, with an empty edge of 4 squares. Smaller in a low or narrow window, so that the window fits without scrolling.
+- Black on a white field in the light and the dark look. Squares of 8 pixels, with an empty edge of 4 squares. Smaller in a low or narrow window, so that the window fits without scrolling. Look and size are replaced by Task 3.
 - The link is never sent to another service.
 - Gaps come from the scale 4, 8, 12, 16, 24, 32, 48.
 
@@ -54,6 +54,25 @@
 - [ ] Check in the gallery, light and dark: 1366 by 640, 1366 by 768, 360 by 640, 390 by 844. The coordinator reads the code back from the pictures.
 - [ ] Commit: `feat: scan a QR code to join a room`
 
+### Task 3: The QR code looks like Mueue
+
+Asked for by the Product Owner after Tasks 1 and 2 were built and reviewed. They chose drawing B of four. It is a drawing, not code to copy: `qr-drawing-b` in the coordinator's hand-over.
+
+**Files:** Modify `apps/web/src/qr-code.tsx`, `apps/web/src/style/invite.css`, `apps/web/src/style/theme.css`. Create `apps/web/src/qr-shape.ts`, which turns a code into paths and knows nothing of the page. Test: `apps/web/test/qr-shape.test.ts`, `apps/web/test/room.test.tsx`.
+
+**Interfaces:**
+- `qr-shape.ts`: `flowingPath(size: number, isDark: (x: number, y: number) => boolean): string`. One closed outline per dark square, in which a corner is rounded with radius 0.5 when neither of its two neighbouring squares is dark. The three corner marks (7 by 7) and the squares whose centre lies within the disc's clear space are left out, also as neighbours.
+- Correction level `Q`. The disc has a radius of 4.4 squares and its clear space one of 5.2, both for a code of 37 squares and in proportion for other sizes.
+- Corner marks: a ring 1 square thick with a corner radius of 2 on its middle line, and a filled square of 3 with a corner radius of 1.
+- The note in the disc is the note that the pages draw already, in white.
+- Colour: the dark version of the song's colour that the light look uses for its main buttons, in both looks. It follows the song like the rest of the page.
+
+- [ ] Tests first: `a lone square becomes a circle`; `squares side by side flow together`; `the corner marks and the middle are left out`; `the disc hides less than a tenth of the squares`, for codes of 29 to 45 squares. The Invite test compares with the new drawing and keeps checking the label and the link.
+- [ ] Width: the code with its edge is 328 pixels wide at most, whatever its number of squares.
+- [ ] A window at least 560 pixels wide and at most 480 pixels high, such as a phone held sideways: the code stands on the left at full height, and heading, text, room code and buttons on the right. Nothing scrolls at 640 by 300. Narrower and that low at once: the code keeps 160 pixels and the window may scroll.
+- [ ] Check in the gallery as in Task 2, and also at 640 by 300 and 844 by 390, and with four song colours far apart, light yellow among them. The coordinator reads the code back from the pictures.
+- [ ] Commit: `feat: draw the QR code in the song's colour, with the note`
+
 ## After the build
 
-Codex reviews the whole branch once, as the change is small. Then the pull request, which the Product Owner merges. On the real address: scan from a laptop screen at arm's length with an iPhone and an Android phone, recorded in `docs/checks/`.
+Codex reviews the whole branch once, as the change is small, and Task 3 by itself afterwards. Then the pull request, which the Product Owner merges. On the real address: scan from a laptop screen with an iPhone and an Android phone, recorded in `docs/checks/`.
