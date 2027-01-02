@@ -38,7 +38,7 @@ And the office should not need its owner in the building to have music, while th
 
 | | Good | Bad |
 |---|---|---|
-| **Each speaker keeps one room that sleeps** (chosen) | The link stays the same. Nothing to look through. Start means "go on" | To get an empty room, the owner ends it first |
+| **Each speaker keeps one room that sleeps** (chosen) | The link stays the same. Nothing to look through. Waking means "go on" | To get an empty room, the owner ends it first |
 | A list of archived rooms for a month | Several old rooms at once | A list of mostly empty rooms: by the time a room has gone quiet, its queue has usually been played |
 | Only longer limits | Nothing to build | Quiet rooms fill the 20 places, and switching speakers still loses the songs |
 
@@ -69,7 +69,7 @@ A room is **open**, **sleeping**, or **gone**. Each speaker has at most one.
 - Nobody can change the music. Nobody new can join: the code works, but the page says that the room is sleeping. **(call)** This holds the same way for a typed code, a link and a room that the browser remembers.
 - Opening its page or asking to wake it is not use, and does not make it last longer.
 
-**It wakes** when the owner presses **Start** on its speaker, or allows a request (section 5).
+**It wakes** when the owner presses **Wake** on its speaker or **Wake room** on its page, or allows a request (section 5).
 - Like any start, it needs its speaker connected and a free place. If it cannot wake, it stays asleep and loses nothing.
 - The song that was playing goes on from where it stopped, or from its beginning if it had not been heard yet. Then the queue follows. It is asked of the player as a new play, so the time asleep uses up none of its time to start.
 - The music plays, also if someone had paused it. **(call)** A room that paused itself after 3 failures stays paused and says why, until someone taps **Resume**, because its player may still be broken.
@@ -92,7 +92,7 @@ So Minh can run IT while the owner runs Living room, and neither stops the other
 
 **Asking**
 1. Minh opens the link of the sleeping room and presses **Wake room**. The page says to ask the owner, and waits.
-2. Minh tells the owner in their own chat. The owner opens that room's page and sees "Minh wants to wake this room", with **Not now** and **Allow**.
+2. Minh tells the owner in their own chat. The owner opens that room's page and sees "Minh wants to wake IT", with **Allow** and **Not now**.
 3. **Allow** wakes the room with Minh as its host. Minh's page opens the room by itself.
 
 - Only someone who was in that room before can ask, one request each. **(call)**
@@ -102,7 +102,7 @@ So Minh can run IT while the owner runs Living room, and neither stops the other
 - An **Allow** that cannot wake the room says why, and the music does not start later because of it.
 - Nobody can ask while the speaker is not connected, and the page says why.
 - Someone who already runs another open room cannot ask. The page says which one, and that they can ask once it is asleep. This is checked again at **Allow**, which never puts another room to sleep. **(call)**
-- If several people ask, the first one allowed becomes the host. Any waking clears all requests, and so the owner's **Start** does too.
+- If several people ask, the first one allowed becomes the host. Any waking clears all requests, and so the owner's own waking does too.
 - People see their own request. Only the owner sees all of them.
 
 **A host** can do what an owner does with the music: skip, pause, resume, volume, reorder, remove any waiting song, and auto queue. Like an owner, a host does not vote.
@@ -117,14 +117,14 @@ The activity says who woke the room.
 
 Every state is drawn in the [mockup](2026-12-31-page-design/sleeping.html).
 
-- **Home, a sleeping room:** its card says "Sleeping" with a small moon, and has **Start**. Nothing tells how many songs wait. **(call)**
+- **Home, a sleeping room:** its card says "Sleeping" with a small moon, and its button is **Wake** in place of **Start**. Nothing tells how many songs wait. **(call)**
 - **Home, starting another speaker:** "Start Living room? The room at IT goes to sleep. Its songs are kept."
 - **Home, the way to a sleeping room's page:** **View room** among the three dots, above **Rename** and **Unpair**, also while the speaker is not connected. It starts nothing. The owner needs it to allow a request, or to end the room without playing it. **(call)** Home itself does not show requests. **(call)**
 - **Home, a hosted room:** "Room open, hosted by Minh" and **Open**, which changes nothing about who runs it.
-- **Every Start asks about the room that this person runs**, on Home and on the page of a sleeping room, and also when that room is on someone else's speaker. If they run none, it asks nothing. So the owner is never asked about a room that Minh hosts.
+- **Every Start and Wake asks about the room that this person runs**, on Home and on the page of a sleeping room, and also when that room is on someone else's speaker. If they run none, it asks nothing. So the owner is never asked about a room that Minh hosts.
 - **Unpairing** says that the room on that speaker is deleted, asleep or not.
 - **The owner's warning while the speaker is offline** says when the room falls asleep, in place of when it ends.
-- **The page of a sleeping room** is one panel: "IT is sleeping", how many songs are kept and until when, and one button: **Start the room** for the owner, **Wake room** for the others. The owner also has **End room**, which asks first. This page is live: a request, an answer and the waking show at once.
+- **The page of a sleeping room** is one panel: "IT is sleeping", how many songs are kept and until when, and one button: **Wake room**. It wakes the room for its owner, and asks the owner for the others. The owner also has **End room**, which asks first. A request takes the place of all this on the owner's page: "Minh wants to wake IT", **Allow** and **Not now**, one request after the other. This page is live: a request, an answer and the waking show at once.
 - **When an open room falls asleep,** pages in it change to that page by themselves.
 - **Someone who was never in it** reads "This room is sleeping. Try again when it is awake."
 
@@ -133,7 +133,7 @@ Every state is drawn in the [mockup](2026-12-31-page-design/sleeping.html).
 - **The player does not change.** It is told that the room ended, stops and waits, as today.
 - **Waking and falling asleep follow the two safe orders that exist.** Falling asleep goes in the order of ending a room: the room saves first, then the Registry frees the place. Waking goes in the order of starting one: the Registry saves the place first, then the room opens. A saved wake-up settles what stopped halfway. Unlike today, neither may end in deleting the room.
 - **Every waking begins a new opening of the same room.** What belongs to one opening has no effect on a later one: a late step of putting it to sleep, a late report, or a confirmation.
-- **A question names what will happen**, and its answer carries that: which opening goes to sleep, is ended or is deleted. If that is no longer so, nothing happens and the page shows how things are now. **Start** carries what its button stood beside, too: no room, or that sleeping one. If the room is open by then, it is opened, as today. An old page or a part of the cloud that only knows how to end a room refuses instead of ending it.
+- **A question names what will happen**, and its answer carries that: which opening goes to sleep, is ended or is deleted. If that is no longer so, nothing happens and the page shows how things are now. **Start** and **Wake** carry what their button stood beside, too: no room, or that sleeping one. If the room is open by then, it is opened, as today. An old page or a part of the cloud that only knows how to end a room refuses instead of ending it.
 - **A player belongs to its speaker's pairing, a runner to an opening.** Which room a player may enter, and which speaker is renamed or unpaired, is found by the pairing. Who may start or wake is found by who runs what. Two speakers of one owner therefore reconnect without regard to each other.
 - **The Registry keeps the codes of sleeping rooms**, so that a code never leads to two rooms. Their number is limited by the paired speakers.
 - **The room decides who may ask**, because it knows its people. The Registry decides who may run it, because it knows all open rooms.
@@ -156,7 +156,7 @@ The room accepts a waking in one moment. In that moment it checks that the reque
 
 Two pull requests, each useful by itself.
 
-1. **Sleeping rooms:** section 4, and the pages without requests and hosts. The owner runs every room. Others read "Ask the owner to start it" on a sleeping room's page.
+1. **Sleeping rooms:** section 4, and the pages without requests and hosts. The owner runs every room. Others read "Ask the owner to wake it" on a sleeping room's page.
 2. **Hosts:** section 5.
 
 Each is checked like the work before it: automatic tests, a trial on a local cloud with saved data of the version before it, and then the Product Owner on the real address. For the second, that means two speakers playing at once, one run by someone else.

@@ -131,8 +131,8 @@ dialog input{width:100%;height:60px;border:2px solid var(--edge);border-radius:3
 .rest .go-row .btn{min-height:60px;padding:0 30px;font-size:19px}
 .rest .white{background:#fff;color:#1b1b22}
 .rest .white:hover:not(:disabled){background:#e9f3f3}
-.rest .asked{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 12px;background:#ffffff29;border-radius:28px;padding:16px 16px 16px 24px;margin-top:28px;max-width:560px}
-.rest .asked p{font-weight:700;font-size:19px;flex:1 1 220px;text-align:left}
+.rest .go-row .btn:not(.white){background:#ffffff24}
+.rest .go-row .btn:not(.white):hover{background:#ffffff38}
 .rest .plain{color:#e3efef;margin-top:10px}
 .rest .lead+.lead{margin-top:4px}
 .more{position:absolute;z-index:2;top:calc(100% - 12px);right:12px;display:grid;gap:4px;padding:8px;border-radius:24px;background:var(--bg);border:2px solid var(--soft);box-shadow:0 12px 32px #0005}
@@ -154,8 +154,8 @@ dialog input{width:100%;height:60px;border:2px solid var(--edge);border-radius:3
 // Robin owns the speakers IT and Living room. Minh works beside IT.
 const scenes = {
   swap: ["1. Owner, Home: starting the other speaker", "Going home. The office room is no longer ended: it goes to sleep."],
-  home: ["1. Owner, Home: one sleeps, one plays", "Start on IT would continue the same room, and put Living room to sleep."],
-  menu: ["1. Owner, Home: more about a sleeping room", "View room opens its page and starts nothing."],
+  home: ["1. Owner, Home: one sleeps, one plays", "Wake on IT goes on with the same room, and puts Living room to sleep."],
+  menu: ["1. Owner, Home: more about a sleeping room", "View room opens its page and wakes nothing."],
   mine: ["1. Owner, page of the sleeping room", "The same link as always. End room is the way to get an empty room and a new link."],
   theirs: ["1. Someone else, first step", "How it looks until the second step, hosts, is built."],
   stranger: ["1. Someone who was never in it", "New people join when it is awake."],
@@ -163,7 +163,7 @@ const scenes = {
   wait: ["2. Minh has asked", "Minh tells Robin in their own chat. The page waits, and opens the room by itself."],
   no: ["2. Minh got a no", "Asking again is one press."],
   off: ["2. The speaker is off", "Nothing can play, so nothing is asked."],
-  asked: ["2. Owner, page of the sleeping room", "Robin gets here with View room, or with the link that Minh sends. A request shows at once."],
+  asked: ["2. Owner, page with a request", "Robin gets here with View room, or with the link that Minh sends. Not now brings back the page with Wake room."],
   host: ["2. Owner, Home: Minh is the host", "Two rooms play at once, because two people run them."]
 };
 const arrow = '<svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
@@ -176,14 +176,14 @@ let scene;
 
 const kept = "4 songs are kept until 1 February.";
 const rest = {
-  mine: [`<p class="lead">${kept}</p>`, `<button class="btn white" data-ask="back">Start the room</button><button class="btn" data-ask="end">End room</button>`],
-  theirs: [`<p class="lead">${kept}</p><p class="lead">Ask Robin to start it.</p>`, ""],
+  mine: [`<p class="lead">${kept}</p>`, `<button class="btn white" data-ask="back">Wake room</button><button class="btn" data-ask="end">End room</button>`],
+  theirs: [`<p class="lead">${kept}</p><p class="lead">Ask Robin to wake it.</p>`, ""],
   stranger: [`<p class="lead">Try again when it is awake.</p>`, `<button class="btn white">Back to Home</button>`, "This room is sleeping"],
   wake: [`<p class="lead">${kept}</p>`, `<button class="btn white" data-go="wait">Wake room</button>`],
   wait: [`<p class="lead">Ask Robin to open Mueue and press <b>Allow</b>.</p><p class="plain">This page then opens the room. Your request lasts until 10:40.</p>`, `<button class="btn" data-go="wake">Cancel</button>`, "Waiting for Robin"],
   no: [`<p class="lead">Robin said not now.</p>`, `<button class="btn white" data-go="wait">Ask again</button>`],
   off: [`<p class="lead">Its speaker is not connected. Check that its computer is on and online.</p>`, `<button class="btn white" data-go="wake">Check again</button>`],
-  asked: [`<p class="lead">${kept}</p><div class="asked" role="status"><p>Minh wants to wake this room</p><button class="btn" data-go="mine">Not now</button><button class="btn white" data-go="host">Allow</button></div>`, `<button class="btn" data-ask="back">Start the room</button><button class="btn" data-ask="end">End room</button>`]
+  asked: [`<p class="lead">Minh will run the music here.</p>`, `<button class="btn white" data-go="host">Allow</button><button class="btn" data-go="mine">Not now</button>`, "Minh wants to wake IT"]
 };
 const cards = {
   swap: [["IT", "open"], ["Living room", "ready", true]],
@@ -199,7 +199,7 @@ function card(name, now, isQuiet, hasMenu) {
   const words = { ready: "Ready", open: "Room open", sleeping: "Sleeping", hosted: "Room open, hosted by Minh" };
   const sign = now === "sleeping" ? moon("line-moon") : '<span class="dot"></span>';
   return `<div class="card"><div class="what"><b>${name}</b><p class="state">${sign}${words[now]}</p></div>
-    ${isOpen ? `<button class="btn main go">Open${arrow}</button>` : `<button class="btn go ${isQuiet ? "quiet" : "main"}" data-start="${name}">Start</button>`}
+    ${isOpen ? `<button class="btn main go">Open${arrow}</button>` : `<button class="btn go ${isQuiet ? "quiet" : "main"}" data-start="${name}">${now === "sleeping" ? "Wake" : "Start"}</button>`}
     <button class="btn round" aria-label="More for ${name}" title="More" aria-expanded="${hasMenu === true}" data-more="${now}">${dots}</button>
     ${hasMenu ? `<div class="more"><button class="btn" data-go="mine">View room</button><button class="btn">Rename</button><button class="btn" data-ask="unpair">Unpair</button></div>` : ""}</div>`;
 }
@@ -219,7 +219,7 @@ function draw() {
 }
 const questions = {
   swap: ["Start Living room?", "The room at IT goes to sleep. Its songs are kept.", "Start Living room", "home"],
-  back: ["Start IT?", "The room at Living room goes to sleep. Its songs are kept.", "Start IT", "open"],
+  back: ["Wake IT?", "The room at Living room goes to sleep. Its songs are kept.", "Wake IT", "open"],
   unpair: ["Unpair IT?", "Its room, with its songs and its link, is gone for good.", "Unpair", "unpaired"],
   end: ["End this room?", "Its songs, its activity and its link are gone for good. The next start makes an empty room with a new link.", "End room", "ended"]
 };

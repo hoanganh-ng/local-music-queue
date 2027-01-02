@@ -1,7 +1,7 @@
 # Council record: sleeping rooms and hosts, design stage
 
 - **Status:** ACCEPTED by both roles after three rounds.
-- **Artifact:** `4a7677d32bed676c5d2b6285b3d358b3d2e0aaf0384788ac687aea109c876671` (`spec-r3.md`, the same as `docs/superpowers/specs/2027-01-02-sleeping-rooms-design.md`).
+- **Artifact:** `4a7677d32bed676c5d2b6285b3d358b3d2e0aaf0384788ac687aea109c876671` (`spec-r3.md`). Afterwards the Product Owner asked for the word "Wake" on the owner's buttons and for a clearer page with a request. Only those words and that page differ in `docs/superpowers/specs/2027-01-02-sleeping-rooms-design.md`.
 - System Architect: ACCEPTED 4a7677d32bed676c5d2b6285b3d358b3d2e0aaf0384788ac687aea109c876671
 - Architecture Challenger: ACCEPTED 4a7677d32bed676c5d2b6285b3d358b3d2e0aaf0384788ac687aea109c876671
 - Architect: the Claude Code session that wrote the design. Challenger: Codex CLI through Orca, read-only; GPT-6.3-Astra with effort xhigh was requested.
