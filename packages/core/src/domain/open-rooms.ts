@@ -1,9 +1,14 @@
 import type { Code } from "./code.ts";
-import type { PersonId, RoomId } from "./ids.ts";
+import type { PersonId, PlayerId, RoomId } from "./ids.ts";
 import { MAX_OPEN_ROOMS } from "./limits.ts";
 import { type Outcome, refuse } from "./outcome.ts";
 
-export type OpenRoom = { readonly id: RoomId; readonly code: Code; readonly ownerId: PersonId };
+export type OpenRoom = {
+  readonly id: RoomId;
+  readonly code: Code;
+  readonly ownerId: PersonId;
+  readonly playerId: PlayerId;
+};
 export type OpenRoomsSnapshot = { readonly rooms: readonly OpenRoom[] };
 
 export class OpenRooms {
@@ -27,10 +32,15 @@ export class OpenRooms {
 
   open(
     room: OpenRoom,
-  ): Outcome<"service-full" | "code-taken", { readonly room: OpenRoom; readonly isNew: boolean }> {
+  ): Outcome<
+    "other-room-open" | "service-full" | "code-taken",
+    { readonly room: OpenRoom; readonly isNew: boolean }
+  > {
     const existing = this.ofOwner(room.ownerId);
     if (existing !== null) {
-      return { ok: true, room: existing, isNew: false };
+      return existing.playerId === room.playerId
+        ? { ok: true, room: existing, isNew: false }
+        : refuse("other-room-open");
     }
     if (this.#rooms.size >= MAX_OPEN_ROOMS) {
       return refuse("service-full");
@@ -48,6 +58,11 @@ export class OpenRooms {
 
   close(id: RoomId): void {
     this.#rooms.delete(id);
+  }
+
+  get(id: RoomId): OpenRoom | null {
+    const room = this.#rooms.get(id);
+    return room === undefined ? null : { ...room };
   }
 
   ofOwner(ownerId: PersonId): OpenRoom | null {

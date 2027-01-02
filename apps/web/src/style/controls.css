@@ -204,10 +204,21 @@ dialog {
   background: var(--bg);
   box-shadow: var(--shadow-dialog);
   color: var(--ink);
+  /* A speaker's name may be one long word. */
+  overflow-wrap: break-word;
 }
 
 dialog::backdrop {
   background: var(--shade);
+}
+
+/* A button that holds a speaker's name takes more lines, and stays inside. */
+dialog .choices .btn {
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
 dialog h2 {

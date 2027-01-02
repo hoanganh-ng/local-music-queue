@@ -13,7 +13,9 @@ export type Scene = {
   readonly remembered?: readonly (readonly [code: string, room: string])[];
   /** Typed into the field with this label, before pressing. */
   readonly typed?: readonly [label: string, text: string];
-  readonly press?: string; // a button's words
+  /** Answers from the first request that changes something on, over those of `cloud`. */
+  readonly onceChanged?: Scene["cloud"];
+  readonly press?: string; // a button's words, or its spoken name
   readonly after?: readonly string[]; // buttons pressed after that one
   readonly focus?: string; // the name of a button to hold the focus
   /** The room shows this as soon as the page connects, and its song pictures are real. */
@@ -38,18 +40,182 @@ export type Scene = {
 
 const signedOut: Scene["cloud"] = { "GET /api/me": [401] };
 
-function signedIn(speaker: object, more: Scene["cloud"] = {}): Scene["cloud"] {
+function signedIn(speakers: readonly object[], more: Scene["cloud"] = {}): Scene["cloud"] {
   return {
     "GET /api/me": [200, { name: "Robin Example" }],
-    "GET /api/speaker": [200, speaker],
+    "GET /api/speakers": [200, { speakers }],
     ...more,
   };
 }
 
-const ready = { isPaired: true, isWaiting: true, room: null, pairing: "pairing-1" };
-const away = { ...ready, isWaiting: false };
-const unpaired = { isPaired: false, isWaiting: false, room: null, pairing: null };
+function speaker(pairing: string, name: string | null, more: object = {}) {
+  return { pairing, name, isWaiting: true, room: null, ...more };
+}
+
+const it = speaker("pairing-1", "IT");
+const living = speaker("pairing-2", "Living room");
+const unnamed = speaker("pairing-1", null);
+const ownRoom = { isWaiting: false, room: { id: "room-1", code: "K7PX4M" } };
+const itOpen = { ...it, ...ownRoom };
+const two = signedIn([it, living]);
+const oneOpen = signedIn([itOpen, living]);
 const lastRoom = [["K7PX4M", "room-1"]] as const;
+const paired = { "POST /api/pair": [200, { pairing: "pairing-2" }] } as const;
+const listing = (...speakers: object[]) => ({ "GET /api/speakers": [200, { speakers }] }) as const;
+
+/** Every state of the speaker side of Home. */
+const homeScenes: readonly Scene[] = [
+  { id: "no-speaker", name: "No speaker yet", cloud: signedIn([]) },
+  {
+    id: "install-copied",
+    name: "Install line copied",
+    cloud: signedIn([]),
+    press: "Copy",
+    isHeld: true,
+  },
+  {
+    id: "install-copy-refused",
+    name: "Install line, copying refused",
+    cloud: signedIn([]),
+    press: "Copy",
+    isCopyRefused: true,
+  },
+  {
+    id: "wrong-pairing-code",
+    name: "Wrong pairing code",
+    cloud: signedIn([], { "POST /api/pair": [409, { refused: "wrong-code" }] }),
+    typed: ["Pairing code", "H4TR9WQ3"],
+    press: "Pair",
+  },
+  {
+    id: "naming",
+    name: "Just paired: name it",
+    cloud: signedIn([], paired),
+    onceChanged: listing(speaker("pairing-2", null)),
+    typed: ["Pairing code", "H4TR9WQ3"],
+    press: "Pair",
+  },
+  {
+    id: "looking",
+    name: "Looking for the speaker",
+    cloud: signedIn([{ ...it, isWaiting: false }]),
+    remembered: lastRoom,
+    isHeld: true,
+  },
+  { id: "one", name: "One speaker", cloud: signedIn([it]), remembered: lastRoom },
+  { id: "ready", name: "Two speakers, nothing playing", cloud: two, remembered: lastRoom },
+  { id: "open", name: "Two speakers, one playing", cloud: oneOpen, remembered: lastRoom },
+  {
+    id: "swap",
+    name: "Starting the other one",
+    cloud: oneOpen,
+    remembered: lastRoom,
+    press: "Start Living room",
+  },
+  {
+    id: "swap-failed",
+    name: "The other room ended, this one did not start",
+    cloud: signedIn([itOpen, living], {
+      "POST /api/rooms": [409, { refused: "start-failed-after-end" }],
+    }),
+    onceChanged: listing(it, living),
+    press: "Start Living room",
+    after: ["Start Living room"],
+  },
+  {
+    id: "menu",
+    name: "The three dots",
+    cloud: two,
+    remembered: lastRoom,
+    press: "More for IT",
+  },
+  {
+    id: "rename",
+    name: "Rename",
+    cloud: two,
+    remembered: lastRoom,
+    press: "More for IT",
+    after: ["Rename"],
+  },
+  {
+    id: "name-refused",
+    name: "Name not saved",
+    cloud: signedIn([it, living], { "POST /api/name-speaker": [503] }),
+    press: "More for IT",
+    after: ["Rename", "Save"],
+  },
+  {
+    id: "ask-unpair",
+    name: "Unpair?",
+    cloud: two,
+    remembered: lastRoom,
+    press: "More for IT",
+    after: ["Unpair"],
+  },
+  {
+    id: "offline",
+    name: "A speaker is away",
+    cloud: signedIn([{ ...it, isWaiting: false }, living]),
+    remembered: lastRoom,
+  },
+  {
+    id: "no-name",
+    name: "A speaker without a name",
+    cloud: signedIn([{ ...unnamed, ...ownRoom }]),
+  },
+  {
+    id: "no-names",
+    name: "Two speakers without a name",
+    cloud: signedIn([{ ...unnamed, ...ownRoom }, speaker("pairing-2", null)]),
+    press: "Start Speaker 2",
+  },
+  { id: "add", name: "Adding a speaker", cloud: two, press: "Add a speaker" },
+  {
+    id: "full",
+    name: "Service full",
+    cloud: signedIn([it, living], { "POST /api/rooms": [409, { refused: "service-full" }] }),
+    remembered: lastRoom,
+    press: "Start IT",
+  },
+  {
+    id: "long-names",
+    name: "Names of 40 letters",
+    cloud: signedIn([
+      { ...speaker("pairing-1", "W".repeat(40)), ...ownRoom },
+      speaker("pairing-2", "Phòng nghỉ tầng ba, cạnh cửa sổ lớn nhất"),
+      speaker("pairing-3", "🎸🥁🎹🎺🎻🎷🪗🎤🎧📻🔊🎶".repeat(2), { isWaiting: false }),
+      speaker("pairing-4", "غرفة الاستراحة بجانب المطبخ"),
+    ]),
+  },
+  {
+    id: "long-name-switch",
+    name: "Starting a speaker with a name of 40 letters",
+    cloud: signedIn([itOpen, speaker("pairing-2", "W".repeat(40))]),
+    press: `Start ${"W".repeat(40)}`,
+  },
+  {
+    id: "long-name-switch-vietnamese",
+    name: "Starting a speaker with a long Vietnamese name",
+    cloud: signedIn([itOpen, speaker("pairing-2", "Phòng nghỉ tầng ba, cạnh cửa sổ lớn nhất")]),
+    press: "Start Phòng nghỉ tầng ba, cạnh cửa sổ lớn nhất",
+  },
+  {
+    id: "long-name-failed",
+    name: "A name of 40 letters could not start",
+    cloud: signedIn([itOpen, speaker("pairing-2", "W".repeat(40))], {
+      "POST /api/rooms": [409, { refused: "start-failed-after-end" }],
+    }),
+    onceChanged: listing(it, speaker("pairing-2", "W".repeat(40))),
+    press: `Start ${"W".repeat(40)}`,
+    after: [`Start ${"W".repeat(40)}`],
+  },
+  {
+    id: "long-name-asked",
+    name: "A question about a name of 40 letters",
+    cloud: signedIn([it, speaker("pairing-2", "W".repeat(40), ownRoom)]),
+    press: "Start IT",
+  },
+];
 
 const invite = "/r/K7PX4M";
 const inTelegram =
@@ -63,81 +229,7 @@ const joined = joining(200, { room: "room-1" });
 export const scenes: readonly Scene[] = [
   { id: "signed-out", name: "Signed out", cloud: signedOut },
   { id: "coming-back", name: "Coming back", cloud: signedOut, remembered: lastRoom },
-  { id: "no-speaker", name: "No speaker yet", cloud: signedIn(unpaired) },
-  {
-    id: "install-copied",
-    name: "Install line copied",
-    cloud: signedIn(unpaired),
-    press: "Copy",
-    isHeld: true,
-  },
-  {
-    id: "install-copy-refused",
-    name: "Install line, copying refused",
-    cloud: signedIn(unpaired),
-    press: "Copy",
-    isCopyRefused: true,
-  },
-  {
-    id: "wrong-pairing-code",
-    name: "Wrong pairing code",
-    cloud: signedIn(unpaired, { "POST /api/pair": [409, { refused: "wrong-code" }] }),
-    typed: ["Pairing code", "H4TR9WQ3"],
-    press: "Pair",
-  },
-  {
-    id: "looking",
-    name: "Looking for the speaker",
-    cloud: signedIn(away),
-    remembered: lastRoom,
-    isHeld: true,
-  },
-  { id: "ready", name: "Speaker ready", cloud: signedIn(ready), remembered: lastRoom },
-  { id: "offline", name: "Speaker offline", cloud: signedIn(away), remembered: lastRoom },
-  {
-    id: "open",
-    name: "Own room open",
-    cloud: signedIn({ ...away, room: { id: "room-1", code: "K7PX4M" } }),
-    remembered: lastRoom,
-  },
-  {
-    id: "full",
-    name: "Service full",
-    cloud: signedIn(ready, { "POST /api/rooms": [409, { refused: "service-full" }] }),
-    remembered: lastRoom,
-    press: "Start room",
-  },
-  {
-    id: "ask-another-speaker",
-    name: "Use another speaker?",
-    cloud: signedIn(ready),
-    remembered: lastRoom,
-    press: "Use another speaker",
-  },
-  {
-    id: "ask-unpair",
-    name: "Unpair this speaker?",
-    cloud: signedIn(ready),
-    remembered: lastRoom,
-    press: "Unpair",
-  },
-  {
-    id: "another-speaker",
-    name: "Connecting another speaker",
-    cloud: signedIn(ready),
-    remembered: lastRoom,
-    press: "Use another speaker",
-    after: ["Continue"],
-  },
-  {
-    id: "another-speaker-wrong-code",
-    name: "Another speaker, wrong code",
-    cloud: signedIn(ready, { "POST /api/replace-player": [409, { refused: "wrong-code" }] }),
-    remembered: lastRoom,
-    typed: ["Pairing code", "H4TR9WQ3"],
-    press: "Use another speaker",
-    after: ["Continue", "Pair"],
-  },
+  ...homeScenes,
   {
     id: "wrong-code",
     name: "Wrong room code",

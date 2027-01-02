@@ -5,7 +5,6 @@ import { changeRegistry } from "../../src/usecases/change-registry.ts";
 import { closeRoom } from "../../src/usecases/close-room.ts";
 import { endRoom } from "../../src/usecases/end-room.ts";
 import { finishClosing } from "../../src/usecases/finish-closing.ts";
-import { readPairing } from "../../src/usecases/read-pairing.ts";
 import { setVolume } from "../../src/usecases/set-volume.ts";
 import { HOUR } from "../domain/builders.ts";
 import {
@@ -79,7 +78,7 @@ test("the pairing survives the end of the room", async () => {
   const p = await party();
   const { pairing } = p.player();
   await endRoom(p.world.deps, p.from(owner.id));
-  expect(await readPairing(p.world.deps, owner.id)).toEqual({ pairing, room: null });
+  expect(p.world.seen()).toEqual({ pairing, room: null });
 });
 test("wake-ups go on through several failed retries until the ending is finished", async () => {
   const p = await closing();

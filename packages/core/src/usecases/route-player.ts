@@ -19,12 +19,10 @@ export async function routePlayer(deps: RegistryDeps, player: PlayerId): Promise
 }
 
 function readRoute(deps: RegistryDeps, player: PlayerId): Promise<Route> {
-  return changeRegistry(deps, ({ registry, pairingIds, starting }): Route => {
+  return changeRegistry(deps, ({ registry, starting }): Route => {
     const place = registry.whereToGo(player);
     if (typeof place === "string") return place;
-    if (starting.has(place.id)) return "wait";
-    const pairing = pairingIds.get(place.ownerId);
-    if (pairing === undefined) throw new Error("An owner with a room has no pairing ID");
-    return { room: place.id, pairing };
+    const { room, pairing } = place;
+    return starting.has(room.id) ? "wait" : { room: room.id, pairing };
   });
 }

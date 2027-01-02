@@ -119,7 +119,7 @@ test("a room that ends before the player's hello still sends the player away", a
 test("a player with a former pairing is refused at hello and can report nothing", async () => {
   const live = await liveRoom();
   const before = (await savedRoom(live.id)).record;
-  const id = (await savedRegistry()).record.registry.pairings.paired[0]?.[1];
+  const id = (await savedRegistry()).record.registry.pairings.paired[0]?.playerId;
   if (id === undefined) throw new Error("No paired player");
   const stranger = listen(
     await room(live.id).fetch(

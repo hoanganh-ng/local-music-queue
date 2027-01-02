@@ -50,7 +50,7 @@
       "from": "worker",
       "to": "registry",
       "y": 214,
-      "label": "start(owner)",
+      "label": "start(speaker)",
       "variant": "emphasis"
     },
     {
@@ -72,7 +72,7 @@
       "from": "registry",
       "to": "room",
       "y": 344,
-      "label": "isLive(room)"
+      "label": "isLive, rename"
     },
     {
       "from": "room",

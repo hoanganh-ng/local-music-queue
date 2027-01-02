@@ -1241,10 +1241,10 @@ opened. The complete license is preserved in
           <path data-composition-edge-from="page" data-composition-edge-to="worker" data-composition-points="136.5,180;293.25,180" d="M 136.5 180 L 293.25 180" class="a-default" data-animate="edge" style="--step: 0;" stroke-width="1.4" stroke-linecap="round" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
 
-        <g data-edge-from="worker" data-edge-to="registry" data-edge-label="start(owner)" data-edge-key="1">
+        <g data-edge-from="worker" data-edge-to="registry" data-edge-label="start(speaker)" data-edge-key="1">
         <g>
-          <rect x="340.025" y="194" width="91.19999999999999" height="14" rx="3" class="c-mask"/>
-          <text x="385.625" y="204" class="t-edge-emphasis" font-size="11" text-anchor="middle">start(owner)</text>
+          <rect x="333.425" y="194" width="104.39999999999999" height="14" rx="3" class="c-mask"/>
+          <text x="385.625" y="204" class="t-edge-emphasis" font-size="11" text-anchor="middle">start(speaker)</text>
         </g>
           <path data-composition-edge-from="worker" data-composition-edge-to="registry" data-composition-points="307.25,214;464,214" d="M 307.25 214 L 464 214" class="a-emphasis" data-animate="edge" style="--step: 1;" stroke-width="1.8" stroke-linecap="round" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)"/>
         </g>
@@ -1266,10 +1266,10 @@ opened. The complete license is preserved in
           <path data-composition-edge-from="room" data-composition-edge-to="registry" data-composition-points="634.75,310;478,310" d="M 634.75 310 L 478 310" class="a-default" data-animate="edge" style="--step: 3;" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="4,4" marker-end="url(#arrowhead)"/>
         </g>
 
-        <g data-edge-from="registry" data-edge-to="room" data-edge-label="isLive(room)" data-edge-key="4">
+        <g data-edge-from="registry" data-edge-to="room" data-edge-label="isLive, rename" data-edge-key="4">
         <g>
-          <rect x="510.775" y="324" width="91.19999999999999" height="14" rx="3" class="c-mask"/>
-          <text x="556.375" y="334" class="t-muted" font-size="11" text-anchor="middle">isLive(room)</text>
+          <rect x="504.175" y="324" width="104.39999999999999" height="14" rx="3" class="c-mask"/>
+          <text x="556.375" y="334" class="t-muted" font-size="11" text-anchor="middle">isLive, rename</text>
         </g>
           <path data-composition-edge-from="registry" data-composition-edge-to="room" data-composition-points="478,344;634.75,344" d="M 478 344 L 634.75 344" class="a-default" data-animate="edge" style="--step: 4;" stroke-width="1.4" stroke-linecap="round" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>

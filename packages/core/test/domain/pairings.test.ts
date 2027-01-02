@@ -4,11 +4,13 @@ import {
   type EpochMs,
   type PersonId,
   type PlayerId,
+  pairingId,
   personId,
   playerId,
 } from "../../src/domain/ids.ts";
 import { PAIRING_CODE_LENGTH } from "../../src/domain/limits.ts";
 import { Pairings } from "../../src/domain/pairings.ts";
+import { parsePlayerName } from "../../src/domain/player-name.ts";
 import { MINUTE, roundTrip, T0 } from "./builders.ts";
 
 const ana = personId("ana");
@@ -32,11 +34,8 @@ function pairingCode(value: string) {
   return parsed;
 }
 
-function claim(
-  by: PersonId,
-  { now = T0, replace = false }: { now?: EpochMs; replace?: boolean } = {},
-) {
-  return p.claim({ code, by, replace, now });
+function claim(by: PersonId, { now = T0, id = "pairing-1" }: { now?: EpochMs; id?: string } = {}) {
+  return p.claim({ code, by, pairing: pairingId(id), now });
 }
 
 function pairUp(owner: PersonId, player: PlayerId) {
@@ -46,7 +45,7 @@ function pairUp(owner: PersonId, player: PlayerId) {
 
 test("a code works once", () => {
   p.offerCode(player1, code, T0);
-  expect(claim(ana)).toMatchObject({ ok: true, playerId: player1, replaced: null });
+  expect(claim(ana)).toEqual({ ok: true, playerId: player1 });
   expect(claim(ben)).toEqual({ ok: false, reason: "wrong-code" });
 });
 test("a code expires after 10 minutes, and refusing it changes nothing", () => {
@@ -80,14 +79,27 @@ test("offering a pairing code drops expired codes from the snapshot", () => {
     { code: code2, playerId: player2, expiresAt: now + 10 * MINUTE },
   ]);
 });
-test("replacing a player needs confirmation and does not use up the code", () => {
+test("a person's players stay paired beside each other, each with its own name", () => {
   pairUp(ana, player1);
   p.offerCode(player2, code, T0);
-  expect(claim(ana)).toEqual({ ok: false, reason: "has-player" });
-  expect(claim(ana, { replace: true })).toMatchObject({
-    ok: true,
-    playerId: player2,
-    replaced: player1,
-  });
-  expect(p.ownerOf(player1)).toBeNull();
+  expect(claim(ana, { id: "pairing-2" })).toEqual({ ok: true, playerId: player2 });
+  const named = { ok: true };
+  const it = parsePlayerName("IT");
+  if (!it.ok) throw new Error(it.reason);
+  expect(p.name(ana, pairingId("pairing-2"), it.name)).toEqual(named);
+  expect(p.ofOwner(ana)).toEqual([
+    { pairing: "pairing-1", ownerId: ana, playerId: player1, name: null },
+    { pairing: "pairing-2", ownerId: ana, playerId: player2, name: "IT" },
+  ]);
+  expect(Pairings.restore(roundTrip(p.toSnapshot())).ofOwner(ana)).toEqual(p.ofOwner(ana));
+});
+test("only its owner finds, names or unpairs a player", () => {
+  pairUp(ana, player1);
+  const id = pairingId("pairing-1");
+  expect(p.find(ben, id)).toBeNull();
+  expect(p.name(ben, id, null)).toEqual({ ok: false, reason: "no-such-speaker" });
+  expect(p.unpair(ben, id)).toBeNull();
+  expect(p.unpair(ana, id)).toMatchObject({ playerId: player1 });
+  expect(p.ofPlayer(player1)).toBeNull();
+  expect(p.offerCode(player1, code, T0).ok).toBe(true);
 });

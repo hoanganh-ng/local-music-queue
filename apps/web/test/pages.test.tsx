@@ -6,6 +6,7 @@ import { type Answer, tab } from "./tab.tsx";
 
 const joined: Record<string, Answer> = { "POST /api/join": [200, { room: "room-1" }] };
 const signedOut: Record<string, Answer> = { "GET /api/me": [401] };
+const waiting = { pairing: "pairing-1", name: "IT", isWaiting: true, room: null };
 const telegram =
   "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 Telegram-Android/11.2.0";
 
@@ -76,7 +77,7 @@ test("Home takes no focus without a refusal", async () => {
 test("a remembered room that has ended is no longer offered", async () => {
   localStorage.setItem("rooms", JSON.stringify([["ABCDEF", "old-room"]]));
   const page = tab("/r/ABCDEF", {
-    "GET /api/speaker": [200, { isPaired: false, isWaiting: false, room: null }],
+    "GET /api/speakers": [200, { speakers: [] }],
     "POST /api/join": [409, { refused: "no-such-room" }],
   });
   const socket = await page.socket();
@@ -149,10 +150,10 @@ test("an invite link asks only for the sign-in and says what is kept", async () 
 
 test("a session that ends in a room of unknown code asks to sign in", async () => {
   const page = tab("/", {
-    "GET /api/speaker": [200, { isPaired: true, isWaiting: true, room: null }],
+    "GET /api/speakers": [200, { speakers: [waiting] }],
     "POST /api/rooms": [200, { room: "room-9" }],
   });
-  await page.click("Start room");
+  await page.click("Start");
   const socket = await page.socket();
   expect(page.root.querySelector('[role="status"]')?.textContent).toBe("Connecting…");
   expect(home(page)).toBeDefined();
@@ -297,10 +298,10 @@ test("a room ending while connecting is said by the same status element", async 
 
 test("an owner signed out in another tab is asked back into the started room", async () => {
   const page = tab("/", {
-    "GET /api/speaker": [200, { isPaired: true, isWaiting: true, room: null }],
+    "GET /api/speakers": [200, { speakers: [waiting] }],
     "POST /api/rooms": [200, { room: "room-9" }],
   });
-  await page.click("Start room");
+  await page.click("Start");
   (await page.socket()).accept("person-1", roomView({ role: "owner", actions: ["end-room"] }));
   await until(() => window.location.pathname === "/r/ABCDEF");
   page.cloud.routes["GET /api/me"] = [401];

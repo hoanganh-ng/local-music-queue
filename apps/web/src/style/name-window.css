@@ -1,0 +1,28 @@
+/* The field of the dialog that names a speaker, on Home and in a room. */
+dialog form label {
+  display: block;
+  margin-top: var(--gap-16);
+  margin-bottom: var(--gap-8);
+  font-weight: 700;
+}
+
+dialog .name-field {
+  width: 100%;
+  height: 60px;
+  padding: 0 var(--gap-24);
+  border: 2px solid var(--edge);
+  border-radius: 30px;
+  background: var(--white-field);
+  color: var(--white-field-ink);
+  font-family: "Bricolage Grotesque Variable", "Nunito Sans Variable", system-ui, sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+dialog .name-field[aria-invalid] {
+  border-color: var(--bad);
+}
+
+dialog .name-field::placeholder {
+  color: var(--white-field-hint);
+}

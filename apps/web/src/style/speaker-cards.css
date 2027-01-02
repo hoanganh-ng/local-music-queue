@@ -1,0 +1,73 @@
+/* One card for each speaker on Home. */
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-12);
+  margin-top: var(--gap-24);
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-8);
+  padding: var(--gap-16) var(--gap-12) var(--gap-16) var(--gap-24);
+  border-radius: 30px;
+  background: var(--bg);
+}
+
+/* In a window too narrow for both, the button and the dots go under the name. */
+.card .what {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.card .act {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-8);
+  margin-left: auto;
+}
+
+/* A long name takes more lines. */
+.card b {
+  display: block;
+  font-family: "Bricolage Grotesque Variable", "Nunito Sans Variable", system-ui, sans-serif;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 32px;
+  overflow-wrap: anywhere;
+}
+
+.card .state {
+  margin: var(--gap-4) 0 0;
+  color: var(--soft);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.card .go {
+  flex: none;
+  min-height: 60px;
+  padding: 0 var(--gap-24);
+  border-radius: 30px;
+  font-size: 19px;
+}
+
+.card .go.quiet {
+  background: var(--next);
+}
+
+@media (max-width: 860px) {
+  .card {
+    padding: var(--gap-12) var(--gap-8) var(--gap-12) var(--gap-16);
+  }
+
+  .card .go {
+    padding: 0 var(--gap-16);
+  }
+}

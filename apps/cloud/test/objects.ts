@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { parseCode } from "@lmq/core/domain/code.ts";
 import {
   attemptKey,
+  type PairingId,
   pairingId,
   personId,
   playerId,
@@ -33,7 +34,11 @@ export function newRoom(name: string): NewRoom {
   const owner = profile(name);
   const code = parseCode("ABCDEF", 6);
   if (code === null) throw new Error("Invalid fixture code");
-  return { place: { id: roomId(name), code, ownerId: owner.id }, owner, pairing: pairingId(name) };
+  return {
+    place: { id: roomId(name), code, ownerId: owner.id, playerId: playerId(name) },
+    owner,
+    pairing: pairingId(name),
+  };
 }
 
 export function withRegistry<T>(run: (deps: RegistryDeps) => Promise<T>): Promise<T> {
@@ -46,6 +51,7 @@ export function withRegistry<T>(run: (deps: RegistryDeps) => Promise<T>): Promis
         create: (input) => room(input.place.id).create(input),
         isLive: (id) => room(id).isLive(id),
         letIn: (id, person) => room(id).letIn(id, person),
+        rename: (id, name) => room(id).rename(id, name),
         close: (id) => room(id).close(id),
       },
       now: Date.now,
@@ -55,7 +61,7 @@ export function withRegistry<T>(run: (deps: RegistryDeps) => Promise<T>): Promis
   );
 }
 
-export async function pair(deps: RegistryDeps, owner: Profile): Promise<void> {
+export async function pair(deps: RegistryDeps, owner: Profile): Promise<PairingId> {
   const player = playerId(owner.id);
   const offer = await offerPairingCode(deps, player);
   if (!offer.ok) throw new Error(offer.reason);
@@ -65,6 +71,7 @@ export async function pair(deps: RegistryDeps, owner: Profile): Promise<void> {
     attemptKey: attemptKey(owner.id),
   });
   if (!claim.ok) throw new Error(claim.reason);
+  return claim.pairing;
 }
 
 export async function savedRoom(id: RoomId) {
@@ -91,8 +98,8 @@ export async function savedRegistry() {
 }
 
 export async function pairingOf(by: Profile): Promise<string | null> {
-  const found = (await savedRegistry()).record.pairingIds.find(([id]) => id === by.id);
-  return found?.[1] ?? null;
+  const { paired } = (await savedRegistry()).record.registry.pairings;
+  return paired.find(({ ownerId }) => ownerId === by.id)?.pairing ?? null;
 }
 
 export function roomDeps(

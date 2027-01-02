@@ -33,6 +33,9 @@ const songViewFields = {
 
 const roomView = v.object({
   code: id,
+  // Missing for a moment after a deploy, while the room still runs the version before names.
+  name: v.optional(v.nullable(v.string())),
+  speaker: v.optional(v.nullable(id)),
   role: v.picklist(["owner", "guest"]),
   actions: v.pipe(v.array(action), v.readonly()),
   voteBlocked: v.nullable(v.picklist(["too-few-guests", "already-kept"])),

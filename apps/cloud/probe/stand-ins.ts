@@ -105,8 +105,9 @@ export class StandInGuest {
   }
 
   async startRoom(pairingCode: string): Promise<string> {
-    await this.#ask("POST", "/api/pair", { code: pairingCode });
-    this.#room = await this.#roomFrom("/api/rooms");
+    const paired = await this.#ask("POST", "/api/pair", { code: pairingCode });
+    const { pairing } = v.parse(v.object({ pairing: v.string() }), paired);
+    this.#room = await this.#roomFrom("/api/rooms", { pairing, ends: null });
     const code = new Promise<string>((resolve) => {
       this.#code = resolve;
     });
@@ -149,7 +150,7 @@ export class StandInGuest {
     this.#line = line;
   }
 
-  async #roomFrom(path: string, body?: object): Promise<string> {
+  async #roomFrom(path: string, body: object): Promise<string> {
     return v.parse(v.object({ room: v.string() }), await this.#ask("POST", path, body)).room;
   }
 

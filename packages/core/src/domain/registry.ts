@@ -1,10 +1,11 @@
 import { AttemptLimit, type AttemptLimitSnapshot } from "./attempt-limit.ts";
 import type { Code } from "./code.ts";
-import type { AttemptKey, EpochMs, PersonId, PlayerId, RoomId } from "./ids.ts";
+import type { AttemptKey, EpochMs, PairingId, PersonId, PlayerId, RoomId } from "./ids.ts";
 import { MAX_WRONG_PAIRING_CODES, MAX_WRONG_ROOM_CODES } from "./limits.ts";
 import { type OpenRoom, OpenRooms, type OpenRoomsSnapshot } from "./open-rooms.ts";
 import { type Outcome, refuse } from "./outcome.ts";
-import { Pairings, type PairingsSnapshot } from "./pairings.ts";
+import { type Paired, Pairings, type PairingsSnapshot } from "./pairings.ts";
+import type { PlayerName } from "./player-name.ts";
 
 export type RegistrySnapshot = {
   readonly pairings: PairingsSnapshot;
@@ -69,53 +70,49 @@ export class Registry {
   pair(claim: {
     code: Code;
     by: PersonId;
+    pairing: PairingId;
     attemptKey: AttemptKey;
-    replace: boolean;
     now: EpochMs;
   }): Outcome<
-    "too-many-attempts" | "wrong-code" | "has-player",
-    {
-      readonly playerId: PlayerId;
-      readonly replaced: PlayerId | null;
-      readonly endedRoom: OpenRoom | null;
-    }
+    "too-many-attempts" | "wrong-code" | "too-many-players",
+    { readonly playerId: PlayerId }
   > {
-    if (this.#wrongPairingCodes.isBlocked(claim.attemptKey, claim.now)) {
-      return refuse("too-many-attempts");
-    }
-    const result = this.#pairings.claim(claim);
-    if (!result.ok) {
-      return result;
-    }
-
-    const endedRoom = result.replaced === null ? null : this.#endRoomOf(claim.by);
-    return { ...result, endedRoom };
+    return this.#wrongPairingCodes.isBlocked(claim.attemptKey, claim.now)
+      ? refuse("too-many-attempts")
+      : this.#pairings.claim(claim);
   }
 
-  unpair(ownerId: PersonId): {
-    readonly unpaired: PlayerId | null;
-    readonly endedRoom: OpenRoom | null;
-  } {
-    const unpaired = this.#pairings.unpair(ownerId);
-    const endedRoom = this.#endRoomOf(ownerId);
-    return { unpaired, endedRoom };
+  /** Ends the room that is open on this player, never one on another. */
+  unpair(ownerId: PersonId, pairing: PairingId): Paired | null {
+    const unpaired = this.#pairings.unpair(ownerId, pairing);
+    const room = unpaired === null ? null : this.roomOn(unpaired);
+    if (room !== null) {
+      this.#openRooms.close(room.id);
+    }
+    return unpaired;
+  }
+
+  namePlayer(
+    ownerId: PersonId,
+    pairing: PairingId,
+    name: PlayerName | null,
+  ): ReturnType<Pairings["name"]> {
+    return this.#pairings.name(ownerId, pairing, name);
   }
 
   startRoom(
     room: OpenRoom,
     isPlayerOnline: boolean,
   ): Outcome<
-    "no-player" | "player-offline" | "service-full" | "code-taken",
+    "no-such-speaker" | "player-offline" | "other-room-open" | "service-full" | "code-taken",
     { readonly room: OpenRoom; readonly isNew: boolean }
   > {
-    const existing = this.#openRooms.ofOwner(room.ownerId);
-    if (existing !== null) {
-      return { ok: true, room: existing, isNew: false };
+    const paired = this.#pairings.ofPlayer(room.playerId);
+    if (paired === null || paired.ownerId !== room.ownerId) {
+      return refuse("no-such-speaker");
     }
-    if (this.#pairings.playerOf(room.ownerId) === null) {
-      return refuse("no-player");
-    }
-    if (!isPlayerOnline) {
+    // Before another room comes into question, so that none ends for a player that is offline.
+    if (!isPlayerOnline && this.roomOn(paired) === null) {
       return refuse("player-offline");
     }
     return this.#openRooms.open(room);
@@ -142,24 +139,38 @@ export class Registry {
     limit.recordFailure(attemptKey, now);
   }
 
-  playerOf(owner: PersonId): PlayerId | null {
-    return this.#pairings.playerOf(owner);
+  /** In the order they were paired. */
+  playersOf(owner: PersonId): readonly Paired[] {
+    return this.#pairings.ofOwner(owner);
+  }
+
+  findPlayer(owner: PersonId, pairing: PairingId): Paired | null {
+    return this.#pairings.find(owner, pairing);
   }
 
   roomOf(owner: PersonId): OpenRoom | null {
     return this.#openRooms.ofOwner(owner);
   }
 
-  whereToGo(playerId: PlayerId): "unpaired" | "wait" | OpenRoom {
-    const ownerId = this.#pairings.ownerOf(playerId);
-    return ownerId === null ? "unpaired" : (this.#openRooms.ofOwner(ownerId) ?? "wait");
+  roomOn({ ownerId, playerId }: Paired): OpenRoom | null {
+    const room = this.#openRooms.ofOwner(ownerId);
+    return room?.playerId === playerId ? room : null;
   }
 
-  #endRoomOf(ownerId: PersonId): OpenRoom | null {
-    const room = this.#openRooms.ofOwner(ownerId);
-    if (room !== null) {
-      this.#openRooms.close(room.id);
+  /** What the player of this room is called. Undefined if the room has no place. */
+  nameOf(id: RoomId): PlayerName | null | undefined {
+    const room = this.#openRooms.get(id);
+    return room === null ? undefined : (this.#pairings.ofPlayer(room.playerId)?.name ?? null);
+  }
+
+  whereToGo(
+    playerId: PlayerId,
+  ): "unpaired" | "wait" | { readonly room: OpenRoom; readonly pairing: PairingId } {
+    const paired = this.#pairings.ofPlayer(playerId);
+    if (paired === null) {
+      return "unpaired";
     }
-    return room;
+    const room = this.roomOn(paired);
+    return room === null ? "wait" : { room, pairing: paired.pairing };
   }
 }

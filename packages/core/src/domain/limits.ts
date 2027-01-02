@@ -1,5 +1,7 @@
 export const MAX_WAITING_PER_PERSON = 5;
 export const MAX_OPEN_ROOMS = 20;
+export const MAX_PLAYERS_PER_OWNER = 10;
+export const PLAYER_NAME_MAX = 40;
 export const VOTE_LENGTH_MS = 30_000;
 export const VOTE_MINIMUM_SKIPS = 2;
 export const VOTE_GUESTS_PER_SKIP = 5;

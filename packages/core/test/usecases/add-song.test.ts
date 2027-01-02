@@ -9,7 +9,6 @@ import { resolveLink } from "../../src/usecases/resolve-link.ts";
 import { runRoomEvent } from "../../src/usecases/run-room-event.ts";
 import { searchSongs } from "../../src/usecases/search-songs.ts";
 import { setVolume } from "../../src/usecases/set-volume.ts";
-import { startRoom } from "../../src/usecases/start-room.ts";
 import { wakeRoom } from "../../src/usecases/wake-room.ts";
 import { ann, owner, Party, PLAYER, paired, party, video } from "./world.ts";
 
@@ -118,7 +117,7 @@ test("a refused add changes nothing in the room", async () => {
 });
 test("from a new room on, a first search and add play a song", async () => {
   const w = await paired();
-  const started = await startRoom(w.deps, owner);
+  const started = await w.start();
   if (!started.ok) throw new Error(started.reason);
   const p = new Party(w, started.room);
   await p.join(owner);

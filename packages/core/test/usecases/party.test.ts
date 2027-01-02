@@ -27,7 +27,6 @@ import { reportStarted } from "../../src/usecases/report-started.ts";
 import { routePlayer } from "../../src/usecases/route-player.ts";
 import { searchSongs } from "../../src/usecases/search-songs.ts";
 import { setVolume } from "../../src/usecases/set-volume.ts";
-import { startRoom } from "../../src/usecases/start-room.ts";
 import { watchRoom } from "../../src/usecases/watch-room.ts";
 import { SECOND } from "../domain/builders.ts";
 import {
@@ -129,8 +128,8 @@ async function openDorasRoom(w: World): Promise<Party> {
   const offer = await offerPairingCode(w.deps, doraSpeaker);
   if (!offer.ok) throw new Error(offer.reason);
   const claim = { by: dora.id, code: offer.code, attemptKey: attemptKey("dora") };
-  expect(await pairPlayer(w.deps, claim)).toEqual(ok);
-  const started = await startRoom(w.deps, dora);
+  expect(await pairPlayer(w.deps, claim)).toMatchObject(ok);
+  const started = await w.start(dora);
   if (!started.ok) throw new Error(started.reason);
   const p = new Party(w, started.room);
   await p.join(dora);
@@ -170,15 +169,15 @@ async function wholeParty(disturbance: Disturbance | null = null) {
   const offer = await offerPairingCode(deps, speaker);
   if (!offer.ok) throw new Error(offer.reason);
   const claim = { by: owner.id, code: offer.code, attemptKey: attemptKey("owner") };
-  expect(await pairPlayer(deps, claim)).toEqual(ok);
+  expect(await pairPlayer(deps, claim)).toMatchObject(ok);
   await w.advance(0);
   expect(await routePlayer(deps, speaker)).toBe("wait");
 
   // Open: the owner taps start twice, and the speaker goes to the one room.
-  const started = await startRoom(deps, owner);
+  const started = await w.start(owner, deps);
   if (!started.ok) throw new Error(started.reason);
   const { room } = started;
-  expect(await startRoom(deps, owner)).toEqual({ ok: true, room });
+  expect(await w.start(owner, deps)).toEqual({ ok: true, room });
   expect(w.notices.filter(({ player }) => player === speaker)).toEqual([
     { player: speaker, notice: { type: "go-to-room", room } },
   ]);
@@ -371,7 +370,7 @@ async function wholeParty(disturbance: Disturbance | null = null) {
   expect([...w.rooms.keys()]).toEqual([dorasRoom.room]);
   expect(w.registry.registry.openRooms.rooms.map(({ id }) => id)).toEqual([dorasRoom.room]);
   expect(w.registry.starting).toEqual([]);
-  expect(new Map(w.registry.pairingIds).get(owner.id)).toBe(pairing);
+  expect(w.pairing()).toBe(pairing);
   expect(await routePlayer(deps, speaker)).toBe("wait");
   expect(await joinRoom(w.copy().deps, again)).toEqual({ ok: false, reason: "no-such-room" });
   expect(dorasSide(w, dorasRoom)).toEqual(dorasSideBefore);

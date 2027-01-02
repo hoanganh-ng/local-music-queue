@@ -18,10 +18,10 @@ export function HomePage({ environment, open, refusal }: Props) {
   // Home has no song. Without this, the colour of a room's song stays after leaving it.
   useSongColour(environment, null);
   const { account } = visit.state;
-  const speaker = account.phase === "signed-in" ? account.speaker : null;
+  const speakers = account.phase === "signed-in" ? account.speakers : [];
   const last = rememberedRooms(environment.storage).last();
   // The speaker panel already offers the person's own open room.
-  const isOwnRoom = speaker?.status === "open" && speaker.code === last;
+  const isOwnRoom = speakers.some((each) => each.room !== null && each.room.code === last);
 
   return (
     <div class="home">

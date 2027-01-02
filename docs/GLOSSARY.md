@@ -13,6 +13,7 @@ Use these names everywhere: code, messages, docs.
 | Play | One attempt to play one song |
 | Auto pick | A song chosen by the app |
 | Skip vote | One timed Skip or Keep vote on one play |
-| Player | The program on the owner's Linux machine |
+| Player | The program on the owner's Linux machine. Pages call it the speaker |
 | Pairing | Tying a player to an owner's account |
+| Name | The owner's word for where a player stands, such as "IT". Its rooms show it |
 | Registry | Tracks players, open rooms and codes |

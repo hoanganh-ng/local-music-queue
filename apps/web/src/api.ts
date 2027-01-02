@@ -7,17 +7,20 @@ export type Reply<Value> =
   { readonly ok: true; readonly value: Value } | { readonly ok: false; readonly reason: string };
 
 const me = v.object({ name: v.string() });
+const openRoom = v.object({ id: v.string(), code: v.string() });
 const speaker = v.object({
-  isPaired: v.boolean(),
+  pairing: v.string(),
+  name: v.nullable(v.string()),
   isWaiting: v.boolean(),
-  room: v.nullable(v.object({ id: v.string(), code: v.string() })),
-  // A cloud from before a rollout does not send it.
-  pairing: v.optional(v.nullable(v.string())),
+  room: v.nullable(openRoom),
 });
+const speakers = v.object({ speakers: v.array(speaker) });
+const paired = v.object({ pairing: v.string() });
 const room = v.object({ room: v.string() });
 const nothing = v.object({});
 const refusal = v.object({ refused: v.string() });
 
+export type Speaker = v.InferOutput<typeof speaker>;
 export type Api = ReturnType<typeof createApi>;
 
 export function createApi(fetch: Fetch) {
@@ -41,13 +44,14 @@ export function createApi(fetch: Fetch) {
     body === undefined ? { method: "POST" } : { method: "POST", body: JSON.stringify(body) };
   return {
     me: () => call(me, "/api/me"),
-    speaker: () => call(speaker, "/api/speaker"),
-    pair: (code: string) => call(nothing, "/api/pair", post({ code })),
-    replace: (body: { code: string; pairing: string; room: string | null }) =>
-      call(nothing, "/api/replace-player", post(body)),
+    speakers: () => call(speakers, "/api/speakers"),
+    pair: (code: string) => call(paired, "/api/pair", post({ code })),
+    nameSpeaker: (body: { pairing: string; name: string }) =>
+      call(nothing, "/api/name-speaker", post(body)),
     unpair: (body: { pairing: string; room: string | null }) =>
       call(nothing, "/api/unpair-player", post(body)),
-    start: () => call(room, "/api/rooms", post()),
+    /** `ends` is the open room that the person agreed to end. */
+    start: (body: { pairing: string; ends: string | null }) => call(room, "/api/rooms", post(body)),
     join: (code: string) => call(room, "/api/join", post({ code })),
     signOut: () => call(nothing, "/auth/sign-out", post()),
   };

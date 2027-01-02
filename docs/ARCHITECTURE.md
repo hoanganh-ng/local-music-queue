@@ -43,7 +43,7 @@ Dependencies point inward only. **[auto]**
 | Members | class | Who is here, their role, when last seen | `members.ts` |
 | AutoQueue | class | Whether auto queue is on or resting, which pick was asked for, and which seeds were tried for it | `auto-queue.ts` |
 | Room | class | One group and one speaker; owns all of the above | `room.ts` |
-| Pairings | class | Pairing codes, and which player belongs to whom | `pairings.ts` |
+| Pairings | class | Pairing codes, which players belong to whom, and their names | `pairings.ts` |
 | OpenRooms | class | Open rooms and codes: 20 in total, one per owner | `open-rooms.ts` |
 | AttemptLimit | class | Counting recent wrong codes, without knowing whose they are | `attempt-limit.ts` |
 | Registry | class | Owns pairings, open rooms and wrong-code limits, and keeps them consistent | `registry.ts` |

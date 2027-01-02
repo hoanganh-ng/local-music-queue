@@ -1,17 +1,53 @@
-import type { PersonId } from "../domain/ids.ts";
-import type { Outcome } from "../domain/outcome.ts";
-import { changePairing } from "./change-pairing.ts";
+import type { PairingId, PersonId, PlayerId, RoomId } from "../domain/ids.ts";
+import { type Outcome, refuse } from "../domain/outcome.ts";
+import { changeRegistry } from "./change-registry.ts";
+import { closeRoom } from "./close-room.ts";
 import type { RegistryDeps } from "./messages.ts";
-import type { Confirmed } from "./read-pairing.ts";
+import { settleStart } from "./settle-start.ts";
 
-/** Ends the owner's room and frees their player. The adapter has verified the person. */
-export function unpairPlayer(
+/** What the question showed and sends back, so that an old one cannot act on a newer state. */
+export type Confirmed = { readonly pairing: PairingId; readonly room: RoomId | null };
+
+type Checked = { readonly room: RoomId | null; readonly isStarting: boolean };
+
+/**
+ * Ends the room that is open on this player and frees the player, in the one safe order: check, end
+ * the room, check again and unpair. Stopped in between, the pairing still holds and the owner asks
+ * again. The adapter has verified the person.
+ */
+export async function unpairPlayer(
   deps: RegistryDeps,
   by: PersonId,
   seen: Confirmed,
 ): Promise<Outcome<"stale-confirmation">> {
-  return changePairing(deps, by, seen, (registry) => ({
-    ok: true,
-    former: registry.unpair(by).unpaired,
-  }));
+  let checked = await check(deps, by, seen.pairing);
+  if (checked?.isStarting && checked.room !== null) {
+    // Its owner was not told of this room yet, so it is opened or cleared away first.
+    await settleStart(deps, checked.room);
+    checked = await check(deps, by, seen.pairing);
+  }
+  if (checked === null || (checked.room !== null && checked.room !== seen.room)) {
+    return refuse("stale-confirmation");
+  }
+  if (checked.room !== null) await closeRoom(deps, checked.room);
+
+  const former = await changeRegistry(deps, ({ registry }): PlayerId | null => {
+    const paired = registry.findPlayer(by, seen.pairing);
+    // Unpairing would also drop a room started meanwhile, so having none comes first.
+    if (paired === null || registry.roomOn(paired) !== null) return null;
+    return registry.unpair(by, seen.pairing)?.playerId ?? null;
+  });
+  if (former === null) return refuse("stale-confirmation");
+  // A failure is ignored because the player also learns this when it reconnects.
+  await deps.players.send(former, { type: "get-pairing-code" }).catch(() => undefined);
+  return { ok: true };
+}
+
+function check(deps: RegistryDeps, by: PersonId, pairing: PairingId): Promise<Checked | null> {
+  return changeRegistry(deps, ({ registry, starting }) => {
+    const paired = registry.findPlayer(by, pairing);
+    if (paired === null) return null;
+    const room = registry.roomOn(paired)?.id ?? null;
+    return { room, isStarting: room !== null && starting.has(room) };
+  });
 }

@@ -1,7 +1,7 @@
 import { Registry } from "@lmq/core/domain/registry.ts";
 import type { RegistryRecord, RegistryStore } from "@lmq/core/ports/registry-store.ts";
-import { isRegistryRecord } from "./registry-record-shape.ts";
-import { readSaved, selectIfPresent } from "./saved-data.ts";
+import { readRegistryRecord } from "./registry-record-shape.ts";
+import { selectIfPresent } from "./saved-data.ts";
 import { createStoredChange } from "./stored-change.ts";
 
 export function createRegistryStorage(
@@ -14,7 +14,7 @@ export function createRegistryStorage(
     const [row] = selectIfPresent("registry", () =>
       sql.exec<{ record: string | null }>("SELECT record FROM registry WHERE one = 1").toArray(),
     );
-    return row === undefined ? null : readSaved(row.record, isRegistryRecord, "registry record");
+    return row === undefined ? null : readRegistryRecord(row.record);
   }
 
   return {
@@ -41,5 +41,5 @@ export function createRegistryStorage(
 }
 
 function emptyRegistry(): RegistryRecord {
-  return { registry: Registry.empty().toSnapshot(), pairingIds: [], starting: [] };
+  return { registry: Registry.empty().toSnapshot(), starting: [] };
 }

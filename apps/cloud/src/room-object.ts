@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { connectionId, type RoomId } from "@lmq/core/domain/ids.ts";
 import { CLEANUP_RETRY_MS } from "@lmq/core/domain/limits.ts";
 import type { Profile } from "@lmq/core/domain/members.ts";
+import type { PlayerName } from "@lmq/core/domain/player-name.ts";
 import type { NewRoom, RoomSteps } from "@lmq/core/ports/room-steps.ts";
 import { closeOwnRoom } from "@lmq/core/usecases/close-own-room.ts";
 import { createRoom } from "@lmq/core/usecases/create-room.ts";
@@ -10,6 +11,7 @@ import { disconnectPlayer } from "@lmq/core/usecases/disconnect-player.ts";
 import { isRoomLive } from "@lmq/core/usecases/is-room-live.ts";
 import { letIn } from "@lmq/core/usecases/let-in.ts";
 import type { RoomDeps } from "@lmq/core/usecases/messages.ts";
+import { renameRoom } from "@lmq/core/usecases/rename-room.ts";
 import { wakeRoom } from "@lmq/core/usecases/wake-room.ts";
 import { isWebSocket, readRoomCaller } from "./player-identity.ts";
 import { onPageMessage, openPage, roomIdFromPage } from "./room-pages.ts";
@@ -81,6 +83,10 @@ export class RoomObject extends DurableObject implements RoomSteps {
 
   letIn(id: RoomId, profile: Profile): Promise<boolean> {
     return this.#step(() => letIn(this.#deps(), id, profile));
+  }
+
+  rename(id: RoomId, name: PlayerName | null): Promise<void> {
+    return this.#step(() => renameRoom(this.#deps(), id, name));
   }
 
   close(id: RoomId): Promise<"closed" | "missing"> {

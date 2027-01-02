@@ -1,9 +1,8 @@
-import type { EpochMs, PairingId, PersonId, RoomId } from "../domain/ids.ts";
+import type { EpochMs, RoomId } from "../domain/ids.ts";
 import type { RegistrySnapshot } from "../domain/registry.ts";
 
 export type RegistryRecord = {
   readonly registry: RegistrySnapshot;
-  readonly pairingIds: readonly (readonly [PersonId, PairingId])[];
   // Reserved, not usable yet, and when to look again.
   readonly starting: readonly (readonly [RoomId, EpochMs])[];
 };

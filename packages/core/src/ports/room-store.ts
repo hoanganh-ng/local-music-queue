@@ -7,6 +7,7 @@ import type {
   PersonId,
   RoomId,
 } from "../domain/ids.ts";
+import type { PlayerName } from "../domain/player-name.ts";
 import type { RoomSnapshot } from "../domain/room.ts";
 import type { RoomEvent } from "../domain/room-event.ts";
 import type { FoundVideo, VideoId } from "../domain/song.ts";
@@ -33,6 +34,8 @@ export type ResultSet = {
 export type RoomRecord = {
   readonly room: RoomSnapshot;
   readonly pairing: PairingId; // fixed for the room's life: a changed pairing ends the room
+  // What the Registry calls the player. Missing in a room saved before names.
+  readonly name?: PlayerName | null;
   readonly player: ConnectionId | null; // null while the speaker is offline
   readonly hasHadPlayer: boolean;
   readonly commandNumber: number;

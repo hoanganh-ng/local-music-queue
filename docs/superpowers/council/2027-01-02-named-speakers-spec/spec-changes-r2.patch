@@ -1,0 +1,223 @@
+diff --git a/docs/ARCHITECTURE.md b/docs/ARCHITECTURE.md
+index 45183ae..c6b0a1f 100644
+--- a/docs/ARCHITECTURE.md
++++ b/docs/ARCHITECTURE.md
+@@ -43,7 +43,7 @@ Dependencies point inward only. **[auto]**
+ | Members | class | Who is here, their role, when last seen | `members.ts` |
+ | AutoQueue | class | Whether auto queue is on or resting, which pick was asked for, and which seeds were tried for it | `auto-queue.ts` |
+ | Room | class | One group and one speaker; owns all of the above | `room.ts` |
+-| Pairings | class | Pairing codes, and which player belongs to whom | `pairings.ts` |
++| Pairings | class | Pairing codes, which players belong to whom, and their names | `pairings.ts` |
+ | OpenRooms | class | Open rooms and codes: 20 in total, one per owner | `open-rooms.ts` |
+ | AttemptLimit | class | Counting recent wrong codes, without knowing whose they are | `attempt-limit.ts` |
+ | Registry | class | Owns pairings, open rooms and wrong-code limits, and keeps them consistent | `registry.ts` |
+diff --git a/docs/GLOSSARY.md b/docs/GLOSSARY.md
+index f206883..961b890 100644
+--- a/docs/GLOSSARY.md
++++ b/docs/GLOSSARY.md
+@@ -13,6 +13,7 @@ Use these names everywhere: code, messages, docs.
+ | Play | One attempt to play one song |
+ | Auto pick | A song chosen by the app |
+ | Skip vote | One timed Skip or Keep vote on one play |
+-| Player | The program on the owner's Linux machine |
++| Player | The program on the owner's Linux machine. Pages call it the speaker |
+ | Pairing | Tying a player to an owner's account |
++| Name | The owner's word for where a player stands, such as "IT". Its rooms show it |
+ | Registry | Tracks players, open rooms and codes |
+diff --git a/docs/superpowers/specs/2026-12-28-shared-speaker-room-design.md b/docs/superpowers/specs/2026-12-28-shared-speaker-room-design.md
+index a41007c..da6b4e6 100644
+--- a/docs/superpowers/specs/2026-12-28-shared-speaker-room-design.md
++++ b/docs/superpowers/specs/2026-12-28-shared-speaker-room-design.md
+@@ -84,7 +84,7 @@ Big screen   ──┘                              │           ^
+ ```
+ 
+ - **Room** is the single authority for members, queue, votes, activity log and settings.
+-- **Registry** is the single authority for what exists outside any one room: which player belongs to which account, which rooms are open, and which code leads to which room. It is one more Durable Object inside the same cloud application, not a separate deployment. It knows nothing about songs, members or votes, and an open room keeps playing without consulting it. **(call)**
++- **Registry** is the single authority for what exists outside any one room: which players belong to which account and what they are called, which rooms are open, and which code leads to which room. It is one more Durable Object inside the same cloud application, not a separate deployment. It knows nothing about songs, members or votes, and an open room keeps playing without consulting it. **(call)**
+ - **Player** is the authority only for what is physically sounding: started, position, paused, ended, failed. It holds no queue rules.
+ - **Web pages** show room state and send requests. They hold no rules.
+ 
+@@ -104,15 +104,26 @@ Big screen   ──┘                              │           ^
+ 3. A pairing code works once and expires after 10 minutes. A player that is still unpaired then shows a new one. **(call)**
+ 4. Pairing codes are random and long enough that guessing is impractical within those 10 minutes. Only a signed-in person can enter one, and failed attempts are rate limited. **(call)**
+ 
+-An account can have one paired player in the first version; pairing a new one replaces the old, after confirmation. **(call)**
++An account can have several paired players, up to 10 **(call)**, for example one at the office and one at home. Each stays paired until its owner unpairs it, so changing place needs no new pairing. Pairing another one ends nothing. Decided by the Product Owner on 2027-01-02.
+ 
+-The owner can also unpair the player. Replacing or unpairing ends the owner's open room, if there is one, and the confirmation says so. The old player's credentials stop working at once, and it goes back to showing a pairing code. **(call)**
++**Each player can have a name** that says where it stands, such as "IT" or "Living room". Its rooms show that name to everyone in them.
++
++- Only the owner gives and changes it, at any time, also while its room is open. A player that moves to another place only needs another name.
++- It is one line of up to 40 characters. It may be left out, and two players may have the same name. **(call)**
++- It is a label. People still join with the room's code or link, and someone who has not joined does not see the name. **(call)**
++
++The owner can unpair a player, after confirmation. That ends its open room, if it has one, and the confirmation says so. Its name is forgotten, its credentials stop working at once, and it goes back to showing a pairing code. Whoever pairs it next gives it a name of their own. **(call)**
+ 
+ ### 7.3 Starting, joining and ending a room
+ 
+-- The player stays connected while idle. The owner taps **Start room** on the site and the player joins it. This lets a headless machine stay on permanently without a room being open permanently. **(call)**
++- The player stays connected while idle. The owner chooses a player on the site and starts it, and that player joins the new room. This lets a headless machine stay on permanently without a room being open permanently. **(call)**
+ - A player that starts up or reconnects asks the Registry where to go: to its open room if there is one, otherwise it waits there. It uses one of the two connections at a time. **(call)**
+-- One open room per owner. Tapping Start room when one is already open leads to that room. **(call)**
++- One open room per owner, so only one of their players is given songs at a time. Starting the player whose room is already open leads to that room. **(call)**
++- Starting another player ends the open room first, after confirmation. Both stay paired and keep their names. **(call)**
++  - On confirmation the room is checked again: it must still be the one the owner was asked about, and the chosen player must be connected. Otherwise nothing ends.
++  - Once the first room has ended it stays ended. If the new one then cannot start, the owner is told both and can start again.
++  - A player that was offline when its room ended may finish its current song, as in any ended room.
++- Every room starts empty and with a new code, also on the same player.
+ - At most 20 rooms are open at once across the service. Beyond that, Start room explains that the service is full.
+ - There is no waiting list for a full service; the owner tries again later, and it works as soon as another room has ended. **(call)**
+ - If the player is offline, Start room says so and does not create a room. If the player drops out just as the room opens, the room is treated like any other with its speaker offline.
+@@ -135,6 +146,7 @@ The owner can also unpair the player. Replacing or unpairing ends the owner's op
+ | Start a skip vote, vote | Yes | No, the owner can skip directly |
+ | Reorder, pause, resume, volume | No | Yes |
+ | Turn auto queue on or off | No | Yes |
++| Name the player | No | Yes |
+ | End room | No | Yes |
+ 
+ The room enforces these. Hiding a button is not enforcement.
+@@ -232,7 +244,7 @@ There is one deciding moment: when the room tells the player to play a song. **(
+ 
+ ## 8. Screens
+ 
+-- **Home:** sign in, enter a room code, start a room, pair a player.
++- **Home:** sign in, enter a room code, pair and name players, start a room on one of them.
+ - **Room (laptop first, phones fully supported):** current song, next songs with who added each, search and add, skip vote, activity log. The owner sees extra controls on the same page.
+ - **Big screen:** for a TV or laptop. QR and code, current song, next few songs, active vote with countdown, and whether the music is paused or the speaker is offline. Read-only.
+ 
+@@ -318,7 +330,7 @@ Model assumptions: 4-minute songs; each guest opens the page every 10 minutes in
+ 
+ - Room rules: thorough automated tests, especially vote arithmetic, the 5-song limit, ordering, auto picks giving way, the move from waiting to playing, and pausing and resuming after failures.
+ - Room: tests against Cloudflare's local runtime, including reconnects, unloading, and duplicate or late messages.
+-- Registry: tests that two owners cannot take the last place, that a failed start or an ended room frees its place and code, that a room can be started once a place is free, that a replaced or unpaired player is shut out, and that pairing and join attempts are limited.
++- Registry: tests that two owners cannot take the last place, that a failed start or an ended room frees its place and code, that a room can be started once a place is free, that an unpaired player is shut out, that one owner's players never end up in each other's room, and that pairing and join attempts are limited.
+ - Usage, automated: a simulation of the party in section 9 that fails when it exceeds the budget for either kind of request or for stored rows read or written. It also checks that the Room and the Registry can sleep between events. It does not prove running time.
+ - Usage, measured: the same party run at real speed on the real Cloudflare account, with scripted guests and a stand-in player, comparing all five budget lines, including running time, with what Cloudflare reports. Idle players are measured the same way. **(call)**
+ - Player: tests with stand-ins for `yt-dlp` and the browser.
+diff --git a/docs/superpowers/specs/2026-12-29-use-cases-and-ports.md b/docs/superpowers/specs/2026-12-29-use-cases-and-ports.md
+index c1262da..a40e82e 100644
+--- a/docs/superpowers/specs/2026-12-29-use-cases-and-ports.md
++++ b/docs/superpowers/specs/2026-12-29-use-cases-and-ports.md
+@@ -47,7 +47,8 @@ Implement in packages/core/src/usecases with external boundaries in packages/cor
+ |---|---|---|
+ | Start | Registry, as a reserved room not yet usable | Reserve, create the room, make it usable. On failure release the reservation. On wake-up make it usable if the room exists, otherwise release it. If the reservation is gone when the room has been created, end that room. |
+ | Owner end, expiry | Room, as closing | Save closing with a wake-up, refuse all further actions, tell the player to stop, release the place and code by room ID, and only then delete the room's data and wake-up. |
+-| Replace, unpair | Nobody needs to | Check the confirmation, end the room as above, and only after the room has stopped accepting its player change the pairing in one Registry save. That save checks again that the pairing is the confirmed one and that the owner has no open room. If interrupted in between, the room has ended, the old pairing is still valid, and the owner asks again. |
++| Unpair | Nobody needs to | Check the confirmation, end that player's room as above, if it has one, and only after the room has stopped accepting its player remove the pairing in one Registry save. That save checks again that the pairing is the confirmed one and that this player has no open room. If interrupted in between, the room has ended, the old pairing is still valid, and the owner asks again. |
++| Start another of the owner's players | Registry, once it is a start | Check the confirmation and that the chosen player is there, end the confirmed room as above, then start as above. No pairing changes. If interrupted in between, the first room has ended and the owner starts again. |
+ 
+ Every step is safe to repeat and names the room by ID, so finishing old work cannot touch a newer room. Finishing never waits for someone to visit.
+ 
+@@ -63,12 +64,12 @@ Design 7.1–7.3 and 9. Establish the shared execution path of section 3 first,
+ 
+ - **A1** Issue a code for an unpaired player. Use domain code generation and limits. Retry collisions with fresh randomness, fail cleanly on exhaustion. Renew expired offers and invalidate the old code.
+ - **A2** Claim an active code once for a signed-in owner. On a wrong code record the failed attempt separately and save it. Use the same procedure for B2 with its own counter. Use a stable opaque attempt key supplied by the trusted boundary. Never store guest account IDs in the Registry.
+-- **A3, A4** Require confirmation identifying the current pairing ID and affected room before replacement or unpairing. Recheck on confirmation. End its room through B6, then revoke the old pairing and return the former player to pairing, in the order given in section 3. From the moment the pairing changes, nothing the former player sends is accepted anywhere. Replaying an old confirmation must spare a later pairing.
++- **A3, A4** Pairing another player adds it and replaces nothing. Require confirmation identifying the pairing ID and its open room, if it has one, before unpairing. Recheck on confirmation. End that room through B6, never the room of another of the owner's players, then revoke this pairing and return the former player to pairing, in the order given in section 3. From the moment the pairing is gone, nothing the former player sends is accepted anywhere. Replaying an old confirmation must spare a later pairing and a later room.
+ - **A5** Route startup or reconnect through Registry.whereToGo. An unpaired player gets setup, an idle one waits, and a bound one connects to its room. Only the player's current connection may report. A stale disconnect cannot evict its successor.
+-- **B1, H4** Return an existing room on repeated start. For a new one check player availability and capacity, reserve a unique code and place, initialize the room and admit its owner. Publish a usable room only after initialization succeeds, then tell the waiting player to go to it; a player that misses this learns it from A5. The room opens with its speaker offline and plays nothing until the player has connected to it, so no song is commanded to a player that is not there yet. This first connection is not logged as a return. A player that never arrives is an ordinary offline speaker. If initialization fails, release the reservation by room ID and permit retry. Reconcile uncertain completion by ID before removing anything.
++- **B1, H4** Return an existing room on repeated start of the same player. To start another of the owner's players, first end the open room, which the confirmation must name, and keep both pairings. For a new one check player availability and capacity, reserve a unique code and place, initialize the room and admit its owner. Publish a usable room only after initialization succeeds, then tell the waiting player to go to it; a player that misses this learns it from A5. The room opens with its speaker offline and plays nothing until the player has connected to it, so no song is commanded to a player that is not there yet. This first connection is not logged as a return. A player that never arrives is an ordinary offline speaker. If initialization fails, release the reservation by room ID and permit retry. Reconcile uncertain completion by ID before removing anything.
+ - **B6, H3** On owner end or expiry, follow the closing order in section 3: invalidate access, tell a connected player to stop and wait, release the code and place, then remove room data including pending work, log and alarms. Preserve pairing on ordinary end. An offline player receives no next song and drops the old room on return. Cleanup must be safe to repeat.
+ 
+-**Prove** that expired, reused and blocked codes fail, two owners competing for the last place produce one winner, and a repeated start by one owner returns one room. Start a room with a player already waiting and see it move there without a restart. Before it arrives search is refused and nothing plays; afterwards an ordinary search and add plays. Stop the process after each single step of start, end, replace and unpair, and send reports from the former player at each of those points. Restore from saved state, fire only the saved wake-ups, and verify no leaked place, stale access or deletion of a newer room.
++**Prove** that expired, reused and blocked codes fail, two owners competing for the last place produce one winner, and a repeated start by one owner returns one room. Start a room with a player already waiting and see it move there without a restart. Before it arrives search is refused and nothing plays; afterwards an ordinary search and add plays. Stop the process after each single step of start, switching players, end and unpair, and send reports from the former player at each of those points. Restore from saved state, fire only the saved wake-ups, and verify no leaked place, stale access or deletion of a newer room.
+ 
+ ### Slice 2. Join, restore and observe a room
+ 
+diff --git a/docs/superpowers/specs/2026-12-31-page-design.md b/docs/superpowers/specs/2026-12-31-page-design.md
+index 82809ff..0eb3d02 100644
+--- a/docs/superpowers/specs/2026-12-31-page-design.md
++++ b/docs/superpowers/specs/2026-12-31-page-design.md
+@@ -126,19 +126,17 @@ Two panels: joining on the left, the speaker on the right. On phones, joining co
+ | Signed out | Room code field | "Have a speaker?" and **Continue with Google** |
+ | This browser remembers a room | Adds **Back to your last room** with its code; the field says "Another room's code" | |
+ | Signed in, no speaker | | Three steps and the pairing code field |
+-| Speaker ready | | **Start room** |
+-| Speaker offline | | What to check, **Start room** switched off, **Check again** |
+-| Own room open | Leaves out "Back" if it is the same room | Room code and **Open your room** |
+-| Service full | | A note under **Start room** |
++| One speaker or more | | A card for each, see group 6 in section 7 |
++| Own room open | Leaves out "Back" if it is the same room | **Open** on its card |
++| Service full | | A note under the cards |
+ 
+ - A room code can be typed before signing in. The person then signs in and lands in the room.
+ - **A refused code brings the person back to Home**, with the code still in the field and the reason under it. This also covers an invite link to a room that has ended, and too many wrong codes. Today it opens a separate page. **(call)** A connection problem is not a refused code: it keeps its own message and **Try again**.
+ - "Last room" is the one this browser opened most recently. It is forgotten when it turns out to have ended, and all are forgotten on signing out, as today.
+ - Opening an invite link while signed out shows one panel: "Join room K7PX4M", **Continue with Google**, and one line saying that name and picture are kept and email is not.
+ - In a chat app's built-in browser, that panel instead asks the person to open the link in their normal browser, with **Copy link**. The room design already asks for this (7.1). It is in part 1 because links are shared in chat and it needs only the page. Home does the same in place of its Google button. The page looks for the general signs of a built-in browser as well as the names of common chat apps. If it cannot tell, it shows the normal sign-in. **(call)**
+-- **Use another speaker** and **Unpair** come in part 2.
+ 
+-**Home needs more from the cloud.** The answer about the person's speaker must also say whether a player that is waiting is connected, and the code of the open room. While a room is open, Home says nothing about the speaker being online; the Room page does.
++**Home needs more from the cloud.** The answer about the person's speaker must also say whether a player that is waiting is connected, and the code of the open room. Home says nothing about the speaker of an open room being online; the Room page does.
+ 
+ Home asks again when the person returns to the tab and when they press **Check again**. It does not keep asking on a timer, which would use up the free allowance all day. **(call)** The mockup was changed to match.
+ 
+@@ -188,7 +186,8 @@ The room rules for all of these exist. What is missing is their messages, their
+ | 2. Playback and votes | Skip vote, direct skip, pause, resume, volume |
+ | 3. Music without people | Auto queue and its switch |
+ | 4. New layout and activity | The Room page arranged again, and the activity chat |
+-| 5. Owner and invite | QR code in **Invite**, use another speaker, unpair |
++| 5. Owner and invite | QR code in **Invite**, unpair |
++| 6. Names and several speakers | A name for each speaker, and choosing which one plays |
+ 
+ **1. Finding and arranging**
+ - The adding field takes words or a link, with the hint "Search or paste a link" and the button **Search**. Up to 10 results. The panel stays open after **Add**, so several can be added.
+@@ -221,13 +220,13 @@ Asked for and approved by the Product Owner on 2027-01-01. It replaces the arran
+ 
+ *Laptop*
+ - **A dock on the left edge** holds the logo, which leads to Home, **Invite**, and at the bottom, apart from it, the owner's **End room**. Closed, it shows the note and the icons. It opens under the mouse or with the keyboard's focus, and then shows the whole logo and the words. It opens over the page, so nothing moves. Without a mouse it stays closed: pressing an icon opens a dialog that explains itself.
+-- **The room** stands at the top of the song's side, in the middle, whether or not a song plays: "Room K7PX4M". Later a room's own name takes the place of the code; that needs the room design first.
++- **The room** stands at the top of the song's side, in the middle, whether or not a song plays: its name, such as "IT". Without a name it says "Room K7PX4M".
+ - **The adding field** is at the top of the right side, above the tabs, because adding is possible from both. It is exactly as wide as what is below it, and the results open under it.
+ - **Two tabs, Queue and Activity.** A record with the song's picture lies on the open tab and rolls to the other one when it is chosen. It turns while music plays and rests when it does not. Activity has a dot when someone else did something new. **(call)**
+ - The page fills the window and does not scroll as a whole. Only the open tab scrolls.
+ 
+ *Phone*
+-- **Header:** the logo on the left, the room code in the middle, and a button with three dots on the right. It opens a menu with **Invite people** and, for the owner, **End room**.
++- **Header:** the logo on the left, the room's name or code in the middle, and a button with three dots on the right. It opens a menu with **Invite people** and, for the owner, **End room**.
+ - **The adding field stays at the bottom**, above the phone's own bar. Results open upwards from it. A running vote stands just above it.
+ - **The song:** large picture, title, progress, controls.
+ - The queue follows the song. Activity waits behind the right edge.
+@@ -244,9 +243,7 @@ Asked for and approved by the Product Owner on 2027-01-01. It replaces the arran
+ - Activity is never read out by itself. It would interrupt at every song. **(call)**
+ 
+ **5. Owner and invite**
+-- Using another speaker and unpairing both ask first, and say that the open room ends.
+-- Both are built before the QR code and before the player's installer, so that a new machine can take over. Decided by the Product Owner on 2027-01-01.
+-- After **Continue**, the old speaker and the room stay until the new pairing code is right. **Keep the speaker I have** goes back. **(call)**
++- Unpairing asks first, and says that the room on that speaker ends, if it has one.
+ - The QR code holds the invite link.
+ - It stands in the **Invite** window, for the owner and for guests, above the room code. The window says "Scan this, or share the link. Nothing to install."
+ - **It looks like Mueue.** Asked for and chosen by the Product Owner on 2027-01-02 from four drawings: neighbouring squares flow together into rounded shapes, the three corner marks are rounded, and a disc with the note stands in the middle. All of it is in a dark version of the song's colour, on a white field in the light and the dark look, because some phones do not read a light code on a dark field. It carries enough spare information to be read although the disc covers its middle.
+@@ -255,6 +252,20 @@ Asked for and approved by the Product Owner on 2027-01-01. It replaces the arran
+ - Screen readers hear "QR code with the invite link". The code and **Copy link** stay for everyone who cannot scan.
+ - With the speaker offline, the owner's warning says when the room ends: "Check that its computer is on and connected. The room ends at 18:40 if it stays away." This replaces "if it stays away too long". Guests do not see the time, because they can do nothing about it. **(call)**
+ 
++**6. Names and several speakers**
++
++Asked for by the Product Owner on 2027-01-02. The Home mockup shows every state.
++
++- **Every speaker has a card:** its name, what it is doing, one button, and three dots with **Rename** and **Unpair**. With one speaker it is the same card. **(call)**
++- A card says "Ready", "Room open", "Not connected" or "Looking for it…". Its button is **Start**, or **Open** while its room is open. A speaker that is not connected has **Start** switched off, and the line above the cards says what to check, with **Check again**.
++- While one room is open, its **Open** is the strong button and the other cards have a quieter **Start**. That one asks first: "Start Living room? This ends the room at IT, with its waiting songs." If the new room then cannot start, a line under the cards says "The room at IT has ended, but Living room could not start. Try again."
++- **Right after pairing, one window asks for the name.** **Not now** leaves it out. The card of a speaker without a name says "Speaker", and "Room K7PX4M" in place of "Room open". With two or more of them they are "Speaker 1", "Speaker 2" and so on, in the order they were paired, on Home and in its questions only. **(call)**
++- **Add a speaker** shows the three steps and the pairing code field. **Cancel** goes back to the cards. Nothing ends.
++- In the room, the owner has a small pencil beside the name on a laptop, and **Rename** in the phone's menu. Everyone sees a new name at once.
++- **Back to your last room** on Home keeps the code. Home would show a name before it is known who is looking. **(call)**
++- **Invite** says "Invite people to IT", and keeps the code, the QR code and the link.
++- A name too long for its place ends in "…" in the room, and takes more lines on a card. **(call)**
++
+ **The room must also tell pages** how many skip votes are needed, the result and totals of the last vote on this play, when the room closes if the speaker stays away, and whether auto queue is resting. Pages never work these out.
+ 
+ Work on the player without a screen, such as resuming mid-song and restarting a crashed browser, stays in the build order of the room design and is not part of this document.
+@@ -307,6 +318,10 @@ Added on 2026-12-31, with the plan for the first group of part 2:
+ 
+ 3. **Room design, section 7.5:** a search leaves out what cannot be added, and has a longest text.
+ 
++Added on 2027-01-02, with the plan for group 6 of part 2:
++
++4. **Room design, sections 7.2 to 7.4:** several paired players for one account, and a name for each.
++
+ ## 11. Left to the builder
+ 
+ File layout, component names, how style sheets are split, message shapes, how the QR code is made, and small wording changes that keep the meaning, within `docs/CONVENTIONS.md` and `docs/ARCHITECTURE.md`. A new runtime dependency needs a reason in its pull request.

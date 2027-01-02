@@ -39,16 +39,42 @@
 .now > .room-name {
   z-index: 1;
   position: absolute;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--gap-4);
   top: 16px;
   right: 0;
   left: 0;
   max-width: none;
   margin: 0;
-  text-align: center;
+  padding-inline: var(--gap-16);
+}
+
+/* The pencil is higher than the words, and as much room before them keeps them in the middle. */
+.now > .room-name.has-pencil {
+  top: 8px;
+}
+
+.room-name.has-pencil::before {
+  flex: none;
+  width: 44px;
+  content: "";
+}
+
+.room-name .btn {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  color: var(--on-side-soft);
+}
+
+.room-name .icon {
+  width: 18px;
+  height: 18px;
 }
 
 .room-name small {
-  margin-right: var(--gap-4);
   color: var(--on-side-soft);
   font-size: 15px;
   font-weight: 600;
@@ -60,6 +86,15 @@
   line-height: 28px;
   font-weight: 800;
   letter-spacing: 0.08em;
+}
+
+/* A name is no code: no wide spacing, and it ends in "…" before the edge or the pencil. */
+.room-name .named {
+  min-width: 0;
+  overflow: hidden;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .haze-clip {
@@ -222,6 +257,10 @@
 
   .now > .room-name {
     top: 12px;
+  }
+
+  .now > .room-name.has-pencil {
+    top: 4px;
   }
 
   .now .what {

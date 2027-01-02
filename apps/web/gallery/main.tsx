@@ -58,9 +58,14 @@ function openRoom(shown: Scene, events: SocketEvents) {
 }
 
 function environmentFor(shown: Scene): Environment {
+  let hasChanged = false;
   return {
     fetch: async (path, init) => {
-      const [status, body] = shown.cloud[`${init?.method ?? "GET"} ${path}`] ?? [404];
+      const method = init?.method ?? "GET";
+      if (method !== "GET") hasChanged = true;
+      const request = `${method} ${path}`;
+      const [status, body] = (hasChanged ? shown.onceChanged?.[request] : undefined) ??
+        shown.cloud[request] ?? [404];
       return new Response(body === undefined ? null : JSON.stringify(body), { status });
     },
     openSocket: (_room, _deliberate, events) => openRoom(shown, events),
@@ -92,8 +97,9 @@ function environmentFor(shown: Scene): Environment {
 function act(shown: Scene, presses: readonly string[], tries = 50): void {
   const [press, ...rest] = presses;
   if (press === undefined) return;
-  const button = [...document.querySelectorAll("button")].find(
-    (each) => (each.title || each.textContent || each.ariaLabel) === press,
+  const inside = document.querySelector("dialog[open]") ?? document;
+  const button = [...inside.querySelectorAll("button")].find((each) =>
+    [each.title || each.textContent, each.ariaLabel].includes(press),
   );
   if (button === undefined || button.disabled) {
     if (tries > 0) window.setTimeout(() => act(shown, presses, tries - 1), 40);

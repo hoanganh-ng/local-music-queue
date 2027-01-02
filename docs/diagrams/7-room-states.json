@@ -104,7 +104,7 @@
       "from": "reserved",
       "to": "offline",
       "label": "room created",
-      "detail": "The Registry publishes the room after seeing that it is live.",
+      "detail": "The Registry sees that the room is live, tells it its player's name, then publishes it.",
       "citations": [
         {
           "path": "packages/core/src/usecases/settle-start.ts",
@@ -135,7 +135,7 @@
       "from": "offline",
       "to": "online",
       "label": "speaker connects",
-      "detail": "Only the player paired with the owner is accepted.",
+      "detail": "Only the player that the room was started on is accepted.",
       "citations": [
         {
           "path": "packages/core/src/usecases/connect-player.ts",
@@ -161,7 +161,7 @@
       "from": "online",
       "to": "closing",
       "label": "owner ends it or 3 days idle",
-      "detail": "Also when the owner replaces or unpairs the player.",
+      "detail": "Also when the owner starts another player, or unpairs this one.",
       "citations": [
         {
           "path": "packages/core/src/usecases/end-room.ts",
@@ -182,7 +182,7 @@
       "from": "offline",
       "to": "closing",
       "label": "same, or 3 days no speaker",
-      "detail": "The owner ends it, 3 days pass without activity, the pairing ends, or the speaker stays away for 3 days.",
+      "detail": "The owner ends it, 3 days pass without activity, the owner starts another player or unpairs this one, or the speaker stays away for 3 days.",
       "citations": [
         {
           "path": "packages/core/src/domain/room-schedule.ts",
@@ -220,8 +220,8 @@
       "dot": "amber",
       "title": "When the speaker changes",
       "items": [
-        "The open room ends first, then the pairing changes.",
-        "A wrong pairing code ends nothing."
+        "Starting another speaker ends the open room first. Both stay paired.",
+        "Nothing ends while the chosen speaker is offline."
       ]
     }
   ]

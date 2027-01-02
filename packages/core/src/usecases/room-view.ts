@@ -1,11 +1,12 @@
 import { type AfterQueue, afterQueue } from "../domain/after-queue.ts";
 import type { Code } from "../domain/code.ts";
-import type { EntryId, EpochMs, PersonId, PlayId } from "../domain/ids.ts";
+import type { EntryId, EpochMs, PairingId, PersonId, PlayId } from "../domain/ids.ts";
 import { MAX_WAITING_PER_PERSON, SONGS_NEXT_ON_SCREEN } from "../domain/limits.ts";
 import type { MembersSnapshot, Role } from "../domain/members.ts";
 import { type Action, actionsOf, mayRemove } from "../domain/permissions.ts";
 import type { PlaySnapshot } from "../domain/play.ts";
 import type { PauseReason } from "../domain/playback.ts";
+import type { PlayerName } from "../domain/player-name.ts";
 import type { QueueEntry } from "../domain/queue.ts";
 import { Room, type RoomSnapshot } from "../domain/room.ts";
 import { endsWithoutSpeakerAt } from "../domain/room-schedule.ts";
@@ -37,6 +38,8 @@ export type VoteView = {
 
 export type RoomView = {
   readonly code: Code;
+  readonly name: PlayerName | null;
+  readonly speaker: PairingId | null; // what renaming names; only the owner is told
   readonly role: Role;
   readonly actions: readonly Action[]; // pages hold no rules
   readonly voteBlocked: "too-few-guests" | "already-kept" | null;
@@ -70,6 +73,8 @@ export function roomView(record: RoomRecord, person: PersonId, now: EpochMs): Ro
   const vote = runningVote(room);
   return {
     code,
+    name: record.name ?? null,
+    speaker: role === "owner" ? record.pairing : null,
     role,
     actions: actionsOf(role),
     voteBlocked: role === "guest" ? voteBlocked(room, person, now) : null,
