@@ -8,6 +8,7 @@ import type { PlaySnapshot } from "../domain/play.ts";
 import type { PauseReason } from "../domain/playback.ts";
 import type { QueueEntry } from "../domain/queue.ts";
 import { Room, type RoomSnapshot } from "../domain/room.ts";
+import { endsWithoutSpeakerAt } from "../domain/room-schedule.ts";
 import { type Choice, SkipVote, type VoteTotals } from "../domain/skip-vote.ts";
 import type { Song } from "../domain/song.ts";
 import { Voting } from "../domain/voting.ts";
@@ -48,6 +49,7 @@ export type RoomView = {
   readonly isAutoQueueOn: boolean;
   readonly afterQueue: AfterQueue;
   readonly isSpeakerOnline: boolean;
+  readonly endsAt: EpochMs | null; // if the speaker stays away
   readonly ownWaiting: { readonly count: number; readonly limit: number };
 };
 
@@ -83,6 +85,7 @@ export function roomView(record: RoomRecord, person: PersonId, now: EpochMs): Ro
     isAutoQueueOn: autoQueue.isEnabled,
     afterQueue: afterQueue(autoQueue, playback),
     isSpeakerOnline: record.player !== null,
+    endsAt: endsWithoutSpeakerAt(room),
     ownWaiting: {
       count: playback.queue.entries.filter((entry) => entry.addedBy === person).length,
       limit: MAX_WAITING_PER_PERSON,

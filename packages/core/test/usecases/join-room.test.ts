@@ -411,6 +411,7 @@ test("a view shows the songs, whose they are and what the reader may remove", as
     isAutoQueueOn: true,
     afterQueue: "similar-songs",
     isSpeakerOnline: true,
+    endsAt: null,
     ownWaiting: { count: 1, limit: 5 },
   });
   const owners = await viewOf(p, owner);

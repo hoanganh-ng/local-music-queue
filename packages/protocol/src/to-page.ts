@@ -60,6 +60,7 @@ const roomView = v.object({
   isAutoQueueOn: v.boolean(),
   afterQueue: v.picklist(["similar-songs", "needs-a-song", "nothing-found", "resting", "stops"]),
   isSpeakerOnline: v.boolean(),
+  endsAt: v.nullable(nonnegativeInteger),
   ownWaiting: v.object({ count: nonnegativeInteger, limit: nonnegativeInteger }),
 });
 

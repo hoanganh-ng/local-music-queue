@@ -271,6 +271,7 @@ test.each([
       isAutoQueueOn: true,
       afterQueue: "similar-songs",
       isSpeakerOnline: false,
+      endsAt: expiresAt,
       ownWaiting: { count: 1, limit: 5 },
     },
   },

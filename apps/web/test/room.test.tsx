@@ -562,12 +562,23 @@ test("one warning at a time: a lost connection, then the speaker, then failures"
 });
 
 test("with the speaker offline, nothing playing shows only its heading", async () => {
-  const { page } = await room({ ...owner, isSpeakerOnline: false });
+  const endsAt = new Date(2027, 0, 2, 18, 40).getTime();
+  const { page } = await room({ ...owner, isSpeakerOnline: false, endsAt });
   expect(heading(page)).toBe("Pick a song");
   expect(page.text()).not.toContain("The speaker is ready.");
-  expect(warning(page)).toContain(
-    "Check that its computer is on and connected. The room ends if it stays away too long.",
-  );
+  expect(warning(page)).toContain("Check that its computer is on and connected. The room ends at");
+});
+
+test("the owner reads when the room ends, a guest does not", async () => {
+  const endsAt = new Date(2027, 0, 2, 18, 40).getTime();
+  const clock = { hour: "numeric", minute: "2-digit" } as const;
+  const time = new Intl.DateTimeFormat(undefined, clock).format(endsAt);
+  const away = { isSpeakerOnline: false, endsAt };
+  const { page: theirs } = await room({ ...owner, ...away });
+  expect(warning(theirs)).toContain(`The room ends at ${time} if it stays away.`);
+  const { page: guests } = await room(away);
+  expect(warning(guests)).toContain("You can add songs again once the speaker is back.");
+  expect(warning(guests)).not.toContain(time);
 });
 
 test("after three failures the owner is told to check the player and resume", async () => {

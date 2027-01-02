@@ -7,6 +7,16 @@ type Deadline = { readonly at: EpochMs } & (
   | { readonly kind: "close-vote" | "fail-start" | "rest-auto-queue" }
 );
 
+/** When the room ends if the speaker stays away. Null while the speaker is there. */
+export function endsWithoutSpeakerAt(state: {
+  lastActivityAt: EpochMs;
+  playerLostAt: EpochMs | null;
+}): EpochMs | null {
+  const { lastActivityAt, playerLostAt } = state;
+  if (playerLostAt === null) return null;
+  return Math.min(playerLostAt + PLAYER_AWAY_MS, lastActivityAt + ROOM_INACTIVE_MS);
+}
+
 export function nextRoomDeadline(state: {
   lastActivityAt: EpochMs;
   playerLostAt: EpochMs | null;

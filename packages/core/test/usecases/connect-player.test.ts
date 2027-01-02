@@ -4,6 +4,7 @@ import { CLEANUP_RETRY_MS } from "../../src/domain/limits.ts";
 import { connectPlayer } from "../../src/usecases/connect-player.ts";
 import { disconnectPlayer } from "../../src/usecases/disconnect-player.ts";
 import { endRoom } from "../../src/usecases/end-room.ts";
+import { roomView } from "../../src/usecases/room-view.ts";
 import { routePlayer } from "../../src/usecases/route-player.ts";
 import { runRoomEvent } from "../../src/usecases/run-room-event.ts";
 import { startRoom } from "../../src/usecases/start-room.ts";
@@ -133,6 +134,24 @@ test("logs a loss and a return once each", async () => {
   await p.connect();
   await p.connect(null, connectionId("player-2"));
   expect(logged(p)).toEqual(["joined", "player-lost", "player-returned"]);
+});
+test("the view says when the room ends while the speaker is away, and forgets it on return", async () => {
+  const p = await party();
+  const w = p.world;
+  const endsAt = () => roomView(w.record(p.room), owner.id, w.now).endsAt;
+  expect(endsAt()).toBeNull();
+  w.now += HOUR;
+  await disconnectPlayer(w.deps, p.player());
+  expect(endsAt()).toBe(w.now + 4 * HOUR);
+  await p.connect();
+  expect(endsAt()).toBeNull();
+
+  // A room whose speaker is missing from its first moment.
+  const unreached = await paired();
+  const started = await startRoom(unreached.deps, owner);
+  if (!started.ok) throw new Error(started.reason);
+  const view = roomView(unreached.record(started.room), owner.id, unreached.now);
+  expect(view.endsAt).toBe(unreached.now + 4 * HOUR);
 });
 test("a speaker coming and going reads nothing from the Registry", async () => {
   const p = await party();
