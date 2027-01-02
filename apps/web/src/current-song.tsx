@@ -9,7 +9,7 @@ import type { RoomConnection } from "./room-connection.ts";
 import { RoomName } from "./room-name.tsx";
 import { KeptLine, SkipVote, VoteNews } from "./skip-vote.tsx";
 import { Sleeves } from "./sleeves.tsx";
-import { SongPicture } from "./song-picture.tsx";
+import { LargeSongPicture } from "./song-picture.tsx";
 import { SongProgress } from "./song-progress.tsx";
 import { useMusicFocus } from "./use-kept-focus.ts";
 
@@ -46,7 +46,7 @@ export function CurrentSong(props: Props) {
           <div class="song-top">
             {/* Its room is what the words and controls leave; the picture keeps its shape. */}
             <div class="pic">
-              <SongPicture videoId={current.song.videoId} size="large" />
+              <LargeSongPicture videoId={current.song.videoId} />
             </div>
             <div class="what">
               {/* Takes the focus when the control that had it is gone. */}
