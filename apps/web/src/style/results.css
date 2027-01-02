@@ -47,7 +47,7 @@
   border: 2px solid var(--edge);
   border-radius: 32px;
   background: var(--raised);
-  box-shadow: 0 24px 70px var(--lift);
+  box-shadow: var(--shadow-menu);
 }
 
 /* A warning above the field takes of the height too. */

@@ -95,7 +95,7 @@
 
 .now .song-picture.is-large {
   background: var(--side-raised);
-  box-shadow: 0 14px 40px var(--lift);
+  box-shadow: var(--shadow-card);
 }
 
 /* In a wide window the picture has what is left, keeping its shape. */
