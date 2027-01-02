@@ -75,7 +75,7 @@ function VoteOffer({ connection, play, isTooFew }: Offer) {
     <>
       <div class="controls is-only">
         <OpeningButton
-          icon="skip-note"
+          icon="skip"
           words="Vote to skip"
           isOff={isAway || isTooFew}
           describedBy={isTooFew ? noteId : undefined}

@@ -58,13 +58,13 @@ function issueLines(latest) {
   return [
     `- Issues: close or update the ones that pull request #${latest.number} finished or changed. Open now: ${numbers.join(", ")}.` +
       (hits.length > 0 ? ` It names ${hits.join(", ")}.` : "") +
-      " GitHub closes an issue by itself only if the pull request says so, as in \"Closes #1\".",
+      " Some may already have been closed by GitHub.",
   ];
 }
 
 function reminder(command) {
   const merged = mergedPullRequests();
-  const named = Number(/\bgh\s+pr\s+merge\s+(\d+)/.exec(command)?.[1]);
+  const named = Number(/\bgh\s+pr\s+merge\b[^\n;&|]*?\s(\d+)\b/.exec(command)?.[1]);
   const latest = merged.find(({ number }) => number === named) ?? merged[0];
   if (!latest) return undefined;
 

@@ -29,6 +29,11 @@ test("every shadow is one of the three heights", () => {
       : css,
   );
   expect(all.flatMap(otherShadows)).toEqual([]);
+  expect(
+    Object.values(sheets)
+      .join("")
+      .match(/--shadow-[a-z]+:/g),
+  ).toHaveLength(heights.length);
   expect(otherShadows("a { text-shadow: 0 1px 2px #000; }")).toHaveLength(1);
   expect(otherShadows("a { --shadow-card: 0 -4px 8px #000; }")).toHaveLength(1);
   expect(otherShadows("a { box-shadow: 0 2px 14px var(--shade); }")).toHaveLength(1);

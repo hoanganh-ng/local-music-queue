@@ -1,8 +1,7 @@
 import { Icon, type IconName } from "./icon.tsx";
-import { SkipNote } from "./skip-note.tsx";
 
 type Props = {
-  icon: IconName | "skip-note";
+  icon: IconName;
   words: string;
   opener?: preact.RefObject<HTMLButtonElement | null>;
   isOff?: boolean;
@@ -27,7 +26,7 @@ export function OpeningButton(props: Props) {
       onClick={onClick}
       onKeyDown={onKeyDown}
     >
-      {icon === "skip-note" ? <SkipNote /> : <Icon name={icon} />}
+      <Icon name={icon} />
       {/* The name says the words already, so the ones to be seen are not read. */}
       <span class="reveal" aria-hidden="true">
         <span>{words}</span>

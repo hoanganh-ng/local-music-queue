@@ -141,51 +141,15 @@ button.side[aria-disabled="true"] {
   font-weight: 700;
 }
 
-.icon.is-skip-note {
-  width: 36px;
-  height: 28px;
-  /* The bar leaves its box when it is pushed. */
-  overflow: visible;
-  fill: currentColor;
-}
-
-.controls .opening .icon.is-skip-note {
-  /* Off the scale: centres the note in the round of 64. */
-  margin-inline: 14px;
-}
-
-/* Reached for, the note draws back and pushes the bar. */
-.opening:is(:hover, :focus-visible):not([aria-disabled="true"]) .pushes {
-  animation: push 0.9s cubic-bezier(0.3, 0, 0.2, 1);
-}
-
-.opening:is(:hover, :focus-visible):not([aria-disabled="true"]) .pushed {
-  animation: give 0.9s;
-}
-
-@keyframes push {
-  30% {
-    transform: translateX(-66px);
-  }
-
-  55% {
-    transform: translateX(50px);
-  }
-}
-
-@keyframes give {
-  48% {
-    transform: none;
-  }
-
-  62% {
-    transform: translateX(48px);
-  }
-}
-
-/* Off, but there to be read by someone who reaches for it. */
+/* Off, but its words are there to be read by someone who reaches for it: it loses its plate, and
+   only the sign is faint. */
 .controls .opening[aria-describedby][aria-disabled="true"] {
-  opacity: 0.75;
+  background: transparent;
+  opacity: 1;
+}
+
+.opening[aria-describedby][aria-disabled="true"] .icon {
+  opacity: 0.6;
 }
 
 /* Its place is always kept, so that nothing moves when it shows. */
@@ -311,11 +275,6 @@ button.side[aria-disabled="true"] {
 
 /* On a phone the vote is a row of its own, between what scrolls and the field. */
 @media (max-width: 860px) {
-  .controls .opening .icon.is-skip-note {
-    /* Off the scale: centres the note in the round of 56. */
-    margin-inline: 10px;
-  }
-
   .now.is-voting .song-top {
     grid-template-columns: 110px minmax(0, 1fr);
     gap: var(--gap-12);

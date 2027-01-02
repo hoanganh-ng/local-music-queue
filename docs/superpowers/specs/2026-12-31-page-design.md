@@ -94,7 +94,7 @@ Rings and outlines are not shadows, and are exempt.
 | The **Skip** and **Keep** votes, answers in dialogs, everything on Home | Icon and words, or words |
 
 - An icon stands alone only if it is widely known, or if pressing it opens something that explains itself. Touch screens have no hover, so nothing may depend on it.
-- **Vote to skip** is the note of the Mueue logo in front of a bar, so that together they make a skip sign. The note pushes the bar when someone reaches for the button. Chosen by the Product Owner on 2027-01-02, in place of a thumb down. It is never the owner's skip icon: that one promises an immediate skip.
+- **Vote to skip** has the usual skip sign, as the owner's **Skip** has. Chosen by the Product Owner on 2027-01-02 in place of a thumb down, after looking at drawings of a hand and of the logo's note. Nobody sees both: a guest has only **Vote to skip**, and the owner only **Skip**.
 - In the vote, the two sides say **Skip** and **Keep** in words, without icons, under the question "Skip this song?". Icons there confused the Product Owner.
 - Auto queue is the sign for "endless", two joined loops, wherever it appears. **(call)**
 - Every icon-only button has a spoken name, and its name as a tooltip unless it opens to show it. When one opens, nothing moves under the mouse.
