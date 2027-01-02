@@ -68,6 +68,7 @@ label{display:block;font-weight:700;margin-bottom:8px}
 .back span{flex:1;min-width:0}
 .back small{display:block;font-size:15px}
 .back .code{font-size:30px;font-weight:800;letter-spacing:.08em;line-height:1.1}
+.back .named{letter-spacing:0}
 .back+form{margin-top:20px}
 .state{display:flex;align-items:center;gap:10px;font-weight:700;margin-bottom:16px}
 .dot{width:14px;height:14px;border-radius:50%;background:oklch(.62 .15 150)}
@@ -108,6 +109,21 @@ dialog form{display:flex;justify-content:flex-end;gap:8px;margin-top:24px;flex-w
 .word .n{width:.556em;height:.555em;vertical-align:-.013em;margin:0 .05em 0 .035em;fill:var(--note,var(--act));stroke:none;overflow:visible}
 .starting{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:28px}
 .starting .btn{margin:0}
+.cards{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:24px}
+.card{position:relative;display:flex;align-items:center;gap:8px;background:var(--bg);border-radius:30px;padding:16px 12px 16px 24px}
+.card .what{flex:1;min-width:0}
+.card b{display:block;font:800 26px/32px "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:-.01em;overflow-wrap:anywhere}
+.card .state{margin:4px 0 0;font-weight:600;font-size:16px;line-height:24px;color:var(--soft)}
+.card .go{min-height:60px;padding:0 28px;font-size:19px}
+.card .go.quiet{background:var(--next)}
+.round{width:48px;padding:0;flex:none}
+.card .menu{position:absolute;z-index:2;right:12px;top:calc(100% - 12px);background:var(--card);border-radius:24px;padding:8px;box-shadow:0 12px 24px #0004;display:grid}
+.card .menu .btn{justify-content:flex-start}
+.add{align-self:flex-start;margin:12px 0 0 -2px;color:var(--soft)}
+dialog label{width:100%;text-align:left}
+dialog input{margin-bottom:12px}
+dialog input{width:100%;height:60px;border:2px solid var(--edge);border-radius:30px;background:#fff;color:#1b1b22;padding:0 24px;font:700 22px "Bricolage Grotesque",system-ui,sans-serif}
+@media(max-width:860px){.card{padding:12px 8px 12px 18px}.card .go{padding:0 20px}}
 </style>
 </head>
 <body>
@@ -129,14 +145,24 @@ const scenes = {
   chat: ["Inside a chat app's browser", "Google refuses sign-in there, so the page says what to do."],
   pair: ["Signed in, no speaker yet", "Only people with a speaker need this side."],
   badpair: ["Wrong pairing code", "Codes last 10 minutes, then the player shows a new one."],
-  ready: ["Speaker ready", "One big button."],
-  open: ["Your room is open", "Start becomes Open, and shows the code."],
-  offline: ["Speaker offline", "Start is off, and the page says what to check."],
+  naming: ["Just paired: name it", "Asked once, right after pairing. Not now leaves it without a name."],
+  one: ["One speaker", "The same card as with several, so nothing moves when a second one comes."],
+  ready: ["Two speakers, nothing playing", "Both stay paired. Start the one where you are."],
+  open: ["Two speakers, one playing", "Open is the big one. Start on the other asks first."],
+  swap: ["Starting the other one", "One speaker plays at a time, so the open room ends. This is said before."],
+  menu: ["The three dots", "Rename and unpair belong to one speaker, so they are on its card."],
+  offline: ["A speaker is away", "Only its own Start is off. The others can be used."],
+  noname: ["A speaker without a name", "It is called New speaker here, and its room shows the code, as today."],
+  add: ["Adding a speaker", "The same steps as the first time. Nothing ends while adding."],
   fullup: ["Service full", "20 rooms are open. Trying again later is all anyone can do."]
 };
 const G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8a10 10 0 01-4.4 6.6v5.5h7.1c4.2-3.8 6.6-9.5 6.6-16.1z"/><path fill="#34A853" d="M24 46c6 0 11-2 14.5-5.4l-7.1-5.5a13.2 13.2 0 01-19.6-6.9H4.5v5.7A22 22 0 0024 46z"/><path fill="#FBBC05" d="M11.8 28.2a13 13 0 010-8.4v-5.7H4.5a22 22 0 000 19.8z"/><path fill="#EA4335" d="M24 10.7c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3A22 22 0 004.5 14.1l7.3 5.7A13 13 0 0124 10.7z"/></svg>';
 const arrow = '<svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 const alert = '<svg class="line" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.4v.01"/></svg>';
+const dots = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+const pencil = '<svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 013 3L8 18.700z"/><path d="M14.500 6l3.500 3.500"/></svg>';
+const unlink = '<svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 14.500l-2 2a3.200 3.200 0 01-4.500-4.500l3-3M14.500 9.500l2-2a3.200 3.200 0 014.500 4.500l-3 3M4 4l16 16"/></svg>';
+const plus = '<svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 const sleeves = '<div class="sleeves" aria-hidden="true"><i></i><i></i><i></i></div>';
 const google = `<button class="btn google" data-go="ready">${G}Continue with Google</button>`;
 const el = id => document.getElementById(id);
@@ -148,25 +174,37 @@ const codeForm = ({ id, label, hint, action, length, wrong, value = "", go }) =>
   ${wrong ? `<p class="error" id="${id}-error" role="alert">${alert}${wrong}</p>` : ""}</form>`;
 
 function joinSide() {
-  const isBack = ["back", "ready", "offline", "fullup"].includes(scene);
-  const back = isBack ? `<button class="back"><span><small>Back to your last room</small><b class="code">K7PX4M</b></span>${arrow}</button>` : "";
+  const isBack = ["back", "ready", "one", "offline", "fullup", "menu", "add"].includes(scene);
+  const back = isBack ? `<button class="back"><span><small>Back to your last room</small><b class="code named">IT</b></span>${arrow}</button>` : "";
   return `<section class="join">${sleeves}<h1>${isBack ? "Welcome back" : "Pick the music together"}</h1>
     <p class="lead">${isBack ? "Go straight back, or join another room." : "Enter the code on the big screen, or ask whoever has the speaker."}</p>${back}
     ${codeForm({ id: "room", label: isBack ? "Another room's code" : "Room code", hint: "ABC234", action: "Join", length: 6, go: "link", value: scene === "wrong" ? "K7PX4N" : "", wrong: scene === "wrong" ? "No open room has this code. Check it and try again." : "" })}</section>`;
 }
 function speakerSide() {
   const state = (text, isOff) => `<p class="state"><span class="dot ${isOff ? "off" : ""}"></span>${text}</p>`;
-  const links = '<div class="links"><button class="btn" data-ask="replace">Use another speaker</button><button class="btn" data-ask="unpair">Unpair</button></div>';
+
   if (["out", "back", "wrong"].includes(scene)) return `<h2>Have a speaker?</h2><p class="lead">Start a room for the people around you. You need a Linux computer connected to the speaker.</p>${google}`;
   if (scene === "pair" || scene === "badpair") return `<h2>Connect your speaker</h2><ol><li><p>Install the player on the Linux computer beside your speaker.</p></li><li><p>Start it. It shows a pairing code.</p></li><li><p>Enter that code here.</p></li></ol>
-    ${codeForm({ id: "pairing", label: "Pairing code", hint: "ABCD2345", action: "Pair", length: 8, go: "ready", value: scene === "badpair" ? "H4TR9WQ3" : "", wrong: scene === "badpair" ? "That code is not right. Use the newest one the player shows." : "" })}`;
-  if (scene === "open") return `${state("Your room is open")}<h2>Room K7PX4M</h2><p class="lead">Add songs, pause, or end the room from its page.</p><button class="btn main huge">Open your room${arrow}</button>${links}`;
-  if (scene === "offline") return `${state("Speaker offline", true)}<h2>Your speaker is not connected</h2><p class="lead">Check that its computer is on, online, and running the player.</p><div class="starting"><button class="btn main huge" disabled>Start room</button><button class="btn">Check again</button></div>${links}`;
-  if (scene === "fullup") return `${state("Speaker ready")}<h2>Start a room</h2><p class="lead">People around you join with a code and add songs.</p><button class="btn main huge">Start room</button><div class="notice" role="alert">${alert}<span>Every room is in use. Try again later, once another room has ended.</span></div>`;
-  return `${state("Speaker ready")}<h2>Start a room</h2><p class="lead">People around you join with a code and add songs.</p><button class="btn main huge" data-go="open">Start room</button>${links}`;
+    ${codeForm({ id: "pairing", label: "Pairing code", hint: "ABCD2345", action: "Pair", length: 8, go: "naming", value: scene === "badpair" ? "H4TR9WQ3" : "", wrong: scene === "badpair" ? "That code is not right. Use the newest one the player shows." : "" })}`;
+  if (scene === "add") return `<h2>Add a speaker</h2><ol><li><p>Install the player on the Linux computer beside that speaker.</p></li><li><p>It shows a pairing code. Later, <b>mueue status</b> shows it again.</p></li><li><p>Enter that code here.</p></li></ol>
+    ${codeForm({ id: "pairing", label: "Pairing code", hint: "ABCD2345", action: "Pair", length: 8, go: "naming" })}<div class="links"><button class="btn" data-go="ready">Cancel</button></div>`;
+  const words = { ready: "Ready", open: "Room open", away: "Not connected" };
+  const card = (name, now, hasOther) => `<div class="card"><div class="what"><b>${name ?? "New speaker"}</b><p class="state"><span class="dot ${now === "away" ? "off" : ""}"></span>${now === "open" && !name ? 'Room K7PX4M' : words[now]}</p></div>
+    ${now === "open" ? `<button class="btn main go">Open${arrow}</button>` : `<button class="btn go ${hasOther ? "quiet" : "main"}" ${now === "away" ? "disabled" : ""} data-start="${name ?? ""}">Start</button>`}
+    <button class="btn round" aria-label="More for ${name ?? "New speaker"}" title="More">${dots}</button>
+    ${scene === "menu" && name === "IT" ? `<div class="menu"><button class="btn" data-ask="name">${pencil}Rename</button><button class="btn" data-ask="unpair">${unlink}Unpair</button></div>` : ""}</div>`;
+  const cards = {
+    naming: [[null, "ready"]], one: [["IT", "ready"]], noname: [[null, "open"]],
+    open: [["IT", "open"], ["Living room", "ready", true]], swap: [["IT", "open"], ["Living room", "ready", true]],
+    offline: [["IT", "away"], ["Living room", "ready"]]
+  }[scene] ?? [["IT", "ready"], ["Living room", "ready"]];
+  return `<h2>Your speaker${cards.length > 1 ? "s" : ""}</h2><p class="lead">${cards.length > 1 ? "One plays at a time." : "Start a room, and people around you add songs."}</p>
+    <div class="cards">${cards.map(each => card(...each)).join("")}</div>
+    ${scene === "fullup" ? `<div class="notice" role="alert">${alert}<span>All rooms are in use right now. Try again later.</span></div>` : ""}
+    <button class="btn add" data-go="add">${plus}Add a speaker</button>`;
 }
 function draw() {
-  const isAlone = scene === "link" || scene === "chat", isIn = ["pair", "badpair", "ready", "open", "offline", "fullup"].includes(scene);
+  const isAlone = scene === "link" || scene === "chat", isIn = ["pair", "badpair", "naming", "one", "ready", "open", "swap", "menu", "offline", "noname", "add", "fullup"].includes(scene);
   el("top").innerHTML = `<span class="brand"><span class="word" role="img" aria-label="Mueue">Mu<svg class="n" viewBox="0 0 556 555" aria-hidden="true"><path d="M166 -2L314 12.8V446H166ZM312 12.6L540 35.4V137.4L312 114.6ZM312 184.6L554 208.8V310.8L312 286.6ZM312 356.6L540 379.4V481.4L312 458.6Z"/><ellipse cx="152" cy="445" rx="152" ry="109" transform="rotate(-16 152 445)"/></svg>ue</span></span>${isIn ? '<span class="who">Signed in as Minh</span><button class="btn">Sign out</button>' : ""}`;
   el("page").classList.toggle("alone", isAlone);
   if (scene === "link") el("page").innerHTML = `<section class="join">${sleeves}<h1>Join room K7PX4M</h1><p class="lead">Sign in, then add songs for everyone to hear.</p>${google}<p class="small">We keep your name and picture so people can see who added a song. We do not keep your email.</p></section>`;
@@ -176,18 +214,25 @@ function draw() {
   el("why").textContent = scenes[scene][1];
 }
 const questions = {
-  replace: ["Use another speaker?", "This ends your open room, if you have one, and disconnects the speaker you use now.", "Continue", "pair"],
-  unpair: ["Unpair this speaker?", "This ends your open room, if you have one. The speaker goes back to showing a pairing code.", "Unpair", "pair"]
+  swap: ["Start Living room?", "This ends the room at IT, with its waiting songs.", "Start Living room", "ready"],
+  unpair: ["Unpair IT?", "This ends its open room, if it has one. The speaker forgets its name and goes back to showing a pairing code.", "Unpair", "one"],
+  name: ["Name this speaker", "Everyone in its room sees the name.", "Save", "ready", "IT"],
+  naming: ["Name this speaker", "Everyone in its room sees the name.", "Save", "one", ""]
 };
-const enter = to => { scene = to; draw(); };
+function ask(which) {
+  const [title, text, action, to, value] = questions[which];
+  const field = value === undefined ? "" : `<label for="name">Where does it stand?</label><input id="name" maxlength="40" placeholder="Living room" autocomplete="off" value="${value}">`;
+  el("box").innerHTML = `<h2>${title}</h2><p>${text}</p><form method="dialog">${field}<button class="btn">${which === "naming" ? "Not now" : "Cancel"}</button><button class="btn main" data-go="${to}">${action}</button></form>`;
+  el("box").showModal();
+}
+const enter = to => { scene = to; el("box").close(); draw(); if (to === "swap" || to === "naming") ask(to); };
 document.addEventListener("click", event => {
-  const go = event.target.closest("button[data-go]"), ask = event.target.closest("[data-ask]"), copy = event.target.closest("[data-copy]");
+  const go = event.target.closest("button[data-go]"), asked = event.target.closest("[data-ask]"), copy = event.target.closest("[data-copy]");
   if (go) enter(go.dataset.go);
   if (copy) copy.textContent = "Link copied";
-  if (!ask) return;
-  const [title, text, action, to] = questions[ask.dataset.ask];
-  el("box").innerHTML = `<h2>${title}</h2><p>${text}</p><form method="dialog"><button class="btn">Cancel</button><button class="btn main" data-go="${to}">${action}</button></form>`;
-  el("box").showModal();
+  const start = event.target.closest("[data-start]");
+  if (start) enter(scene === "open" ? "swap" : "open");
+  if (asked) ask(asked.dataset.ask);
 });
 document.addEventListener("submit", event => {
   if (event.target.method === "dialog") return;

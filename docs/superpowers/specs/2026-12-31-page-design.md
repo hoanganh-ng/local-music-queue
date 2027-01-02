@@ -124,21 +124,19 @@ Two panels: joining on the left, the speaker on the right. On phones, joining co
 | Situation | Joining panel | Speaker panel |
 |---|---|---|
 | Signed out | Room code field | "Have a speaker?" and **Continue with Google** |
-| This browser remembers a room | Adds **Back to your last room** with its code; the field says "Another room's code" | |
+| This browser remembers a room | Adds **Back to your last room** with its name, or its code if it has none; the field says "Another room's code" | |
 | Signed in, no speaker | | Three steps and the pairing code field |
-| Speaker ready | | **Start room** |
-| Speaker offline | | What to check, **Start room** switched off, **Check again** |
-| Own room open | Leaves out "Back" if it is the same room | Room code and **Open your room** |
-| Service full | | A note under **Start room** |
+| One speaker or more | | A card for each, see group 6 in section 7 |
+| Own room open | Leaves out "Back" if it is the same room | **Open** on its card |
+| Service full | | A note under the cards |
 
 - A room code can be typed before signing in. The person then signs in and lands in the room.
 - **A refused code brings the person back to Home**, with the code still in the field and the reason under it. This also covers an invite link to a room that has ended, and too many wrong codes. Today it opens a separate page. **(call)** A connection problem is not a refused code: it keeps its own message and **Try again**.
 - "Last room" is the one this browser opened most recently. It is forgotten when it turns out to have ended, and all are forgotten on signing out, as today.
 - Opening an invite link while signed out shows one panel: "Join room K7PX4M", **Continue with Google**, and one line saying that name and picture are kept and email is not.
 - In a chat app's built-in browser, that panel instead asks the person to open the link in their normal browser, with **Copy link**. The room design already asks for this (7.1). It is in part 1 because links are shared in chat and it needs only the page. Home does the same in place of its Google button. The page looks for the general signs of a built-in browser as well as the names of common chat apps. If it cannot tell, it shows the normal sign-in. **(call)**
-- **Use another speaker** and **Unpair** come in part 2.
 
-**Home needs more from the cloud.** The answer about the person's speaker must also say whether a player that is waiting is connected, and the code of the open room. While a room is open, Home says nothing about the speaker being online; the Room page does.
+**Home needs more from the cloud.** The answer about the person's speaker must also say whether a player that is waiting is connected, and the code of the open room. Home says nothing about the speaker of an open room being online; the Room page does.
 
 Home asks again when the person returns to the tab and when they press **Check again**. It does not keep asking on a timer, which would use up the free allowance all day. **(call)** The mockup was changed to match.
 
@@ -188,7 +186,8 @@ The room rules for all of these exist. What is missing is their messages, their 
 | 2. Playback and votes | Skip vote, direct skip, pause, resume, volume |
 | 3. Music without people | Auto queue and its switch |
 | 4. New layout and activity | The Room page arranged again, and the activity chat |
-| 5. Owner and invite | QR code in **Invite**, use another speaker, unpair |
+| 5. Owner and invite | QR code in **Invite**, unpair |
+| 6. Names and several speakers | A name for each speaker, and choosing which one plays |
 
 **1. Finding and arranging**
 - The adding field takes words or a link, with the hint "Search or paste a link" and the button **Search**. Up to 10 results. The panel stays open after **Add**, so several can be added.
@@ -221,13 +220,13 @@ Asked for and approved by the Product Owner on 2027-01-01. It replaces the arran
 
 *Laptop*
 - **A dock on the left edge** holds the logo, which leads to Home, **Invite**, and at the bottom, apart from it, the owner's **End room**. Closed, it shows the note and the icons. It opens under the mouse or with the keyboard's focus, and then shows the whole logo and the words. It opens over the page, so nothing moves. Without a mouse it stays closed: pressing an icon opens a dialog that explains itself.
-- **The room** stands at the top of the song's side, in the middle, whether or not a song plays: "Room K7PX4M". Later a room's own name takes the place of the code; that needs the room design first.
+- **The room** stands at the top of the song's side, in the middle, whether or not a song plays: its name, such as "IT". Without a name it says "Room K7PX4M".
 - **The adding field** is at the top of the right side, above the tabs, because adding is possible from both. It is exactly as wide as what is below it, and the results open under it.
 - **Two tabs, Queue and Activity.** A record with the song's picture lies on the open tab and rolls to the other one when it is chosen. It turns while music plays and rests when it does not. Activity has a dot when someone else did something new. **(call)**
 - The page fills the window and does not scroll as a whole. Only the open tab scrolls.
 
 *Phone*
-- **Header:** the logo on the left, the room code in the middle, and a button with three dots on the right. It opens a menu with **Invite people** and, for the owner, **End room**.
+- **Header:** the logo on the left, the room's name or code in the middle, and a button with three dots on the right. It opens a menu with **Invite people** and, for the owner, **End room**.
 - **The adding field stays at the bottom**, above the phone's own bar. Results open upwards from it. A running vote stands just above it.
 - **The song:** large picture, title, progress, controls.
 - The queue follows the song. Activity waits behind the right edge.
@@ -244,9 +243,7 @@ Asked for and approved by the Product Owner on 2027-01-01. It replaces the arran
 - Activity is never read out by itself. It would interrupt at every song. **(call)**
 
 **5. Owner and invite**
-- Using another speaker and unpairing both ask first, and say that the open room ends.
-- Both are built before the QR code and before the player's installer, so that a new machine can take over. Decided by the Product Owner on 2027-01-01.
-- After **Continue**, the old speaker and the room stay until the new pairing code is right. **Keep the speaker I have** goes back. **(call)**
+- Unpairing asks first, and says that the open room ends.
 - The QR code holds the invite link.
 - It stands in the **Invite** window, for the owner and for guests, above the room code. The window says "Scan this, or share the link. Nothing to install."
 - **It looks like Mueue.** Asked for and chosen by the Product Owner on 2027-01-02 from four drawings: neighbouring squares flow together into rounded shapes, the three corner marks are rounded, and a disc with the note stands in the middle. All of it is in a dark version of the song's colour, on a white field in the light and the dark look, because some phones do not read a light code on a dark field. It carries enough spare information to be read although the disc covers its middle.
@@ -254,6 +251,19 @@ Asked for and approved by the Product Owner on 2027-01-01. It replaces the arran
 - It is drawn on the page itself. The link is not sent to any other service to make a picture of it.
 - Screen readers hear "QR code with the invite link". The code and **Copy link** stay for everyone who cannot scan.
 - With the speaker offline, the owner's warning says when the room ends: "Check that its computer is on and connected. The room ends at 18:40 if it stays away." This replaces "if it stays away too long". Guests do not see the time, because they can do nothing about it. **(call)**
+
+**6. Names and several speakers**
+
+Asked for by the Product Owner on 2027-01-02. The Home mockup shows every state.
+
+- **Every speaker has a card:** its name, what it is doing, one button, and three dots with **Rename** and **Unpair**. With one speaker it is the same card. **(call)**
+- A card says "Ready", "Room open", "Not connected" or "Looking for it…". Its button is **Start**, or **Open** while its room is open. A speaker that is not connected has **Start** switched off, and the line above the cards says what to check, with **Check again**.
+- While one room is open, its **Open** is the strong button and the other cards have a quieter **Start**. That one asks first: "Start Living room? This ends the room at IT, with its waiting songs."
+- **Right after pairing, one window asks for the name.** **Not now** leaves it out. The card of a speaker without a name says "New speaker", and "Room K7PX4M" in place of "Room open". **(call)**
+- **Add a speaker** shows the three steps and the pairing code field. **Cancel** goes back to the cards. Nothing ends.
+- In the room, the owner has a small pencil beside the name on a laptop, and **Rename** in the phone's menu. Everyone sees a new name at once.
+- **Invite** says "Invite people to IT", and keeps the code, the QR code and the link.
+- A name too long for its place ends in "…" in the room, and takes more lines on a card. **(call)**
 
 **The room must also tell pages** how many skip votes are needed, the result and totals of the last vote on this play, when the room closes if the speaker stays away, and whether auto queue is resting. Pages never work these out.
 
@@ -306,6 +316,10 @@ Approved together with this document and made in the same branch.
 Added on 2026-12-31, with the plan for the first group of part 2:
 
 3. **Room design, section 7.5:** a search leaves out what cannot be added, and has a longest text.
+
+Added on 2027-01-02, with the plan for group 6 of part 2:
+
+4. **Room design, sections 7.2 to 7.4:** several paired players for one account, and a name for each.
 
 ## 11. Left to the builder
 

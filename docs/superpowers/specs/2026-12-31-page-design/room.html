@@ -293,7 +293,9 @@ body{display:flex;flex-direction:column;min-height:0;height:100dvh;overflow:hidd
 .now>*{width:100%}
 .haze{max-height:none}
 .now{padding-top:60px;padding-bottom:36px}
-.now .room-name{position:absolute;z-index:1;top:18px;left:0;right:0;max-width:none;text-align:center;font:800 20px/1.2 "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:.08em;color:#fff}
+.now .room-name{position:absolute;z-index:1;top:18px;left:0;right:0;max-width:none;text-align:center;font:800 20px/1.2 "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:0;color:#fff;display:flex;align-items:center;justify-content:center;gap:4px;height:28px}
+.room-name .btn{color:#f5f2f7;width:44px;min-height:44px;padding:0}
+.room-name .btn svg{width:18px;height:18px}
 .room-name small{font:600 15px/1 "Nunito Sans",system-ui,sans-serif;letter-spacing:0;color:#f5f2f7;margin-right:4px}
 .haze{width:calc(100% + 140px)}
 .cover{max-height:40vh}
@@ -475,8 +477,7 @@ const icons = {
   up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
   sound: '<path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 010 6"/>', alert: '<path d="M12 5v9M12 18.5v.01"/>',
   invite: '<circle cx="10" cy="8" r="3.6"/><path d="M3.5 19.5c.6-3.6 3.2-5.5 6.5-5.5 1.6 0 3 .4 4.1 1.3M18 13.5v6M15 16.5h6"/>', end: '<path d="M12 4v8M7.3 6.8a7.2 7.2 0 109.4 0"/>',
-  against: '<g transform="rotate(180 12 12)"><path d="M7.5 11v9M4 11h3.5L11 4c1.7 0 2.7 1.2 2.4 2.8L12.8 10H18a2 2 0 012 2.4l-1.2 6a2 2 0 01-2 1.6H4z"/></g>',
-  favour: '<path d="M7.5 11v9M4 11h3.5L11 4c1.7 0 2.7 1.2 2.4 2.8L12.8 10H18a2 2 0 012 2.4l-1.2 6a2 2 0 01-2 1.6H4z"/>',
+  pencil: '<path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 013 3L8 18.7z"/><path d="M14.5 6l3.500 3.500"/>',
   add: '<path d="M12 5v14M5 12h14"/>', done: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   dots: '<path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="4"/>', queue: '<path d="M4 7h10M4 12h7M4 17h7"/><path d="M19 7v8.5" /><circle cx="16.8" cy="16.2" r="2.2"/>',
   chat: '<path d="M5 5.5h14a2 2 0 012 2v7a2 2 0 01-2 2h-7.5L7 20.5v-4H5a2 2 0 01-2-2v-7a2 2 0 012-2z"/>',
@@ -533,7 +534,7 @@ function advance() {
   if (state.scene !== "few") state.scene = "playing";
 }
 
-const keptLine = (skip, keep) => `<span class="kept" role="img" aria-label="The room kept this song: ${skip} skip, ${keep} keep.">Kept ${icon("favour")}${keep} ${icon("against")}${skip}</span>`;
+const keptLine = (skip, keep) => `<span class="kept" role="img" aria-label="The room kept this song: ${skip} skip, ${keep} keep.">Kept: ${keep} keep, ${skip} skip</span>`;
 const by = who => who === null ? "picked automatically" : `added by ${who}`;
 const button = (act, label, more = "", look = "") => `<button class="btn ${look}" data-do="${act}" ${more}>${label}</button>`;
 
@@ -543,7 +544,7 @@ const opening = (act, name, words) => `<button class="btn opening" data-do="${ac
 function voteBox() {
   const { skip, keep } = totals(), mine = state.vote.mine, owner = state.role === "owner";
   const side = (name, label, count, share) => {
-    const inside = `<span>${icon(name === "skip" ? "against" : "favour")}${mine === name ? `<i class="mine">${icon("done")}</i>` : ""}</span><b>${count}</b>`, spoken = `aria-label="${label}, ${count} ${count === 1 ? "vote" : "votes"}"`;
+    const inside = `<span>${name === "skip" ? "Skip" : "Keep"}${mine === name ? `<i class="mine">${icon("done")}</i>` : ""}</span><b>${count}</b>`, spoken = `aria-label="${label}, ${count} ${count === 1 ? "vote" : "votes"}"`;
     return owner ? `<div class="side" role="img" ${spoken} style="flex-grow:${share}">${inside}</div>`
       : `<button class="side" style="flex-grow:${share}" data-do="cast:${name}" title="${label}" ${spoken} aria-pressed="${mine === name}">${inside}</button>`;
   };
@@ -567,11 +568,11 @@ function controls() {
   if (state.vote) return voteBox();
   if (state.scene === "few") return `<p class="row">Too few guests to vote. Ask the owner to skip.</p>`;
   if (!state.canVote) return "";
-  return `<div class="transport"><div class="only">${opening("open-vote", "against", "Vote to skip")}</div></div>`;
+  return `<div class="transport"><div class="only">${opening("open-vote", "skip", "Vote to skip")}</div></div>`;
 }
 function drawNow() {
   drawSong();
-  el("now").insertAdjacentHTML("beforeend", `<p class="room-name"><small>Room</small> K7PX4M</p>`);
+  el("now").insertAdjacentHTML("beforeend", `<p class="room-name">${state.role === "owner" ? "<span style=\"width:44px\"></span>" : ""}IT${state.role === "owner" ? button("rename", icon("pencil"), `aria-label="Rename" title="Rename"`, "icon plain") : ""}</p>`);
 }
 function drawSong() {
   const s = state.current, owner = state.role === "owner";
@@ -700,7 +701,7 @@ function drawFrame() {
   if (key === drawnFor) return;
   drawnFor = key;
   el("dock").innerHTML = `${home}${inDock("invite", "invite", "Invite")}<span class="gap"></span>${owner ? inDock("end", "end", "End room") : ""}`;
-  el("phone").innerHTML = `${home}<span class="name">K7PX4M</span>${button("menu", icon("dots"), `aria-label="More" title="More" aria-expanded="${isMenu}"`, "plain icon dots")}${isMenu ? `<div class="menu">${inDock("invite", "invite", "Invite people")}${owner ? inDock("end", "end", "End room") : ""}</div>` : ""}`;
+  el("phone").innerHTML = `${home}<span class="name" style="letter-spacing:0">IT</span>${button("menu", icon("dots"), `aria-label="More" title="More" aria-expanded="${isMenu}"`, "plain icon dots")}${isMenu ? `<div class="menu">${inDock("invite", "invite", "Invite people")}${owner ? inDock("rename", "pencil", "Rename") + inDock("end", "end", "End room") : ""}</div>` : ""}`;
   el("phone").inert = Boolean(state.results);
 }
 const sides = [["queue", "queue", "Queue"], ["activity", "chat", "Activity"]];
@@ -786,7 +787,8 @@ const acts = {
   remove: i => { state.waiting.splice(i, 1); },
   up: i => { state.waiting.splice(i - 1, 0, ...state.waiting.splice(i, 1)); },
   down: i => { state.waiting.splice(Number(i) + 1, 0, ...state.waiting.splice(i, 1)); },
-  invite: () => dialog(`<h2>Invite people</h2><p>Scan this, or share the link. Nothing to install.</p>${fakeQr()}<p class="codebig">K7PX4M</p><form method="dialog" class="row"><button class="btn">Close</button><button class="btn main">Copy link</button></form>`),
+  rename: () => dialog(`<h2>Name this speaker</h2><p>Everyone in its room sees the name.</p><form method="dialog"><label for="name" style="display:block;margin:20px 0 8px;font-weight:700">Where does it stand?</label><input id="name" maxlength="40" value="IT" autocomplete="off" style="width:100%;height:60px;border:2px solid var(--edge);border-radius:30px;background:#fff;color:#1b1b22;padding:0 24px;font:700 22px Bricolage Grotesque,system-ui,sans-serif"><div class="row"><button class="btn">Cancel</button><button class="btn main">Save</button></div></form>`),
+  invite: () => dialog(`<h2>Invite people to IT</h2><p>Scan this, or share the link. Nothing to install.</p>${fakeQr()}<p class="codebig">K7PX4M</p><form method="dialog" class="row"><button class="btn">Close</button><button class="btn main">Copy link</button></form>`),
   end: () => dialog(`<h2>End this room?</h2><p>The music stops and the room is removed for everyone. Waiting songs are lost.</p><form method="dialog" class="row"><button class="btn">Keep the room</button><button class="btn main">End room</button></form>`)
 };
 document.addEventListener("click", event => {

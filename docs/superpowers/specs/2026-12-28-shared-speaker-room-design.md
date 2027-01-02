@@ -84,7 +84,7 @@ Big screen   ──┘                              │           ^
 ```
 
 - **Room** is the single authority for members, queue, votes, activity log and settings.
-- **Registry** is the single authority for what exists outside any one room: which player belongs to which account, which rooms are open, and which code leads to which room. It is one more Durable Object inside the same cloud application, not a separate deployment. It knows nothing about songs, members or votes, and an open room keeps playing without consulting it. **(call)**
+- **Registry** is the single authority for what exists outside any one room: which players belong to which account and what they are called, which rooms are open, and which code leads to which room. It is one more Durable Object inside the same cloud application, not a separate deployment. It knows nothing about songs, members or votes, and an open room keeps playing without consulting it. **(call)**
 - **Player** is the authority only for what is physically sounding: started, position, paused, ended, failed. It holds no queue rules.
 - **Web pages** show room state and send requests. They hold no rules.
 
@@ -104,15 +104,23 @@ Big screen   ──┘                              │           ^
 3. A pairing code works once and expires after 10 minutes. A player that is still unpaired then shows a new one. **(call)**
 4. Pairing codes are random and long enough that guessing is impractical within those 10 minutes. Only a signed-in person can enter one, and failed attempts are rate limited. **(call)**
 
-An account can have one paired player in the first version; pairing a new one replaces the old, after confirmation. **(call)**
+An account can have several paired players, up to 10 **(call)**, for example one at the office and one at home. Each stays paired until its owner unpairs it, so changing place needs no new pairing. Pairing another one ends nothing. Decided by the Product Owner on 2027-01-02.
 
-The owner can also unpair the player. Replacing or unpairing ends the owner's open room, if there is one, and the confirmation says so. The old player's credentials stop working at once, and it goes back to showing a pairing code. **(call)**
+**Each player can have a name** that says where it stands, such as "IT" or "Living room". Its rooms show that name to everyone in them.
+
+- Only the owner gives and changes it, at any time, also while its room is open. A player that moves to another place only needs another name.
+- It is one line of up to 40 characters. It may be left out, and two players may have the same name. **(call)**
+- It is a label. People still join with the room's code or link, and someone who has not joined does not see the name. **(call)**
+
+The owner can unpair a player, after confirmation. That ends its open room, if it has one, and the confirmation says so. Its name is forgotten, its credentials stop working at once, and it goes back to showing a pairing code. Whoever pairs it next gives it a name of their own. **(call)**
 
 ### 7.3 Starting, joining and ending a room
 
-- The player stays connected while idle. The owner taps **Start room** on the site and the player joins it. This lets a headless machine stay on permanently without a room being open permanently. **(call)**
+- The player stays connected while idle. The owner chooses a player on the site and starts it, and that player joins the new room. This lets a headless machine stay on permanently without a room being open permanently. **(call)**
 - A player that starts up or reconnects asks the Registry where to go: to its open room if there is one, otherwise it waits there. It uses one of the two connections at a time. **(call)**
-- One open room per owner. Tapping Start room when one is already open leads to that room. **(call)**
+- One open room per owner, so one of their players plays at a time. Starting the player whose room is already open leads to that room. **(call)**
+- Starting another player ends the open room first, after confirmation. If the chosen player is offline, nothing ends. **(call)**
+- Every room starts empty and with a new code, also on the same player.
 - At most 20 rooms are open at once across the service. Beyond that, Start room explains that the service is full.
 - There is no waiting list for a full service; the owner tries again later, and it works as soon as another room has ended. **(call)**
 - If the player is offline, Start room says so and does not create a room. If the player drops out just as the room opens, the room is treated like any other with its speaker offline.
@@ -135,6 +143,7 @@ The owner can also unpair the player. Replacing or unpairing ends the owner's op
 | Start a skip vote, vote | Yes | No, the owner can skip directly |
 | Reorder, pause, resume, volume | No | Yes |
 | Turn auto queue on or off | No | Yes |
+| Name the player | No | Yes |
 | End room | No | Yes |
 
 The room enforces these. Hiding a button is not enforcement.
@@ -232,7 +241,7 @@ There is one deciding moment: when the room tells the player to play a song. **(
 
 ## 8. Screens
 
-- **Home:** sign in, enter a room code, start a room, pair a player.
+- **Home:** sign in, enter a room code, pair and name players, start a room on one of them.
 - **Room (laptop first, phones fully supported):** current song, next songs with who added each, search and add, skip vote, activity log. The owner sees extra controls on the same page.
 - **Big screen:** for a TV or laptop. QR and code, current song, next few songs, active vote with countdown, and whether the music is paused or the speaker is offline. Read-only.
 
@@ -318,7 +327,7 @@ Model assumptions: 4-minute songs; each guest opens the page every 10 minutes in
 
 - Room rules: thorough automated tests, especially vote arithmetic, the 5-song limit, ordering, auto picks giving way, the move from waiting to playing, and pausing and resuming after failures.
 - Room: tests against Cloudflare's local runtime, including reconnects, unloading, and duplicate or late messages.
-- Registry: tests that two owners cannot take the last place, that a failed start or an ended room frees its place and code, that a room can be started once a place is free, that a replaced or unpaired player is shut out, and that pairing and join attempts are limited.
+- Registry: tests that two owners cannot take the last place, that a failed start or an ended room frees its place and code, that a room can be started once a place is free, that an unpaired player is shut out, that one owner's players never end up in each other's room, and that pairing and join attempts are limited.
 - Usage, automated: a simulation of the party in section 9 that fails when it exceeds the budget for either kind of request or for stored rows read or written. It also checks that the Room and the Registry can sleep between events. It does not prove running time.
 - Usage, measured: the same party run at real speed on the real Cloudflare account, with scripted guests and a stand-in player, comparing all five budget lines, including running time, with what Cloudflare reports. Idle players are measured the same way. **(call)**
 - Player: tests with stand-ins for `yt-dlp` and the browser.
