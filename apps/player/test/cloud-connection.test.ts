@@ -1,11 +1,27 @@
-import { playId } from "@lmq/core/domain/ids.ts";
+import { mkdtempSync } from "node:fs";
+import { rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { parseCode } from "@lmq/core/domain/code.ts";
+import {
+  connectionId,
+  entryId,
+  pairingId,
+  personId,
+  playId,
+  roomId,
+} from "@lmq/core/domain/ids.ts";
+import { Room } from "@lmq/core/domain/room.ts";
 import { type FoundVideo, parseVideoId, type VideoId } from "@lmq/core/domain/song.ts";
+import { RoomWork } from "@lmq/core/usecases/room-work.ts";
 import { parseMessage } from "@lmq/protocol/connection.ts";
 import { FromPlayer } from "@lmq/protocol/from-player.ts";
 import type { ToPlayer } from "@lmq/protocol/to-player.ts";
 import { afterEach, expect, test } from "vitest";
+import { AskedSong } from "../src/asked-song.ts";
 import { connect, type LookUp } from "../src/cloud-connection.ts";
 import type { Sound } from "../src/speaker.ts";
+import { YtDlpRenewal } from "../src/yt-dlp-renewal.ts";
 import { Clock } from "./clock.ts";
 import { type StandIn, type StandInSocket, startStandIn, until } from "./stand-in-server.ts";
 
@@ -16,12 +32,22 @@ const VIDEO = parsedVideo;
 
 let server: StandIn | undefined;
 const stops: (() => void)[] = [];
+const folders: string[] = [];
 
 afterEach(async () => {
   for (const stop of stops.splice(0)) stop();
   await server?.close();
   server = undefined;
+  for (const folder of folders.splice(0)) {
+    await rm(folder, { recursive: true, force: true });
+  }
 });
+
+function asked(): AskedSong {
+  const folder = mkdtempSync(join(tmpdir(), "lmq-asked-"));
+  folders.push(folder);
+  return new AskedSong(folder);
+}
 
 function soundStandIn() {
   const calls: string[] = [];
@@ -52,6 +78,7 @@ function startPlayer(options: {
   lookUp?: LookUp;
   search?: (text: string) => Promise<FoundVideo[] | null>;
   findMix?: (seed: VideoId) => Promise<readonly FoundVideo[] | null>;
+  renewAfterFailure?: () => Promise<void>;
 }) {
   const clock = options.clock ?? new Clock();
   if (server === undefined) throw new Error("No server");
@@ -59,9 +86,11 @@ function startPlayer(options: {
     address: server.address,
     secret: options.secret ?? SECRET,
     sound: options.sound,
+    asked: asked(),
     lookUp: options.lookUp ?? (async () => null),
     search: options.search ?? (async () => null),
     findMix: options.findMix ?? (async () => null),
+    renewAfterFailure: options.renewAfterFailure ?? (async () => undefined),
     now: clock.now,
     later: clock.later,
     random: () => 0,
@@ -205,6 +234,73 @@ test("an ended song's report is repeated with the number it had before", async (
   await until(() => calls.includes("play play-2"));
   clock.advance(5_000);
   expect(messages(second).filter((message) => message.type === "ended")).toHaveLength(1);
+});
+
+async function stopAfterSilence() {
+  server = await startStandIn();
+  const { sound, calls } = soundStandIn();
+  const { player, clock } = startPlayer({ sound, printed: [], exited: [] });
+  const socket = await connected();
+  await openRoom(socket);
+  const play = playId("play-1");
+  await playSong(socket, play);
+  await until(() => calls.includes("play play-1"));
+  player.hear({ type: "started", play });
+  await until(() => messages(socket).some((message) => message.type === "started"));
+  send(socket, { type: "received", report: 1 });
+  await until(() => clock.nextIn === 60_000);
+  clock.advance(5_000);
+  player.hear({ type: "position", play, seconds: 5 });
+  clock.advance(30_000);
+  expect(messages(socket).some((message) => message.type === "position")).toBe(false);
+  player.stop();
+  await until(() => socket.closed);
+  const positions = messages(socket).filter((message) => message.type === "position");
+  return { clock, play, positions };
+}
+
+test("stopping sends one measured position before closing the socket", async () => {
+  const { play, positions } = await stopAfterSilence();
+  expect(positions).toEqual([{ type: "position", play, seconds: 5, number: 1 }]);
+});
+
+test("after a freeze with 20 seconds left the room resumes at the measured position", async () => {
+  const { clock, play, positions } = await stopAfterSilence();
+  const code = parseCode("ABC234", 6);
+  if (!code) throw new Error("Bad room code");
+  const ownerId = personId("owner");
+  const room = Room.open({ id: roomId("room-1"), code, ownerId, now: 0 });
+  const song = { videoId: VIDEO, title: "Song", channel: "Artist", durationSeconds: 25 };
+  room.addSong({ entryId: entryId("first"), song, by: ownerId });
+  room.startNext(play, 0);
+  room.reportStarted(play, 0);
+  for (const report of positions)
+    room.reportPosition(playId(report.play), report.seconds, clock.now());
+  room.playerLost(clock.now());
+  clock.advance(5_000);
+  room.playerReturned(null, clock.now());
+  const work = new RoomWork(
+    {
+      room: room.toSnapshot(),
+      pairing: pairingId("pair"),
+      player: connectionId("new"),
+      hasHadPlayer: true,
+      commandNumber: 1,
+      lookupCount: 0,
+      positionReport: 0,
+      logCount: 0,
+      lookups: [],
+      results: [],
+      askedAt: [],
+      commands: [],
+      isClosing: false,
+    },
+    clock.now(),
+    () => "next",
+  );
+  work.commandPlayer();
+  const command = work.finish([]).outgoing.find(({ message }) => message.type === "playback");
+  expect(command?.message).toMatchObject({ play: { id: play, fromSeconds: 5 } });
 });
 
 test("the first position report on a new connection has number 1", async () => {
@@ -382,35 +478,60 @@ test("a new pairing code is asked for after ten minutes, whatever this machine's
   expect(messages(socket)).toEqual([{ type: "new-code" }]);
 });
 
-test("the first waiting, pairing-code or hello is announced once", async () => {
+test("tells connecting, the pairing code and paired, and connecting again after a loss", async () => {
   server = await startStandIn();
-  const ready: string[] = [];
+  const states: unknown[] = [];
   const clock = new Clock();
   const player = connect({
     address: server.address,
     secret: SECRET,
     sound: soundStandIn().sound,
+    asked: asked(),
     lookUp: async () => null,
     search: async () => null,
     findMix: async () => null,
+    renewAfterFailure: async () => undefined,
     now: clock.now,
     later: clock.later,
     random: () => 0,
     print: () => undefined,
     exit: () => undefined,
-    onReady: () => {
-      ready.push("ready");
+    onState: (state) => {
+      states.push(state);
     },
   });
   stops.push(() => player.stop());
+  await until(() => states.length >= 1);
+  expect(states[0]).toEqual({ type: "connecting" });
   const socket = await connected();
-  expect(ready).toEqual([]);
-  send(socket, { type: "waiting" });
-  await until(() => ready.length === 1);
   send(socket, { type: "pairing-code", code: "ABC23467", expiresAt: 1 });
-  send(socket, { type: "in-room", room: "room-1" });
-  await until(() => messages(socket).some((message) => message.type === "hello"));
-  expect(ready).toEqual(["ready"]);
+  await until(() => states.some((state) => (state as { type: string }).type === "pairing"));
+  expect(states).toContainEqual({ type: "pairing", code: "ABC23467" });
+  send(socket, { type: "waiting" });
+  await until(() => states.some((state) => (state as { type: string }).type === "paired"));
+  expect(states).toContainEqual({ type: "paired" });
+  socket.drop();
+  await until(() => (states.at(-1) as { type?: string } | undefined)?.type === "connecting");
+  expect(states.at(-1)).toEqual({ type: "connecting" });
+  const connectingAfterLoss = states.filter(
+    (state) => (state as { type: string }).type === "connecting",
+  ).length;
+  await until(() => clock.nextIn === 1_000);
+  clock.advance(1_000);
+  const again = await connected(2);
+  expect(states.filter((state) => (state as { type: string }).type === "connecting").length).toBe(
+    connectingAfterLoss,
+  );
+  send(again, { type: "waiting" });
+  await until(() => states.some((state) => (state as { type: string }).type === "paired"));
+  server.isSilent = true;
+  await until(() => clock.nextIn === 60_000);
+  clock.advance(60_000);
+  await until(() => again.received.includes("ping"));
+  clock.advance(10_000);
+  await until(() => (states.at(-1) as { type?: string } | undefined)?.type === "connecting");
+  expect(states.at(-1)).toEqual({ type: "connecting" });
+  expect(clock.nextIn).toBe(1_000);
 });
 
 test("a lookup is answered with what was found, or with nothing when it breaks", async () => {
@@ -542,6 +663,102 @@ test("a mix that fails is answered with null", async () => {
   await until(() => messages(socket).length === 2);
   expect(asked).toBe(true);
   expect(messages(socket).slice(1)).toEqual([{ type: "found", lookup: "mix-1", videos: null }]);
+});
+
+async function slowMix() {
+  server = await startStandIn();
+  const { sound, calls } = soundStandIn();
+  const clock = new Clock();
+  const attempts: [VideoId, number][] = [];
+  const folder = mkdtempSync(join(tmpdir(), "lmq-mix-"));
+  folders.push(folder);
+  let finished = false;
+  const renewal = new YtDlpRenewal({
+    path: join(folder, "yt-dlp"),
+    now: clock.now,
+    later: clock.later,
+    fetch: () =>
+      new Promise((resolve) => {
+        clock.later(12_000, () => resolve(new Response(null, { status: 503 })));
+      }),
+    runs: async () => false,
+    print: () => {
+      finished = true;
+    },
+  });
+  const find = async (seed: VideoId) => {
+    attempts.push([seed, clock.now()]);
+    if (seed !== VIDEO) return [];
+    await new Promise<void>((resolve) => clock.later(12_000, resolve));
+    return attempts.length === 1 ? null : [];
+  };
+  startPlayer({
+    sound,
+    printed: [],
+    exited: [],
+    clock,
+    findMix: find,
+    renewAfterFailure: () => renewal.afterFailure(),
+  });
+  const socket = await connected();
+  await openRoom(socket);
+  send(socket, { type: "find-mix", lookup: "first", seed: VIDEO });
+  await until(() => attempts.length === 1);
+  clock.advance(12_000);
+  await until(() => clock.nextIn === 10_000);
+  clock.advance(3_000);
+  const finishRenewal = async () => {
+    clock.advance(24_000 - clock.now());
+    await until(() => finished);
+  };
+  return { socket, attempts, calls, clock, finishRenewal };
+}
+
+test("a newer mix starts at 15 seconds and supersedes the first seed's retry", async () => {
+  const { socket, attempts, finishRenewal } = await slowMix();
+  const second = "B2c3D4e5F_6";
+  send(socket, { type: "find-mix", lookup: "second", seed: second });
+  await until(() => messages(socket).some((m) => m.type === "found" && m.lookup === "second"));
+  await finishRenewal();
+  expect(attempts).toEqual([
+    [VIDEO, 0],
+    [second, 15_000],
+  ]);
+  expect(messages(socket)).toContainEqual({ type: "found", lookup: "second", videos: [] });
+});
+
+test("a mix without a newer request is tried once more after the renewal wait", async () => {
+  const { socket, attempts, clock, finishRenewal } = await slowMix();
+  clock.advance(7_000);
+  await until(() => attempts.length === 2);
+  await finishRenewal();
+  clock.advance(10_000);
+  await until(() => messages(socket).some((m) => m.type === "found"));
+  expect(attempts).toEqual([
+    [VIDEO, 0],
+    [VIDEO, 22_000],
+  ]);
+  expect(messages(socket).at(-1)).toEqual({ type: "found", lookup: "first", videos: [] });
+});
+
+test("a newer mix starts while the previous seed's second try is running", async () => {
+  const { socket, attempts, clock, finishRenewal } = await slowMix();
+  clock.advance(7_000);
+  await until(() => attempts.length === 2);
+  await finishRenewal();
+  const second = "B2c3D4e5F_6";
+  send(socket, { type: "find-mix", lookup: "second", seed: second });
+  await until(() => messages(socket).some((m) => m.type === "found" && m.lookup === "second"));
+  expect(attempts.at(-1)).toEqual([second, 24_000]);
+  clock.advance(10_000);
+});
+
+test("a mix is not retried after leaving the room during renewal", async () => {
+  const { socket, attempts, calls, finishRenewal } = await slowMix();
+  send(socket, { type: "waiting" });
+  await until(() => calls.includes("stop"));
+  await finishRenewal();
+  expect(attempts).toEqual([[VIDEO, 0]]);
 });
 
 test("one mix is looked for at a time, and the newest waiting one comes next", async () => {

@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef } from "preact/hooks";
+import { useId, useLayoutEffect, useRef } from "preact/hooks";
 import { CodeForm } from "./code-form.tsx";
 import type { Environment } from "./environment.ts";
 import { Icon } from "./icon.tsx";
+import { InstallLine } from "./install-line.tsx";
 import { elsewhereHeading, SignIn, useHeldBack } from "./sign-in.tsx";
 import type { Speaker } from "./speaker.ts";
 import { SpeakerLinks, SpeakerQuestions, useOpeners } from "./speaker-questions.tsx";
@@ -44,9 +45,9 @@ export function SpeakerPanel({ environment, visit, hasFailedSignIn, openRoom }: 
         <Invitation environment={environment} hasFailedSignIn={hasFailedSignIn} />
       )}
       {account.phase === "unknown" && <Unknown visit={visit} />}
-      {moving !== null && <Moving visit={visit} />}
+      {moving !== null && <Moving environment={environment} visit={visit} />}
       {moving === null && speaker !== null && (
-        <Usual visit={visit} speaker={speaker} openRoom={openRoom} />
+        <Usual environment={environment} visit={visit} speaker={speaker} openRoom={openRoom} />
       )}
       {moving === null && isPaired && account.phase === "signed-in" && account.pairing !== null && (
         <SpeakerLinks visit={visit} openers={openers} />
@@ -56,14 +57,23 @@ export function SpeakerPanel({ environment, visit, hasFailedSignIn, openRoom }: 
   );
 }
 
-type UsualProps = { visit: HomeVisit; speaker: Speaker; openRoom: (room: string) => void };
+type UsualProps = {
+  environment: Environment;
+  visit: HomeVisit;
+  speaker: Speaker;
+  openRoom: (room: string) => void;
+};
 
-function Usual({ visit, speaker, openRoom }: UsualProps) {
+function Usual({ environment, visit, speaker, openRoom }: UsualProps) {
   if (speaker.status === "unpaired") {
     return (
       <>
         <Heading>Connect your speaker</Heading>
-        <Pairing state={visit.state} send={(code) => void visit.pair(code)} />
+        <Pairing
+          environment={environment}
+          state={visit.state}
+          send={(code) => void visit.pair(code)}
+        />
       </>
     );
   }
@@ -77,11 +87,15 @@ function Usual({ visit, speaker, openRoom }: UsualProps) {
   );
 }
 
-function Moving({ visit }: { visit: HomeVisit }) {
+function Moving({ environment, visit }: { environment: Environment; visit: HomeVisit }) {
   return (
     <>
       <Heading>Connect another speaker</Heading>
-      <Pairing state={visit.state} send={(code) => void visit.change.replace(code)} />
+      <Pairing
+        environment={environment}
+        state={visit.state}
+        send={(code) => void visit.change.replace(code)}
+      />
       <div class="links">
         <button
           type="button"
@@ -138,15 +152,25 @@ function Unknown({ visit }: { visit: HomeVisit }) {
   );
 }
 
-function Pairing({ state, send }: { state: HomeState; send: (code: string) => void }) {
+type PairingProps = {
+  environment: Environment;
+  state: HomeState;
+  send: (code: string) => void;
+};
+
+function Pairing({ environment, state, send }: PairingProps) {
+  const install = useId();
   return (
     <>
       <ol>
         <li>
-          <p>Install the player on the Linux computer beside your speaker.</p>
+          <p id={install}>Install the player on the Linux computer beside your speaker.</p>
+          <InstallLine environment={environment} namedBy={install} />
         </li>
         <li>
-          <p>Start it. It shows a pairing code.</p>
+          <p>
+            It shows a pairing code. Later, <code>mueue status</code> shows it again.
+          </p>
         </li>
         <li>
           <p>Enter that code here.</p>

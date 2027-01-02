@@ -22,6 +22,7 @@ const reportShape = v.variant("type", [
     seconds: v.pipe(v.number(), v.minValue(0), v.maxValue(Number.MAX_SAFE_INTEGER)),
   }),
 ]);
+const aliveShape = v.object({ type: v.literal("alive"), isReady: v.boolean() });
 
 type Current = {
   play: string;
@@ -30,16 +31,19 @@ type Current = {
   isPaused: boolean;
 };
 
-export async function startSoundServer(onEvent: (event: SoundEvent) => void): Promise<{
+export async function startSoundServer(
+  onEvent: (event: SoundEvent) => void,
+  now = () => performance.now(),
+): Promise<{
   address: string;
   sound: Sound;
-  isPageOpen: () => boolean;
+  page: () => { readonly aliveAt: number | null; readonly isReady: boolean };
   /** Closes the page's window, now or as soon as the page connects. */
   closePage(): void;
   close(): void;
 }> {
   const token = randomBytes(32).toString("base64url");
-  const state = new SoundState(onEvent);
+  const state = new SoundState(onEvent, now);
   const server = createServer((request, response) => {
     request.on("error", () => undefined);
     response.on("error", () => undefined);
@@ -58,7 +62,7 @@ export async function startSoundServer(onEvent: (event: SoundEvent) => void): Pr
     // By name: YouTube refuses most record company songs on a page whose address is a number.
     address: `http://localhost:${port}/${token}/`,
     sound: state.sound,
-    isPageOpen: () => state.isPageOpen(),
+    page: () => state.page(),
     closePage: () => state.closePage(),
     close: () => {
       state.close();
@@ -71,13 +75,17 @@ export async function startSoundServer(onEvent: (event: SoundEvent) => void): Pr
 class SoundState {
   readonly sound: Sound;
   readonly #onEvent: (event: SoundEvent) => void;
+  readonly #now: () => number;
   #page: ServerResponse | null = null;
   #volume = 100;
   #current: Current | null = null;
   #isClosing = false;
+  #aliveAt: number | null = null;
+  #isReady = false;
 
-  constructor(onEvent: (event: SoundEvent) => void) {
+  constructor(onEvent: (event: SoundEvent) => void, now: () => number) {
     this.#onEvent = onEvent;
+    this.#now = now;
     this.sound = {
       play: (id, videoId, fromSeconds, isPaused) => {
         this.#current = { play: id, videoId, fromSeconds, isPaused };
@@ -102,8 +110,15 @@ class SoundState {
     };
   }
 
-  isPageOpen(): boolean {
-    return this.#page !== null && !this.#page.writableEnded;
+  page(): { readonly aliveAt: number | null; readonly isReady: boolean } {
+    return { aliveAt: this.#aliveAt, isReady: this.#isReady };
+  }
+
+  heardAlive(isReady: boolean): void {
+    // Without the command stream the page cannot play, so a report changes nothing.
+    if (this.#page === null) return;
+    this.#aliveAt = this.#now();
+    this.#isReady = isReady;
   }
 
   closePage(): void {
@@ -116,12 +131,18 @@ class SoundState {
     // Told to leave, because a page that only loses its stream connects again.
     if (older !== null && !older.writableEnded) older.end(asEvent({ call: "leave" }));
     this.#page = page;
+    // A new page is alive now, and not ready until it says so.
+    this.#aliveAt = this.#now();
+    this.#isReady = false;
     if (this.#isClosing) this.#send({ call: "close" });
     this.#send({ call: "setVolume", percent: this.#volume });
     if (this.#current === null) this.#send({ call: "stop" });
     else this.#send({ call: "play", ...this.#current });
     page.on("close", () => {
-      if (this.#page === page) this.#page = null;
+      if (this.#page !== page) return;
+      this.#page = null;
+      // The last alive time stays, so a short break is not yet silence.
+      this.#isReady = false;
     });
   }
 
@@ -191,6 +212,14 @@ async function readReport(
     response.end();
     return;
   }
+  const alive = parseAlive(body);
+  if (alive !== null) {
+    // Alive stays here: it is not a SoundEvent and never reaches the speaker.
+    state.heardAlive(alive);
+    response.writeHead(204);
+    response.end();
+    return;
+  }
   const parsed = parseReport(body);
   if (parsed === null) {
     response.writeHead(400);
@@ -212,6 +241,17 @@ async function readBody(request: IncomingMessage): Promise<string | null> {
     chunks.push(buffer);
   }
   return Buffer.concat(chunks).toString("utf8");
+}
+
+function parseAlive(body: string): boolean | null {
+  let input: unknown;
+  try {
+    input = JSON.parse(body);
+  } catch {
+    return null;
+  }
+  const parsed = v.safeParse(aliveShape, input);
+  return parsed.success ? parsed.output.isReady : null;
 }
 
 function parseReport(body: string): SoundEvent | null {

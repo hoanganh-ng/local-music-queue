@@ -64,7 +64,9 @@ function environmentFor(shown: Scene): Environment {
       return new Response(body === undefined ? null : JSON.stringify(body), { status });
     },
     openSocket: (_room, _deliberate, events) => openRoom(shown, events),
-    copy: async () => {},
+    copy: async () => {
+      if (shown.isCopyRefused) throw new Error("This scene refuses to copy");
+    },
     // Room scenes show real songs, or their colours could not be judged.
     readPicture:
       shown.view === undefined

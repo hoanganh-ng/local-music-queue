@@ -1,0 +1,11 @@
+# mueue-switch.service
+[Unit]
+Description=Mueue player, finishing an update
+ConditionPathExists=%h/.local/share/local-music-queue/switch.json
+
+[Service]
+Type=oneshot
+ExecStart="%h/.local/share/local-music-queue/switcher/node" "%h/.local/share/local-music-queue/switcher/program.js" switch
+
+[Install]
+WantedBy=default.target

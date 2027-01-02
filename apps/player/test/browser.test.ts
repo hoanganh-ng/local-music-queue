@@ -2,9 +2,11 @@ import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import {
   chmod,
+  link,
   mkdir,
   mkdtemp,
   readFile,
+  rm,
   symlink,
   unlink,
   utimes,
@@ -18,26 +20,31 @@ import {
   endBrowser,
   findBrowser,
   hasExited,
-  isProfileInUse,
   openBrowser,
   openWhenProfileFree,
   type Screen,
   startScreen,
   waitForProfile,
 } from "../src/browser.ts";
+import { isProfileInUse } from "../src/profile-holder.ts";
 import { writeStandInBrowser } from "./stand-in-browser.ts";
 import { until } from "./stand-in-server.ts";
 
 const SCREEN: Screen = { display: ":7", close: () => undefined };
 const children: { close: () => unknown }[] = [];
 
-afterEach(() => {
+const folders: string[] = [];
+
+afterEach(async () => {
   for (const child of children.splice(0)) child.close();
   vi.unstubAllEnvs();
+  for (const dir of folders.splice(0)) await rm(dir, { recursive: true, force: true });
 });
 
 async function folder(): Promise<string> {
-  return mkdtemp(join(tmpdir(), "lmq-browser-"));
+  const dir = await mkdtemp(join(tmpdir(), "lmq-browser-"));
+  folders.push(dir);
+  return dir;
 }
 
 /** The tests also run where Brave's snap is not installed. */
@@ -113,6 +120,15 @@ test("chooseProfile uses the player folder when the browser is no snap", () => {
   );
 });
 
+test("chooseProfile uses the same name for the snap folder", () => {
+  expect(chooseProfile(true, "/home/owner", "local-music-queue-dev")).toBe(
+    "/home/owner/snap/brave/common/local-music-queue-dev",
+  );
+  expect(chooseProfile(false, "/home/owner", "local-music-queue-dev")).toBe(
+    "/home/owner/.local/share/local-music-queue-dev/browser",
+  );
+});
+
 test("the argument list opens the address with its own profile and nothing that YouTube refuses", async () => {
   const dir = await folder();
   const argsFile = join(dir, "args.json");
@@ -145,6 +161,26 @@ test("the argument list opens the address with its own profile and nothing that 
     "--ozone-platform=x11",
     "http://127.0.0.1:9/secret-part/",
   ]);
+});
+
+test("readers of the earlier argument record never see a partial replacement", async () => {
+  const dir = await folder();
+  const argsFile = join(dir, "args.json");
+  const earlier = join(dir, "earlier");
+  await writeFile(argsFile, "{}");
+  // A reader that already opened the file still sees this inode.
+  await link(argsFile, earlier);
+  const profile = join(dir, "profile");
+  const { child } = openBrowser({
+    program: await writeStandInBrowser(dir, { argsFile }),
+    profile,
+    address: "http://127.0.0.1:9/page/",
+    screen: SCREEN,
+  });
+  children.push({ close: () => child.kill("SIGKILL") });
+  await waitForProfile(profile, child, 3_000);
+  expect(await readFile(earlier, "utf8")).toBe("{}");
+  expect(JSON.parse(await readFile(argsFile, "utf8"))).toMatchObject({ pid: child.pid });
 });
 
 test("a browser that never writes its profile is refused", async () => {
@@ -274,7 +310,7 @@ test("a browser that does not close when asked loses its screen, then is killed"
     screen,
   });
   expect(hasExited(browser.child)).toBe(false);
-  await endBrowser(browser, () => done.push("asked"), 200);
+  await endBrowser(browser, () => done.push("asked"), 200, "/unused");
   expect(done).toEqual(["asked", "screen"]);
   expect(browser.child.signalCode).toBe("SIGKILL");
 });
@@ -287,7 +323,47 @@ test("a browser that cannot be started counts as stopped", async () => {
     screen: SCREEN,
   });
   expect(hasExited(browser.child)).toBe(true);
-  await endBrowser(browser, () => undefined, 200);
+  await endBrowser(browser, () => undefined, 200, "/unused");
+});
+
+test("a screen opened for a browser that cannot start is closed", async () => {
+  const dir = await folder();
+  const closed: string[] = [];
+  await expect(
+    openWhenProfileFree({
+      program: await writeStandInBrowser(dir, { argsFile: join(dir, "args.json") }),
+      profile: join(dir, "profile"),
+      address: "http://127.0.0.1:9/page/",
+      output: "has\0nul",
+      openScreen: async () => ({ display: ":7", close: () => closed.push("screen") }),
+      earlyExitMs: 100,
+      retryForMs: 200,
+      profileMs: 200,
+      onOpen: () => undefined,
+      isEnding: () => false,
+    }),
+  ).rejects.toThrow();
+  expect(closed).toEqual(["screen"]);
+});
+
+test("a chosen output is given to the browser as PULSE_SINK", async () => {
+  const dir = await folder();
+  const argsFile = join(dir, "args.json");
+  const program = await writeStandInBrowser(dir, { argsFile });
+  const profile = join(dir, "profile");
+  vi.stubEnv("PULSE_SINK", "owner-choice");
+  const { child } = openBrowser({
+    program,
+    profile,
+    address: "http://127.0.0.1:9/page/",
+    screen: SCREEN,
+    output: "room-speaker",
+  });
+  children.push({ close: () => child.kill("SIGKILL") });
+  await waitForProfile(profile, child, 1_000);
+  const seen = JSON.parse(await readFile(argsFile, "utf8")) as { pulseSink?: string };
+  expect(seen.pulseSink).toBe("room-speaker");
+  expect(process.env.PULSE_SINK).toBe("owner-choice");
 });
 
 test("the browser is told to use the screen in memory and no other", async () => {
@@ -329,6 +405,12 @@ test("startScreen gives the number Xvfb chose, and closes it", async () => {
   });
 });
 
+test("an Xvfb that is there but may not run is not called missing", async () => {
+  const program = join(await folder(), "Xvfb");
+  await writeFile(program, "", { mode: 0o600 });
+  await expect(startScreen(program)).rejects.toThrow("Xvfb did not start.");
+});
+
 test("without Xvfb the message says what to install", async () => {
   await expect(startScreen("/nowhere/Xvfb")).rejects.toThrow(/Install the package xvfb/);
   await expect(startScreen(await script(await folder(), "process.exit(1)"))).rejects.toThrow(
@@ -345,7 +427,12 @@ test("a profile is in use only while the process that holds it runs with it", as
   await symlink(`machine-${process.pid}`, lock);
   expect(isProfileInUse(profile)).toBe(false);
   await unlink(lock);
-  const holder = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)", profile]);
+  const holder = spawn(process.execPath, [
+    "-e",
+    "setInterval(() => {}, 1000)",
+    "--",
+    `--user-data-dir=${profile}`,
+  ]);
   children.push({ close: () => holder.kill("SIGKILL") });
   await symlink(`machine-${holder.pid}`, lock);
   await until(() => isProfileInUse(profile));
@@ -359,7 +446,12 @@ test("no browser is opened while an older copy holds the profile", async () => {
   const program = await writeStandInBrowser(dir, { argsFile });
   const profile = join(dir, "profile");
   await mkdir(profile);
-  const holder = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)", profile]);
+  const holder = spawn(process.execPath, [
+    "-e",
+    "setInterval(() => {}, 1000)",
+    "--",
+    `--user-data-dir=${profile}`,
+  ]);
   children.push({ close: () => holder.kill("SIGKILL") });
   await symlink(`machine-${holder.pid}`, join(profile, "SingletonLock"));
   await until(() => isProfileInUse(profile));
@@ -383,6 +475,54 @@ test("no browser is opened while an older copy holds the profile", async () => {
   holder.kill("SIGKILL");
   await opening;
   expect(opened).toBe(1);
+});
+
+test("a frozen older copy is ended before the new one opens", async () => {
+  const dir = await folder();
+  const argsFile = join(dir, "args.json");
+  const program = await writeStandInBrowser(dir, { argsFile });
+  const profile = join(dir, "profile");
+  await mkdir(profile);
+  const holder = spawn(process.execPath, [
+    "-e",
+    "setInterval(() => {}, 1000)",
+    "--",
+    `--user-data-dir=${profile}`,
+  ]);
+  children.push({ close: () => holder.kill("SIGKILL") });
+  const pid = holder.pid;
+  if (pid === undefined) throw new Error("No holder");
+  holder.kill("SIGSTOP");
+  await symlink(`machine-${pid}`, join(profile, "SingletonLock"));
+  await until(() => isProfileInUse(profile));
+  const browser = await openWhenProfileFree({
+    program,
+    profile,
+    address: "http://127.0.0.1:9/page/",
+    openScreen: async () => {
+      // The stand-in writes Local State without the lock, so this must be checked before it starts.
+      expect(isProfileInUse(profile)).toBe(false);
+      return SCREEN;
+    },
+    earlyExitMs: 100,
+    retryForMs: 300,
+    profileMs: 1_000,
+    onOpen: ({ child }) => {
+      expect(isProfileInUse(profile)).toBe(false);
+      children.push({ close: () => child.kill("SIGKILL") });
+    },
+    isEnding: () => false,
+  });
+  expect(isProfileInUse(profile)).toBe(false);
+  await until(() => {
+    try {
+      process.kill(pid, 0);
+      return false;
+    } catch {
+      return true;
+    }
+  });
+  await waitForProfile(profile, browser.child, 1_000);
 });
 
 async function stubborn(): Promise<string> {

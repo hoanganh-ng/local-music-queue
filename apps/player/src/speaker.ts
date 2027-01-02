@@ -2,6 +2,7 @@ import type { PlayId } from "@lmq/core/domain/ids.ts";
 import type { VideoId } from "@lmq/core/domain/song.ts";
 import type { HeldPlay } from "@lmq/core/usecases/connect-player.ts";
 import type { FailureReason } from "@lmq/protocol/failure-reasons.ts";
+import type { AskedSong } from "./asked-song.ts";
 
 const START_LIMIT_MS = 45_000;
 const POSITION_SLACK_SECONDS = 2;
@@ -38,14 +39,13 @@ export type PlayReport =
 
 type Current = {
   id: PlayId;
-  videoId: VideoId;
-  fromSeconds: number;
   started: boolean;
   paused: boolean;
   finished: "ended" | "failed" | null;
   hadStarted: boolean;
   why: FailureReason | null;
-  /** Where the sound was when last measured. */
+  /** A pause can move the estimate without a new measurement from the page. */
+  measured: Position | null;
   heard: Position;
   /** Where the room was last told it is. Small differences add up, so they are measured from here. */
   told: Position;
@@ -60,6 +60,7 @@ export class Speaker {
   readonly #report: (report: PlayReport) => void;
   readonly #now: () => number;
   readonly #later: (ms: number, run: () => void) => () => void;
+  readonly #asked: AskedSong;
   #highest = 0;
   #current: Current | null = null;
   readonly #done = new Set<PlayId>();
@@ -70,33 +71,37 @@ export class Speaker {
     report: (report: PlayReport) => void;
     now: () => number;
     later: (ms: number, run: () => void) => () => void;
+    asked: AskedSong;
   }) {
     this.#sound = deps.sound;
     this.#report = deps.report;
     this.#now = deps.now;
     this.#later = deps.later;
+    this.#asked = deps.asked;
   }
 
   obey(command: PlaybackCommand): void {
     if (command.number <= this.#highest) return;
     this.#highest = command.number;
-    this.#sound.setVolume(command.volume);
     const wanted = command.play;
     if (wanted === null) {
+      this.#sound.setVolume(command.volume);
       this.#drop();
       this.#current = null;
       return;
     }
     if (this.#current?.id === wanted.id && this.#current.finished === null) {
+      this.#sound.setVolume(command.volume);
       this.#setPaused(command.isPaused);
       return;
     }
     if (this.#done.has(wanted.id)) {
+      this.#sound.setVolume(command.volume);
       this.#drop();
       if (this.#current?.id !== wanted.id) this.#current = null;
       return;
     }
-    this.#start(wanted, command.isPaused);
+    this.#start(wanted, command.isPaused, command.volume);
   }
 
   hear(event: SoundEvent): void {
@@ -132,6 +137,15 @@ export class Speaker {
     if (this.#current !== null) this.#current.stuckAt = null;
   }
 
+  reportLastPosition(): void {
+    const current = this.#current;
+    if (!current?.started || current.paused || current.finished !== null) return;
+    const { measured } = current;
+    if (!measured || this.#now() - measured.at <= POSITION_SLACK_SECONDS * 1_000) return;
+    // A frozen page may have been silent for the entire timeout.
+    this.#report({ type: "position", play: current.id, seconds: measured.seconds });
+  }
+
   forget(): void {
     this.#stopStart();
     this.#sound.stop();
@@ -140,24 +154,38 @@ export class Speaker {
     this.#highest = 0;
   }
 
-  #start(wanted: { id: PlayId; videoId: VideoId; fromSeconds: number }, isPaused: boolean): void {
+  #start(
+    wanted: { id: PlayId; videoId: VideoId; fromSeconds: number },
+    isPaused: boolean,
+    volume: number,
+  ): void {
     this.#drop();
-    const from = { seconds: wanted.fromSeconds, at: this.#now() };
+    const now = this.#now();
+    const from = { seconds: wanted.fromSeconds, at: now };
     this.#current = {
       id: wanted.id,
-      videoId: wanted.videoId,
-      fromSeconds: wanted.fromSeconds,
       started: false,
       paused: isPaused,
       finished: null,
       hadStarted: false,
       why: null,
+      measured: null,
       heard: from,
       told: from,
       stuckAt: null,
     };
+    const left = START_LIMIT_MS - (now - this.#asked.firstAskedAt(wanted.id, now));
+    if (left <= 0) {
+      // Nothing left of the 45 seconds: fail without touching the sound.
+      this.#current.finished = "failed";
+      this.#current.why = "The song took too long to start";
+      this.#done.add(wanted.id);
+      this.#report({ type: "failed", play: wanted.id, why: "The song took too long to start" });
+      return;
+    }
+    this.#sound.setVolume(volume);
     this.#sound.play(wanted.id, wanted.videoId, wanted.fromSeconds, isPaused);
-    this.#cancelStart = this.#later(START_LIMIT_MS, () => this.#tooSlow());
+    this.#cancelStart = this.#later(left, () => this.#tooSlow());
   }
 
   #drop(): void {
@@ -184,6 +212,7 @@ export class Speaker {
     current.started = true;
     current.hadStarted = true;
     this.#stopStart();
+    this.#asked.started(current.id);
     this.#report({ type: "started", play: current.id });
   }
 
@@ -214,6 +243,7 @@ export class Speaker {
   #position(current: Current, seconds: number): void {
     if (!current.started) return;
     current.heard = { seconds, at: this.#now() };
+    current.measured = current.heard;
     const expected = this.#since(current, current.told).seconds;
     if (Math.abs(seconds - expected) <= POSITION_SLACK_SECONDS) {
       current.stuckAt = null;

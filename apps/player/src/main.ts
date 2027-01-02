@@ -1,35 +1,20 @@
-import { realpathSync } from "node:fs";
-import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import {
-  chooseProfile,
-  endBrowser,
-  findBrowser,
-  hasExited,
-  type OpenedBrowser,
-  openWhenProfileFree,
-  startScreen,
-} from "./browser.ts";
-import { connect, type PlayerHandle } from "./cloud-connection.ts";
+import { AskedSong } from "./asked-song.ts";
+import type { CloudState } from "./cloud-connection.ts";
+import { connectCloud, renewEveryHour } from "./connect-cloud.ts";
 import { loadSecret } from "./identity.ts";
+import { DEFAULT_LIMITS, type PlayerLimits, Session } from "./session.ts";
 import { startSoundServer } from "./sound-server.ts";
 import type { SoundEvent } from "./speaker.ts";
-import { findMix, lookUpVideo, runProgram, searchVideos } from "./yt-dlp.ts";
+import { runProgram } from "./yt-dlp.ts";
 import { installYtDlp } from "./yt-dlp-install.ts";
+import { YtDlpRenewal } from "./yt-dlp-renewal.ts";
 
-const DEFAULT_ADDRESS = "https://music-queue.somestuffs.workers.dev";
-const PAGE_CHECK_MS = 100;
-const DEFAULT_LIMITS = {
-  profileMs: 30_000,
-  pageMs: 30_000,
-  earlyExitMs: 5_000,
-  retryForMs: 15_000,
-  closeMs: 5_000,
-};
+export const DEFAULT_ADDRESS = "https://music-queue.somestuffs.workers.dev";
 
-export type PlayerLimits = typeof DEFAULT_LIMITS;
+export type { PlayerLimits };
+export type PlayerState = { readonly isReady: boolean; readonly cloud: CloudState };
 
 export async function startPlayer(
   options: {
@@ -39,176 +24,199 @@ export async function startPlayer(
     print?: (text: string) => void;
     exit?: (code: number) => void;
     limits?: Partial<PlayerLimits>;
+    systemctl?: string;
+    proc?: string;
+    onState?: (state: PlayerState) => void;
+    name?: "local-music-queue" | "local-music-queue-dev";
+    output?: string | null;
   } = {},
 ): Promise<{
   stop(): Promise<void>;
   browserPid(): number | null;
   pageAddress(): string | null;
 }> {
-  const home = options.home ?? homedir();
-  const print = options.print ?? ((text) => console.log(text));
-  const finish = options.exit ?? ((code) => process.exit(code));
-  const limits = { ...DEFAULT_LIMITS, ...options.limits };
-  const folder = join(home, ".local/share/local-music-queue");
+  const { home, print, finish, limits, folder, address, browser } = startOptions(options);
   const secret = await loadSecret(folder);
-  const ytDlp = await installYtDlp(folder, fetch);
+  const { ytDlp, renewal } = await readyYtDlp(folder, print);
+  let stopRenewal: (() => void) | undefined;
   let hear: (event: SoundEvent) => void = () => undefined;
   const server = await startSoundServer((event) => hear(event));
-  const session = new Session({
+  let cloud: CloudState = { type: "connecting" };
+  const tell = stateTeller(server, () => cloud, options.onState);
+  const session = openSession({
     home,
     print,
     finish,
     limits,
-    browser: options.browser || process.env.MUSIC_QUEUE_BROWSER,
-    address: server.address,
+    browser,
+    name: options.name ?? "local-music-queue",
+    output: options.output ?? null,
+    systemctl: options.systemctl,
+    proc: options.proc,
     server,
+    tell,
+    onEnding: () => options.onState?.({ isReady: false, cloud }),
+    onPageReady: (session) => {
+      const connected = connectWhenReady({
+        address,
+        secret,
+        server,
+        ytDlp,
+        renewal,
+        print,
+        session,
+        folder,
+        tell: (state) => {
+          cloud = state;
+          tell();
+        },
+      });
+      hear = connected.hear;
+      stopRenewal = connected.stopRenewal;
+    },
   });
-  const player = connect({
-    address: options.address || process.env.MUSIC_QUEUE_ADDRESS || DEFAULT_ADDRESS,
-    secret,
-    sound: server.sound,
-    lookUp: (videoId) => lookUpVideo(runProgram(ytDlp), videoId),
-    search: (text) => searchVideos(runProgram(ytDlp), text),
-    findMix: (seed) => findMix(runProgram(ytDlp), seed),
-    now: () => Date.now(),
-    later: (ms, run) => {
-      const timer = setTimeout(run, ms);
-      return () => clearTimeout(timer);
-    },
-    random: () => Math.random(),
-    print,
-    exit: (message) => {
-      void session.fail(message);
-    },
-    onReady: () => {
-      void session.open();
-    },
-  });
-  hear = (event) => player.hear(event);
-  session.attach(player);
+  tell();
+  void session.open();
   return {
-    stop: () => session.stop(),
+    stop: async () => {
+      stopRenewal?.();
+      await session.stop();
+    },
     browserPid: () => session.browserPid(),
     pageAddress: () => server.address,
   };
 }
 
-type SessionOptions = {
+function stateTeller(
+  server: Awaited<ReturnType<typeof startSoundServer>>,
+  cloud: () => CloudState,
+  onState: ((state: PlayerState) => void) | undefined,
+): () => void {
+  let told: PlayerState | null = null;
+  return () => {
+    const pageReady = server.page().isReady;
+    const state: PlayerState = {
+      isReady: pageReady && (cloud().type === "pairing" || cloud().type === "paired"),
+      cloud: cloud(),
+    };
+    if (told !== null && JSON.stringify(told) === JSON.stringify(state)) return;
+    told = state;
+    onState?.(state);
+  };
+}
+
+function startOptions(options: {
+  home?: string;
+  address?: string;
+  browser?: string;
+  print?: (text: string) => void;
+  exit?: (code: number) => void;
+  limits?: Partial<PlayerLimits>;
+  name?: "local-music-queue" | "local-music-queue-dev";
+}): {
+  home: string;
+  print: (text: string) => void;
+  finish: (code: number) => void;
+  limits: PlayerLimits;
+  folder: string;
+  address: string;
+  browser: string | undefined;
+} {
+  const home = options.home ?? homedir();
+  const name = options.name ?? "local-music-queue";
+  return {
+    home,
+    print: options.print ?? ((text) => console.log(text)),
+    finish: options.exit ?? ((code) => process.exit(code)),
+    limits: { ...DEFAULT_LIMITS, ...options.limits },
+    folder: join(home, ".local/share", name),
+    address: options.address || process.env.MUSIC_QUEUE_ADDRESS || DEFAULT_ADDRESS,
+    browser: options.browser || process.env.MUSIC_QUEUE_BROWSER,
+  };
+}
+
+function connectWhenReady(deps: {
+  address: string;
+  secret: string;
+  server: Awaited<ReturnType<typeof startSoundServer>>;
+  ytDlp: string;
+  renewal: YtDlpRenewal;
+  print: (text: string) => void;
+  session: Session;
+  folder: string;
+  tell: (state: CloudState) => void;
+}): { hear: (event: SoundEvent) => void; stopRenewal: () => void } {
+  let stopRenewal: (() => void) | undefined;
+  let started = false;
+  const player = connectCloud({
+    address: deps.address,
+    secret: deps.secret,
+    server: deps.server,
+    ytDlp: deps.ytDlp,
+    renewal: deps.renewal,
+    print: deps.print,
+    session: deps.session,
+    asked: new AskedSong(deps.folder),
+    onState: (state) => {
+      deps.tell(state);
+      if (started) return;
+      if (state.type !== "pairing" && state.type !== "paired") return;
+      started = true;
+      stopRenewal = renewEveryHour(deps.renewal);
+    },
+  });
+  return {
+    hear: (event) => player.hear(event),
+    stopRenewal: () => stopRenewal?.(),
+  };
+}
+
+function openSession(deps: {
   home: string;
   print: (text: string) => void;
   finish: (code: number) => void;
   limits: PlayerLimits;
   browser: string | undefined;
-  address: string;
+  name: string;
+  output: string | null;
+  systemctl: string | undefined;
+  proc: string | undefined;
   server: Awaited<ReturnType<typeof startSoundServer>>;
-};
-
-class Session {
-  readonly #options: SessionOptions;
-  #player: PlayerHandle | null = null;
-  #browser: OpenedBrowser | null = null;
-  #ending: Promise<void> | null = null;
-
-  constructor(options: SessionOptions) {
-    this.#options = options;
-  }
-
-  attach(player: PlayerHandle): void {
-    this.#player = player;
-  }
-
-  browserPid(): number | null {
-    return this.#browser?.child.pid ?? null;
-  }
-
-  async open(): Promise<void> {
-    try {
-      await this.#openBrowser();
-      await this.#watchPage();
-    } catch (error) {
-      await this.fail(error instanceof Error ? error.message : "The browser could not start.");
-    }
-  }
-
-  async fail(message: string): Promise<void> {
-    if (this.#ending !== null) return;
-    this.#options.print(message);
-    await this.stop();
-    this.#options.finish(1);
-  }
-
-  stop(): Promise<void> {
-    this.#ending ??= this.#end();
-    return this.#ending;
-  }
-
-  async #openBrowser(): Promise<void> {
-    const found = findBrowser(this.#options.browser, process.env.PATH ?? "");
-    if (found === null) {
-      throw new Error("No usable browser was found. Install Brave, or set MUSIC_QUEUE_BROWSER.");
-    }
-    const profile = chooseProfile(found.isSnap, this.#options.home);
-    await mkdir(profile, { recursive: true, mode: 0o700 });
-    if (this.#ending !== null) return;
-    const { child } = await openWhenProfileFree({
-      program: found.program,
-      profile,
-      address: this.#options.address,
-      openScreen: () => startScreen(),
-      ...this.#options.limits,
-      onOpen: (opened) => {
-        this.#browser = opened;
-      },
-      isEnding: () => this.#ending !== null,
-    });
-    const stopped = () => void this.fail("The browser stopped.");
-    if (hasExited(child)) stopped();
-    else child.once("exit", stopped);
-  }
-
-  /** The browser can go on running after its page has crashed or been closed. */
-  async #watchPage(): Promise<void> {
-    let lastOpen = Date.now();
-    while (this.#ending === null) {
-      if (this.#options.server.isPageOpen()) lastOpen = Date.now();
-      else if (Date.now() - lastOpen >= this.#options.limits.pageMs) {
-        throw new Error("The player's page in the browser is not connected.");
-      }
-      await new Promise((resolve) => setTimeout(resolve, PAGE_CHECK_MS));
-    }
-  }
-
-  async #end(): Promise<void> {
-    this.#player?.stop();
-    const { server, limits } = this.#options;
-    if (this.#browser !== null) {
-      await endBrowser(this.#browser, () => server.closePage(), limits.closeMs);
-    }
-    this.#browser = null;
-    server.close();
-  }
+  tell: () => void;
+  onEnding: () => void;
+  onPageReady: (session: Session) => void;
+}): Session {
+  const session = new Session({
+    home: deps.home,
+    print: deps.print,
+    finish: deps.finish,
+    limits: deps.limits,
+    browser: deps.browser,
+    name: deps.name,
+    output: deps.output,
+    address: deps.server.address,
+    systemctl: deps.systemctl,
+    proc: deps.proc,
+    server: deps.server,
+    onPage: deps.tell,
+    onEnding: deps.onEnding,
+    onPageReady: () => deps.onPageReady(session),
+  });
+  return session;
 }
 
-function isMain(): boolean {
-  const entry = process.argv[1];
-  if (entry === undefined) return false;
-  try {
-    return realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url));
-  } catch {
-    return false;
-  }
-}
-
-if (isMain()) {
-  try {
-    const player = await startPlayer();
-    const halt = () => {
-      void player.stop().then(() => process.exit(0));
-    };
-    process.on("SIGINT", halt);
-    process.on("SIGTERM", halt);
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : "The player could not start.");
-    process.exit(1);
-  }
+async function readyYtDlp(
+  folder: string,
+  print: (text: string) => void,
+): Promise<{ ytDlp: string; renewal: YtDlpRenewal }> {
+  const ytDlp = await installYtDlp(folder, fetch);
+  const renewal = new YtDlpRenewal({
+    path: ytDlp,
+    fetch,
+    now: () => Date.now(),
+    // yt-dlp unpacks itself the first time, so the first --version needs longer.
+    runs: async (path) => (await runProgram(path, 30_000)(["--version"])).code === 0,
+    print,
+  });
+  return { ytDlp, renewal };
 }

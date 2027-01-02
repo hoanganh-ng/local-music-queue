@@ -1,0 +1,11 @@
+# Architect response, round 1
+
+- **I1 ACCEPT.** The player remembers on disk which song it was asked to start and when. Too late on return means "failed", so a song that always brings Brave down is skipped and three of them pause the room. No change in the Room: it already takes "failed" for a held play. If the player cannot return, ordinary offline behaviour stays.
+- **I2 ACCEPT, the second half with an existing mechanism.** The page reports that it is alive; silence of 30 seconds ends the player. Readiness needs YouTube's player, not only an open page. For a hung or orphaned Brave nothing is added: the in-memory screen belongs to the service, and Brave cannot outlive its screen. The trial's own record was wrong in the first version and is corrected: after the service was stopped no process of that Brave was left.
+- **I3 ACCEPT, partly by removal.** `mueue back` is the explicit way back after readiness. The switch does not depend on the terminal. Recovery is reported only after the old version is ready, and honestly if it is not. Support for two message versions is taken out until the version first changes.
+- **I4 REFINE.** Uninstalling changes only the machine. Changing the account stays with the signed-in owner, who has Unpair and Use another speaker since today. The command says what is left and where to finish it. A sign-in flow from the terminal is not added. A deleted secret cannot be used by anyone, and the room closes as for any speaker that stays away.
+- **I5 REFINE by removal.** Nobody can be too old before the message version changes for the first time. The warning moves to that change, entirely in the cloud; released players already send version and secret. It is an approved requirement of the room design, so the move is marked for the Product Owner to confirm.
+- **I6 ACCEPT.** An update is refused while the owner has stopped the player.
+- **I7 ACCEPT.** The live handover is a check by hand. The development copy is meant for a local cloud, and the one-speaker limit is stated.
+- **I8 ACCEPT.** Ubuntu 24.04 is the tested target; the bundled Node.js is tried before anything is switched; a cold start with sound before sign-in, and a real YouTube and speaker check before each release, are in the checks.
+- **Cuts taken:** the second message version, looking up the newest release in `status`, and the log command.

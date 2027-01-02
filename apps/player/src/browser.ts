@@ -1,7 +1,9 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { accessSync, constants, lstatSync, readFileSync, readlinkSync } from "node:fs";
+import { accessSync, constants, lstatSync, readlinkSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { basename, delimiter, dirname, join, resolve } from "node:path";
+import { endHolder, isProfileInUse } from "./profile-holder.ts";
+import { CannotRun } from "./stop-reasons.ts";
 
 const REOPEN_MS = 250;
 const SCREEN_MS = 10_000;
@@ -24,10 +26,10 @@ export function findBrowser(
   return null;
 }
 
-export function chooseProfile(isSnap: boolean, home: string): string {
+export function chooseProfile(isSnap: boolean, home: string, name = "local-music-queue"): string {
   return isSnap
-    ? join(home, "snap/brave/common/local-music-queue")
-    : join(home, ".local/share/local-music-queue/browser");
+    ? join(home, "snap/brave/common", name)
+    : join(home, ".local/share", name, "browser");
 }
 
 /** A browser and the screen it is shown on. */
@@ -47,18 +49,23 @@ export async function startScreen(program = "Xvfb"): Promise<Screen> {
     detached: true, // Ctrl+C in a terminal must reach this program only
     stdio: ["ignore", "ignore", "ignore", "pipe"],
   });
+  let missing = false;
   const number = await new Promise<string | null>((resolve) => {
     const limit = setTimeout(() => resolve(null), SCREEN_MS);
     const answer = (text: string | null) => {
       clearTimeout(limit);
       resolve(text);
     };
-    child.once("error", () => answer(null));
+    child.once("error", (error: NodeJS.ErrnoException) => {
+      missing = error.code === "ENOENT";
+      answer(null);
+    });
     child.once("exit", () => answer(null));
     child.stdio[3]?.once("data", (data) => answer(String(data).trim()));
   });
   if (number === null || !/^\d+$/.test(number)) {
     child.kill();
+    if (missing) throw new CannotRun("Xvfb is missing. Install the package xvfb.", "no-screen");
     throw new Error("Xvfb did not start. Install the package xvfb.");
   }
   return { display: `:${number}`, close: () => void child.kill() };
@@ -69,6 +76,7 @@ export function openBrowser(options: {
   profile: string;
   address: string;
   screen: Screen;
+  output?: string | null;
 }): OpenedBrowser {
   const { screen } = options;
   const args = [
@@ -80,6 +88,8 @@ export function openBrowser(options: {
   ];
   const env: NodeJS.ProcessEnv = { ...process.env, DISPLAY: screen.display };
   delete env.WAYLAND_DISPLAY;
+  // Only Brave is told, so calls and notifications stay on the computer's own choice.
+  if (options.output) env.PULSE_SINK = options.output;
   // Start the path that was found: a snap decides by the name it was called with.
   const child = spawn(options.program, args, {
     shell: false,
@@ -113,13 +123,21 @@ export async function endBrowser(
   { child, screen }: OpenedBrowser,
   closePage: () => void,
   limitMs: number,
+  profile: string,
+  holderMs = 5_000,
+  systemctl = "systemctl",
+  proc = "/proc",
 ): Promise<void> {
   closePage();
   const hasClosed = await waitForExit(child, limitMs);
   screen.close();
-  if (hasClosed || (await waitForExit(child, limitMs))) return;
-  child.kill("SIGKILL");
-  await waitForExit(child, limitMs);
+  if (!hasClosed && !(await waitForExit(child, limitMs))) {
+    child.kill("SIGKILL");
+    await waitForExit(child, limitMs);
+  }
+  // A snap ignores signals to its processes; ending the holder is what frees the profile.
+  // If even that fails, this program must still end: the next start tries again, and says so.
+  await endHolder(profile, systemctl, proc, holderMs).catch(() => undefined);
 }
 
 export async function waitForProfile(
@@ -144,26 +162,47 @@ export async function openWhenProfileFree(options: {
   program: string;
   profile: string;
   address: string;
+  output?: string | null;
   openScreen: () => Promise<Screen>;
   earlyExitMs: number;
   retryForMs: number;
   profileMs: number;
+  holderMs?: number;
+  systemctl?: string | undefined;
+  proc?: string | undefined;
   onOpen: (browser: OpenedBrowser) => void;
   isEnding: () => boolean;
 }): Promise<OpenedBrowser> {
   const deadline = Date.now() + options.retryForMs;
   for (;;) {
-    while (isProfileInUse(options.profile) && Date.now() < deadline && !options.isEnding()) {
+    while (
+      isProfileInUse(options.profile, options.proc) &&
+      Date.now() < deadline &&
+      !options.isEnding()
+    ) {
       await delay(REOPEN_MS);
     }
     if (options.isEnding()) throw new Error("The player is stopping.");
+    await endHolder(options.profile, options.systemctl, options.proc, options.holderMs);
     const screen = await options.openScreen();
     if (options.isEnding()) {
       screen.close();
       throw new Error("The player is stopping.");
     }
     const opened = Date.now();
-    const browser = openBrowser({ ...options, screen });
+    let browser: OpenedBrowser;
+    try {
+      browser = openBrowser({
+        program: options.program,
+        profile: options.profile,
+        address: options.address,
+        screen,
+        ...(options.output === undefined ? {} : { output: options.output }),
+      });
+    } catch (error) {
+      screen.close();
+      throw error;
+    }
     options.onOpen(browser);
     if (!(await waitForExit(browser.child, options.earlyExitMs))) {
       await waitForProfile(options.profile, browser.child, options.profileMs, opened);
@@ -172,17 +211,6 @@ export async function openWhenProfileFree(options: {
     screen.close();
     if (Date.now() >= deadline) throw new Error("The browser stopped as soon as it opened.");
     await delay(REOPEN_MS);
-  }
-}
-
-/** Brave names the process that holds a profile in this link. A crash leaves the link behind. */
-export function isProfileInUse(profile: string): boolean {
-  try {
-    const holder = /-(\d+)$/.exec(readlinkSync(join(profile, "SingletonLock")))?.[1];
-    if (holder === undefined) return false;
-    return readFileSync(`/proc/${holder}/cmdline`, "utf8").includes(profile);
-  } catch {
-    return false;
   }
 }
 

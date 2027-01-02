@@ -381,3 +381,8 @@ test("a mix that cannot be read is null", async () => {
   expect(await findMix(answering("", 1), VIDEO)).toBeNull();
   expect(await findMix(async () => Promise.reject(new Error("Broken")), VIDEO)).toBeNull();
 });
+
+test("a command can be given longer than the runner's usual limit", async () => {
+  const run = runProgram(process.execPath, 1);
+  expect(await run(["-e", "process.stdout.write('ok')"], 5_000)).toEqual({ code: 0, stdout: "ok" });
+});

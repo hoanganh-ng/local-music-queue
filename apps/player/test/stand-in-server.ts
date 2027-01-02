@@ -7,6 +7,7 @@ const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 export type StandInSocket = {
   readonly headers: IncomingMessage["headers"];
   readonly received: string[];
+  readonly closed: boolean;
   send(text: string): void;
   close(code: number, reason?: string): void;
   drop(): void;
@@ -122,6 +123,7 @@ function wrap(
   state: { isSilent: boolean },
 ): StandInSocket {
   const received: string[] = [];
+  let closed = false;
   let buffer: Buffer = Buffer.alloc(0);
   socket.on("error", () => undefined);
   socket.on("data", (chunk) => {
@@ -132,6 +134,7 @@ function wrap(
         received.push(text);
         if (text === "ping" && !state.isSilent) writeFrame(socket, 1, Buffer.from("pong"));
       } else if (opcode === 8) {
+        closed = true;
         writeFrame(socket, 8, payload.subarray(0, 2));
         socket.end();
       }
@@ -140,6 +143,9 @@ function wrap(
   return {
     headers,
     received,
+    get closed() {
+      return closed;
+    },
     send: (text) => writeFrame(socket, 1, Buffer.from(text)),
     close: (code, reason = "") => {
       const payload = Buffer.alloc(2 + Buffer.byteLength(reason));

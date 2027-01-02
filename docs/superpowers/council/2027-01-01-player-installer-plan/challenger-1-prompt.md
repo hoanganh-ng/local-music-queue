@@ -1,0 +1,12 @@
+You are the Architecture Challenger in a two-role review. Review only; do not edit files except your answer, delegate or implement. Otherwise read-only access to this repository.
+
+STAGE: PLAN. Artifact: docs/superpowers/plans/2027-01-01-player-installer-implementation.md (sha256 8543301f21f17e57320c8d92f665c8b15f90e3c980289a8c7866a5e0c4e5bc9c), derived from the accepted specification docs/superpowers/specs/2027-01-01-player-installer-design.md (sha256 bf3cc161c41863801e33fb067c92a92396dd9fd6eda5174c2a7799e1e8de145a), which is frozen. Read docs/superpowers/council/2027-01-01-player-installer-plan/request.md, AGENTS.md and the files it lists, the specification, and the actual code and tests in apps/player, plus apps/web/src/speaker-panel.tsx and packages/core/src/domain/play.ts, playback.ts, room-schedule.ts and usecases/connect-player.ts.
+
+Check requirement-to-task coverage, dependencies between tasks, paths, interfaces and types against the real code, feasibility on Node 24, systemd 255, Brave's snap and GitHub releases, bounded changes, whether named tests would catch the failures they claim to, commands, and product or architecture choices left to the Builder. Look closely at Task 1 (the new order of page and cloud), Task 2 (ending only the player's own Brave), Task 6 (is a switch cut off at any point really completed, and is the old version's program enough to do it?), and Task 8 (the unit files, the lock, the script, trying and then publishing the same files). By this project's convention bodies, private helpers and test bodies are left to the Builder; do not demand them. If a finding needs a specification change, say so.
+
+Severity: blocker or major ONLY when a finding breaks a stated hard invariant, or occurs in normal single-actor use, or would stop the Builder. State the trigger: who does what, how often. Races needing two independent rare events are minor. What the Product Owner confirmed in request.md is closed. Do not invent objections. Prefer the smallest fix, and prefer removing something over adding a mechanism. Name what could be cut from the plan without losing something the specification promises.
+
+Give each finding a stable ID (P1, P2, ...), severity, evidence with file and line, trigger, and smallest fix. Write the answer to docs/superpowers/council/2027-01-01-player-installer-plan/challenger-1.md. End it with exactly one line:
+VERDICT: ACCEPTED <plan digest>   (only if zero open blocker or major)
+or
+VERDICT: CHANGES REQUIRED <plan digest>

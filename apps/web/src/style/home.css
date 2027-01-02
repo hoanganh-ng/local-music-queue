@@ -225,6 +225,8 @@
 
 .mine ol {
   display: grid;
+  /* Else a long line in a step would widen the steps, and the page with them. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--gap-16);
   margin-top: var(--gap-24);
   padding: 0;
@@ -235,7 +237,7 @@
 .mine li {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr);
-  gap: var(--gap-12);
+  gap: var(--gap-8) var(--gap-12);
   align-items: start;
   counter-increment: step;
 }

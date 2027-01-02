@@ -1,0 +1,5 @@
+You are the same Architecture Challenger, round 2, SPEC stage. Same rules, severity bar and output format as docs/superpowers/council/2027-01-01-player-installer-spec/challenger-1-prompt.md; then read your findings in docs/superpowers/council/2027-01-01-player-installer-spec/challenger-1.md and the Architect's answers in docs/superpowers/council/2027-01-01-player-installer-spec/architect-1.md.
+
+Artifact: docs/superpowers/specs/2027-01-01-player-installer-design.md (sha256 66b98df8dcb6a934bbab16f96cbd8e15172a1357eb52c186a835ba7a5d719034). Compare with docs/superpowers/council/2027-01-01-player-installer-spec/spec-r1.md. For each of I1 to I8 say CLOSED or RETAINED with the reason. Then review the changed text for new problems, and raise new findings elsewhere only if they are blocker or major. What needs the Product Owner's confirmation is marked in the text and does not block.
+
+Write the answer to docs/superpowers/council/2027-01-01-player-installer-spec/challenger-2.md. End it with exactly one VERDICT line naming the digest above.

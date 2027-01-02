@@ -31,6 +31,7 @@ export type Scene = {
   readonly userAgent?: string; // an ordinary desktop browser if none
   /** The room closes every connection with this code. Without it, none ever opens. */
   readonly closes?: number;
+  readonly isCopyRefused?: boolean;
   /** Timers never fire, so a state that passes by itself stays to be looked at. */
   readonly isHeld?: boolean;
 };
@@ -63,6 +64,20 @@ export const scenes: readonly Scene[] = [
   { id: "signed-out", name: "Signed out", cloud: signedOut },
   { id: "coming-back", name: "Coming back", cloud: signedOut, remembered: lastRoom },
   { id: "no-speaker", name: "No speaker yet", cloud: signedIn(unpaired) },
+  {
+    id: "install-copied",
+    name: "Install line copied",
+    cloud: signedIn(unpaired),
+    press: "Copy",
+    isHeld: true,
+  },
+  {
+    id: "install-copy-refused",
+    name: "Install line, copying refused",
+    cloud: signedIn(unpaired),
+    press: "Copy",
+    isCopyRefused: true,
+  },
   {
     id: "wrong-pairing-code",
     name: "Wrong pairing code",

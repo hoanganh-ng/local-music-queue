@@ -1,0 +1,5 @@
+You are the same Architecture Challenger, round 3, SPEC stage. Same rules, severity bar and output format as docs/superpowers/council/2027-01-01-player-installer-spec/challenger-1-prompt.md; then read docs/superpowers/council/2027-01-01-player-installer-spec/challenger-2.md and the Architect's answers in docs/superpowers/council/2027-01-01-player-installer-spec/architect-2.md.
+
+Artifact: docs/superpowers/specs/2027-01-01-player-installer-design.md (sha256 bf3cc161c41863801e33fb067c92a92396dd9fd6eda5174c2a7799e1e8de145a). Compare with docs/superpowers/council/2027-01-01-player-installer-spec/spec-r2.md. For I4, I9 and I10 say CLOSED or RETAINED with the reason; say whether the removed live takeover reopens I7. Then review only the changed text for blocker or major problems. What needs the Product Owner's confirmation is marked in the text and does not block. This is the last planned round.
+
+Write the answer to docs/superpowers/council/2027-01-01-player-installer-spec/challenger-3.md. End it with exactly one VERDICT line naming the digest above.

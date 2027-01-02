@@ -57,7 +57,7 @@
       "id": "player",
       "type": "backend",
       "label": "Player program",
-      "sublabel": "Node.js 24"
+      "sublabel": "Service, own Node.js"
     },
     {
       "id": "ytdlp",
@@ -78,6 +78,12 @@
       "label": "Speaker",
       "sublabel": "Owner's room",
       "icon": "bell"
+    },
+    {
+      "id": "github",
+      "type": "external",
+      "label": "GitHub",
+      "sublabel": "Player and yt-dlp releases"
     },
     {
       "id": "youtube",
@@ -152,6 +158,12 @@
       "to": "worker",
       "label": "WebSocket out",
       "variant": "emphasis"
+    },
+    {
+      "id": "player-github",
+      "from": "player",
+      "to": "github",
+      "label": "Updates"
     },
     {
       "id": "player-ytdlp",
@@ -230,6 +242,14 @@
       "title": "No window to see",
       "items": [
         "Brave's window is on a screen in memory, so nobody can minimise or close it."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "The player looks after itself",
+      "items": [
+        "systemd starts it with the machine and again after a crash.",
+        "It keeps the version before, and goes back when a new one does not start."
       ]
     }
   ]

@@ -12,9 +12,12 @@ import {
 import { FAILURE_REASONS, type FailureReason } from "@lmq/protocol/failure-reasons.ts";
 import type { FromPlayer } from "@lmq/protocol/from-player.ts";
 import { ToPlayer } from "@lmq/protocol/to-player.ts";
+import type { AskedSong } from "./asked-song.ts";
 import { NewestOnly } from "./newest-only.ts";
 import { ReportOutbox } from "./report-outbox.ts";
+import { socketUrl } from "./socket-url.ts";
 import { type PlayReport, type Sound, type SoundEvent, Speaker } from "./speaker.ts";
+import type { StopReason } from "./stop-reasons.ts";
 
 export type LookUp = (videoId: VideoId) => Promise<FoundVideo | null>;
 export type Search = (text: string) => Promise<FoundVideo[] | null>;
@@ -25,22 +28,26 @@ export type PlayerHandle = {
   stop(): void;
 };
 
+export type CloudState =
+  { type: "connecting" } | { type: "pairing"; code: string } | { type: "paired" };
+
 export function connect(deps: {
   address: string;
   secret: string;
   sound: Sound;
+  asked: AskedSong;
   lookUp: LookUp;
   search: Search;
   findMix: FindMix;
+  renewAfterFailure: () => Promise<void>;
   now: () => number;
   later: (ms: number, run: () => void) => () => void;
   random: () => number;
   print: (text: string) => void;
-  exit: (message: string) => void;
-  onReady?: () => void;
+  exit: (message: string, reason: StopReason) => void;
+  onState?: (state: CloudState) => void;
 }): PlayerHandle {
   const player = new CloudConnection(deps);
-  player.start();
   return { hear: (event) => player.hear(event), stop: () => player.stop() };
 }
 
@@ -58,9 +65,11 @@ class CloudConnection {
   #cancelPing: (() => void) | null = null;
   #cancelLost: (() => void) | null = null;
   #cancelCode: (() => void) | null = null;
-  #announcedReady = false;
+  #heardAnswer = false;
   #saidUnreachable = false;
+  #said: CloudState | null = null;
   readonly #mixes = new NewestOnly();
+  #mixNumber = 0;
 
   constructor(deps: Parameters<typeof connect>[0]) {
     this.#deps = deps;
@@ -69,14 +78,12 @@ class CloudConnection {
       report: (report) => this.#report(report),
       now: deps.now,
       later: deps.later,
+      asked: deps.asked,
     });
     this.#outbox = new ReportOutbox({
       send: (message) => this.#send(message),
       later: deps.later,
     });
-  }
-
-  start(): void {
     this.#open();
   }
 
@@ -86,6 +93,7 @@ class CloudConnection {
 
   stop(): void {
     this.#stopped = true;
+    this.#speaker.reportLastPosition();
     this.#leaveRoom();
     this.#cancelWait?.();
     this.#cancelWait = null;
@@ -94,6 +102,7 @@ class CloudConnection {
 
   #open(): void {
     if (this.#stopped) return;
+    this.#tell({ type: "connecting" });
     const generation = ++this.#generation;
     const socket = new WebSocket(socketUrl(this.#deps.address), {
       headers: {
@@ -131,14 +140,13 @@ class CloudConnection {
     if (message.type === "pairing-code") this.#pairing(message.code);
     else if (message.type === "waiting") {
       this.#leaveRoom();
-      this.#announceReady();
+      this.#paired();
     } else if (message.type === "reconnect") this.#reconnectNow();
     else if (message.type === "in-room") this.#enterRoom(message.room);
     else if (message.type === "playback") this.#playback(message);
     else if (message.type === "resolve") void this.#resolve(message.lookup, message.videoId);
     else if (message.type === "search") void this.#search(message.lookup, message.text);
-    else if (message.type === "find-mix")
-      this.#mixes.run(() => this.#findMix(message.lookup, message.seed));
+    else if (message.type === "find-mix") this.#findMix(message.lookup, message.seed);
     else if (message.type === "room-ended") this.#ended();
     else if (message.type === "received") this.#outbox.received(message.report);
   }
@@ -150,13 +158,13 @@ class CloudConnection {
     this.#cancelCode = this.#deps.later(PAIRING_CODE_LIFETIME_MS, () =>
       this.#send({ type: "new-code" }),
     );
-    this.#announceReady();
+    this.#heardAnswer = true;
+    this.#tell({ type: "pairing", code });
   }
 
-  #announceReady(): void {
-    if (this.#announcedReady) return;
-    this.#announcedReady = true;
-    this.#deps.onReady?.();
+  #paired(): void {
+    this.#heardAnswer = true;
+    this.#tell({ type: "paired" });
   }
 
   #leaveRoom(): void {
@@ -164,6 +172,7 @@ class CloudConnection {
     this.#outbox.empty();
     this.#room = null;
     this.#mixes.dropWaiting();
+    this.#mixNumber++;
     this.#cancelCode?.();
     this.#cancelCode = null;
   }
@@ -175,18 +184,13 @@ class CloudConnection {
     this.#speaker.reconnected();
     this.#send({ type: "hello", held: helloHeld(this.#speaker.held) });
     this.#outbox.resend();
-    this.#announceReady();
+    this.#paired();
   }
 
   #playback(message: Extract<ToPlayer, { type: "playback" }>): void {
     const play = message.play === null ? null : brandedPlay(message.play);
     if (message.play !== null && play === null) return;
-    this.#speaker.obey({
-      number: message.number,
-      play,
-      isPaused: message.isPaused,
-      volume: message.volume,
-    });
+    this.#speaker.obey({ ...message, play });
   }
 
   async #resolve(lookup: string, videoId: string): Promise<void> {
@@ -202,11 +206,20 @@ class CloudConnection {
     this.#tellFound(room, lookup, found);
   }
 
-  async #findMix(lookup: string, seed: string): Promise<void> {
+  #findMix(lookup: string, seed: string): void {
+    const number = ++this.#mixNumber;
     const room = this.#room;
     const id = parseVideoId(seed);
-    const found = id === null ? null : await this.#deps.findMix(id).catch(() => null);
-    this.#tellFound(room, lookup, found);
+    this.#mixes.run(async () => {
+      if (id === null) return this.#tellFound(room, lookup, null);
+      const find = () => this.#deps.findMix(id).catch(() => null);
+      const found = await find();
+      if (found !== null) return this.#tellFound(room, lookup, found);
+      // The next seed has its own deadline. Only the first try holds the slot.
+      void this.#deps.renewAfterFailure().then(async () => {
+        if (number === this.#mixNumber) this.#tellFound(room, lookup, await find());
+      });
+    });
   }
 
   #ended(): void {
@@ -226,15 +239,15 @@ class CloudConnection {
     if (this.#stopped) return;
     if (code === CLOSED.replaced) {
       this.stop();
-      this.#deps.exit("Another copy of this player has taken over.");
+      this.#deps.exit("Another copy of this player has taken over.", "replaced");
       return;
     }
     if (code === CLOSED.outdated) {
       this.stop();
-      this.#deps.exit("Update your player.");
+      this.#deps.exit("Update your player.", "outdated");
       return;
     }
-    if (!this.#announcedReady && !this.#saidUnreachable) {
+    if (!this.#heardAnswer && !this.#saidUnreachable) {
       this.#saidUnreachable = true;
       this.#deps.print(`Cannot connect to ${this.#deps.address}. Trying again.`);
     }
@@ -247,6 +260,7 @@ class CloudConnection {
   }
 
   #retry(): void {
+    this.#tell({ type: "connecting" });
     const delay = reconnectDelay(this.#attempt, this.#deps.random());
     this.#attempt += 1;
     this.#cancelWait?.();
@@ -254,17 +268,8 @@ class CloudConnection {
   }
 
   #report(report: PlayReport): void {
-    if (report.type === "position") {
-      this.#position += 1;
-      this.#send({
-        type: "position",
-        play: report.play,
-        seconds: report.seconds,
-        number: this.#position,
-      });
-      return;
-    }
-    this.#outbox.add(report);
+    if (report.type === "position") this.#send({ ...report, number: ++this.#position });
+    else this.#outbox.add(report);
   }
 
   #send(message: FromPlayer): void {
@@ -296,18 +301,18 @@ class CloudConnection {
     else socket?.close();
   }
 
+  #tell(state: CloudState): void {
+    if (JSON.stringify(this.#said) === JSON.stringify(state)) return;
+    this.#said = state;
+    this.#deps.onState?.(state);
+  }
+
   #clearAlive(): void {
     this.#cancelPing?.();
-    this.#cancelLost?.();
     this.#cancelPing = null;
+    this.#cancelLost?.();
     this.#cancelLost = null;
   }
-}
-
-function socketUrl(address: string): string {
-  const url = new URL("/api/player", address);
-  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-  return url.href;
 }
 
 function helloHeld(held: Speaker["held"]): Extract<FromPlayer, { type: "hello" }>["held"] {
