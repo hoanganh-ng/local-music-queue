@@ -159,6 +159,7 @@ const everyKind: LogLine[] = [
   { cursor: 17, at: expiresAt, event: { type: "paused-after-failures" } },
   { cursor: 18, at: expiresAt, event: { type: "player-lost" } },
   { cursor: 19, at: expiresAt, event: { type: "player-returned" } },
+  { cursor: 20, at: expiresAt, event: { type: "room-woke", by: "Olga", isMine: true } },
 ];
 
 test("every kind of line is accepted", () => {
@@ -182,6 +183,7 @@ test("every kind of line is accepted", () => {
       "paused-after-failures",
       "player-lost",
       "player-returned",
+      "room-woke",
     ]),
   );
   for (const line of everyKind) {

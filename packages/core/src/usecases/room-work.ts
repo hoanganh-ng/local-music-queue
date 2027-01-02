@@ -84,7 +84,7 @@ export class RoomWork {
   passTime(): void {
     const result = this.room.tick(this.now);
     this.log(result);
-    if (result.ended !== null) {
+    if (result.isQuiet) {
       this.draft.isClosing = true;
       return;
     }

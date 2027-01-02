@@ -9,7 +9,7 @@ import type { PauseReason } from "../domain/playback.ts";
 import type { PlayerName } from "../domain/player-name.ts";
 import type { QueueEntry } from "../domain/queue.ts";
 import { Room, type RoomSnapshot } from "../domain/room.ts";
-import { endsWithoutSpeakerAt } from "../domain/room-schedule.ts";
+import { sleepsWithoutSpeakerAt } from "../domain/room-schedule.ts";
 import { type Choice, SkipVote, type VoteTotals } from "../domain/skip-vote.ts";
 import type { Song } from "../domain/song.ts";
 import { Voting } from "../domain/voting.ts";
@@ -90,7 +90,7 @@ export function roomView(record: RoomRecord, person: PersonId, now: EpochMs): Ro
     isAutoQueueOn: autoQueue.isEnabled,
     afterQueue: afterQueue(autoQueue, playback),
     isSpeakerOnline: record.player !== null,
-    endsAt: endsWithoutSpeakerAt(room),
+    endsAt: sleepsWithoutSpeakerAt(room),
     ownWaiting: {
       count: playback.queue.entries.filter((entry) => entry.addedBy === person).length,
       limit: MAX_WAITING_PER_PERSON,

@@ -27,6 +27,7 @@ const room1: OpenRoom = {
   code: fixtureCode("234567", ROOM_CODE_LENGTH),
   ownerId: ana,
   playerId: player1,
+  turn: 1,
 };
 const pairing1 = pairingId("pairing-player-1");
 const pairing2 = pairingId("pairing-player-2");
@@ -54,17 +55,17 @@ function guess(key: AttemptKey, code: Code) {
 }
 
 test("needs a paired player that is online", () => {
-  expect(reg.startRoom(room1, true)).toEqual({ ok: false, reason: "no-such-speaker" });
+  expect(reg.startRoom(room1, true, null)).toEqual({ ok: false, reason: "no-such-speaker" });
   pairUp(ana, player1);
-  expect(reg.startRoom(room1, false)).toEqual({ ok: false, reason: "player-offline" });
+  expect(reg.startRoom(room1, false, null)).toEqual({ ok: false, reason: "player-offline" });
   expect(reg.whereToGo(player1)).toBe("wait");
-  expect(reg.startRoom(room1, true).ok).toBe(true);
+  expect(reg.startRoom(room1, true, null).ok).toBe(true);
   expect(reg.whereToGo(player1)).toEqual({ room: room1, pairing: pairing1 });
 });
 test("leads an owner to their open room even when the player is offline", () => {
   pairUp(ana, player1);
-  reg.startRoom(room1, true);
-  expect(reg.startRoom({ ...room1, id: roomId("other") }, false)).toEqual({
+  reg.startRoom(room1, true, null);
+  expect(reg.startRoom({ ...room1, id: roomId("other") }, false, null)).toEqual({
     ok: true,
     room: room1,
     isNew: false,
@@ -87,7 +88,7 @@ test("stops guessing pairing codes after 5 wrong ones, even when a later guess i
 });
 test("stops guessing room codes after 10 wrong ones, counted apart from pairing codes", () => {
   pairUp(ana, player1);
-  reg.startRoom(room1, true);
+  reg.startRoom(room1, true, null);
   for (let i = 0; i < 9; i++) reg.recordWrongCode("room", keyA, T0);
   reg.recordWrongCode("pairing", keyA, T0);
   expect(reg.findRoom(room1.code, keyA, T0)).toEqual({ ok: true, room: room1 });
@@ -98,11 +99,11 @@ test("stops guessing room codes after 10 wrong ones, counted apart from pairing 
 test("the owner's other players wait, and unpairing one of them ends nothing", () => {
   pairUp(ana, player1);
   pairUp(ana, player2);
-  reg.startRoom(room1, true);
+  reg.startRoom(room1, true, null);
   expect(reg.whereToGo(player2)).toBe("wait");
   const other = { ...room1, id: roomId("room-2"), playerId: player2 };
-  expect(reg.startRoom(other, false)).toEqual({ ok: false, reason: "player-offline" });
-  expect(reg.startRoom(other, true)).toEqual({ ok: false, reason: "other-room-open" });
+  expect(reg.startRoom(other, false, null)).toEqual({ ok: false, reason: "player-offline" });
+  expect(reg.startRoom(other, true, null)).toEqual({ ok: false, reason: "other-room-open" });
   reg.unpair(ana, pairing2);
   expect(reg.whereToGo(player2)).toBe("unpaired");
   expect(reg.roomOf(ana)).toEqual(room1);
@@ -112,18 +113,88 @@ test("the owner's other players wait, and unpairing one of them ends nothing", (
 test("nobody starts a room on another person's player", () => {
   pairUp(ana, player1);
   const theirs = { ...room1, ownerId: personId("ben") };
-  expect(reg.startRoom(theirs, true)).toEqual({ ok: false, reason: "no-such-speaker" });
+  expect(reg.startRoom(theirs, true, null)).toEqual({ ok: false, reason: "no-such-speaker" });
 });
 test("closing a room keeps the pairing and frees the code", () => {
   pairUp(ana, player1);
-  reg.startRoom(room1, true);
+  reg.startRoom(room1, true, null);
   reg.closeRoom(room1.id);
   reg.closeRoom(room1.id);
   expect(reg.whereToGo(player1)).toBe("wait");
-  expect(reg.startRoom(room1, true)).toMatchObject({ ok: true, isNew: true });
+  expect(reg.startRoom(room1, true, null)).toMatchObject({ ok: true, isNew: true });
 });
 test("survives being saved and restored", () => {
   pairUp(ana, player1);
-  reg.startRoom(room1, true);
+  reg.startRoom(room1, true, null);
   expect(Registry.restore(roundTrip(reg.toSnapshot())).toSnapshot()).toEqual(reg.toSnapshot());
+});
+
+const asleep = { id: room1.id, turn: 2 };
+
+/** The first player's room sleeps, for the first time. */
+function oneAsleep(): void {
+  pairUp(ana, player1);
+  reg.startRoom(room1, true, null);
+  reg.sleepRoom(asleep);
+}
+
+test("a sleeping room is known by its player and its code, but no player is sent to it", () => {
+  oneAsleep();
+  const room = { ...room1, turn: 2 };
+  const [paired] = reg.playersOf(ana);
+  expect(paired && reg.roomOn(paired)).toEqual({ room, isSleeping: true });
+  expect(reg.findRoom(room1.code, keyA, T0)).toEqual({ ok: true, room });
+  expect(reg.nameOf(room1.id)).toBeNull();
+  expect(reg.whereToGo(player1)).toBe("wait");
+  expect(reg.roomOf(ana)).toBeNull();
+});
+test("the owner wakes the sleeping room that was shown", () => {
+  oneAsleep();
+  const room = { ...room1, turn: 3 };
+  const other = { ...room1, id: roomId("other") };
+  expect(reg.startRoom(other, true, asleep)).toEqual({ ok: true, room, isNew: true });
+  expect(reg.whereToGo(player1)).toEqual({ room, pairing: pairing1 });
+});
+test("a start that saw no room does not wake a sleeping one", () => {
+  oneAsleep();
+  const before = reg.toSnapshot();
+  expect(reg.startRoom(room1, true, null)).toEqual({ ok: false, reason: "stale-confirmation" });
+  expect(reg.toSnapshot()).toEqual(before);
+});
+test("a start that saw an earlier sleep does not wake a room that has been awake since", () => {
+  oneAsleep();
+  reg.startRoom(room1, true, asleep);
+  reg.sleepRoom({ ...asleep, turn: 4 });
+  expect(reg.startRoom(room1, true, asleep)).toEqual({ ok: false, reason: "stale-confirmation" });
+});
+test("a start that saw a sleeping room does not make a new one in its place", () => {
+  oneAsleep();
+  reg.closeRoom(room1.id);
+  expect(reg.startRoom(room1, true, asleep)).toEqual({ ok: false, reason: "stale-confirmation" });
+});
+test("a sleeping room is not woken for a player that is offline", () => {
+  oneAsleep();
+  expect(reg.startRoom(room1, false, asleep)).toEqual({ ok: false, reason: "player-offline" });
+});
+test("unpairing forgets a sleeping room, and its code is free", () => {
+  oneAsleep();
+  reg.unpair(ana, pairing1);
+  expect(reg.toSnapshot().openRooms).toEqual({ rooms: [], sleeping: [] });
+  expect(reg.findRoom(room1.code, keyA, T0)).toEqual({ ok: false, reason: "no-such-room" });
+});
+test("two players of one owner each have their own room, one open and one sleeping", () => {
+  oneAsleep();
+  pairUp(ana, player2);
+  const other = {
+    ...room1,
+    id: roomId("room-2"),
+    code: fixtureCode("765432", ROOM_CODE_LENGTH),
+    playerId: player2,
+  };
+  expect(reg.startRoom(other, true, null)).toMatchObject({ ok: true, isNew: true });
+  expect(reg.playersOf(ana).map((paired) => reg.roomOn(paired))).toEqual([
+    { room: { ...room1, turn: 2 }, isSleeping: true },
+    { room: other, isSleeping: false },
+  ]);
+  expect(reg.startRoom(room1, true, asleep)).toEqual({ ok: false, reason: "other-room-open" });
 });

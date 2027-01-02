@@ -35,7 +35,7 @@ export function newRoom(name: string): NewRoom {
   const code = parseCode("ABCDEF", 6);
   if (code === null) throw new Error("Invalid fixture code");
   return {
-    place: { id: roomId(name), code, ownerId: owner.id, playerId: playerId(name) },
+    place: { id: roomId(name), code, ownerId: owner.id, playerId: playerId(name), turn: 1 },
     owner,
     pairing: pairingId(name),
   };

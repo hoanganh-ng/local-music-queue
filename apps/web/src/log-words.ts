@@ -22,6 +22,8 @@ export function wordsOf({ event }: LogLine): Words {
       return whole("Paused the music");
     case "resumed":
       return whole("Resumed the music");
+    case "room-woke":
+      return whole("Woke the room");
     case "auto-queue-switched":
       return whole(`Switched auto queue ${event.enabled ? "on" : "off"}`);
     case "joined":

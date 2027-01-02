@@ -14,6 +14,7 @@ export const AUTO_PICK_MAX_SECONDS = 600;
 export const AUTO_QUEUE_IDLE_MS = 10_800_000;
 export const ROOM_INACTIVE_MS = 259_200_000; // 3 days, so a room outlives a weekend
 export const PLAYER_AWAY_MS = 259_200_000;
+export const ROOM_KEPT_MS = 2_592_000_000; // 30 days, then a sleeping room is gone
 export const PAIRING_CODE_LIFETIME_MS = 600_000;
 
 export const SEED_POOL = 5;

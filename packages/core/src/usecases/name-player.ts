@@ -21,7 +21,10 @@ export async function namePlayer(
       const result = registry.namePlayer(by, pairing, name);
       if (!result.ok) return result;
       const paired = registry.findPlayer(by, pairing);
-      return { ok: true, room: paired === null ? null : (registry.roomOn(paired)?.id ?? null) };
+      return {
+        ok: true,
+        room: paired === null ? null : (registry.roomOn(paired)?.room.id ?? null),
+      };
     },
   );
   if (!named.ok) return named;

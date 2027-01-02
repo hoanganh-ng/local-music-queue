@@ -591,6 +591,7 @@ const everyKind: Record<RoomEvent["type"], true> = {
   "paused-after-failures": true,
   "player-lost": true,
   "player-returned": true,
+  "room-woke": true,
 };
 
 /** Makes the room itself produce every kind of event that needs no wait. */
@@ -634,6 +635,8 @@ function causeEveryEvent(p: Party): Promise<void> {
     work.log(room.switchAutoQueue(true, owner.id));
     work.log(room.playerLost(now));
     work.log(room.playerReturned(null, now));
+    room.fallAsleep(now);
+    work.log(room.wakeUp(owner.id, playId("p7"), now));
   });
 }
 
@@ -676,6 +679,7 @@ test("every kind of log line shows names and titles, but not who opened a vote",
     { type: "auto-queue-switched", enabled: true, by: "Olga", isMine: false },
     { type: "player-lost" },
     { type: "player-returned" },
+    { type: "room-woke", by: "Olga", isMine: false },
     { type: "auto-queue-rested" },
     { type: "auto-queue-woke" },
   ]);

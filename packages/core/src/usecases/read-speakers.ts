@@ -16,7 +16,8 @@ export function readSpeakers(deps: RegistryDeps, by: PersonId): Promise<readonly
   return changeRegistry(deps, ({ registry, starting }) =>
     registry.playersOf(by).map((paired) => {
       const { pairing, name, playerId } = paired;
-      const open = registry.roomOn(paired);
+      const found = registry.roomOn(paired);
+      const open = found === null || found.isSleeping ? null : found.room;
       return {
         pairing,
         name,

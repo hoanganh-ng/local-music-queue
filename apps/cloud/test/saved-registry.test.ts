@@ -102,7 +102,8 @@ test("a registry saved before names keeps its pairing and its open room", async 
         ],
       },
       openRooms: {
-        rooms: [{ id: playing, code: "ABCDEF", ownerId: owner.id, playerId: PLAYER_ID }],
+        rooms: [{ id: playing, code: "ABCDEF", ownerId: owner.id, playerId: PLAYER_ID, turn: 1 }],
+        sleeping: [],
       },
     },
     starting: [],

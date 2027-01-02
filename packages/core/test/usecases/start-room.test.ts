@@ -459,8 +459,9 @@ test("one start that cannot be settled does not hold up another, and is tried ag
       code: typed("ABC234"),
       ownerId: owner.id,
       playerId: speaker,
+      turn: 1,
     };
-    registry.startRoom(place, true);
+    registry.startRoom(place, true, null);
     starting.set(place.id, now);
     starting.set(roomId("room-2"), now);
     starting.set(roomId("later"), now + 1);

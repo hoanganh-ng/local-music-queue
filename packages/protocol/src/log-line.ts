@@ -23,6 +23,7 @@ const event = v.variant("type", [
   v.object({ type: v.literal("song-failed"), entry: song, why: title }),
   v.object({ type: v.literal("paused"), ...byPerson }),
   v.object({ type: v.literal("resumed"), ...byPerson }),
+  v.object({ type: v.literal("room-woke"), ...byPerson }),
   v.object({ type: v.literal("vote-opened") }),
   v.object({
     type: v.literal("vote-closed"),

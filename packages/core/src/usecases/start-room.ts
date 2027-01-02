@@ -21,7 +21,7 @@ type InTheWay = Refused<"other-room-open"> & {
   readonly room: RoomId;
   readonly isStarting: boolean;
 };
-type NotReserved = "no-such-speaker" | "player-offline" | "service-full";
+type NotReserved = "no-such-speaker" | "stale-confirmation" | "player-offline" | "service-full";
 type NotStarted = NotReserved | "other-room-open" | "start-failed" | "start-failed-after-end";
 
 /**
@@ -109,8 +109,8 @@ function reserve(
     if (code === null) return refuse("code-taken"); // bytes that make no code also need new ones
     const playerId = registry.findPlayer(ownerId, pairing)?.playerId;
     if (playerId === undefined) return refuse("no-such-speaker");
-    const room = { id: roomId(deps.newId()), code, ownerId, playerId };
-    const result = registry.startRoom(room, deps.players.isOnline(playerId));
+    const room = { id: roomId(deps.newId()), code, ownerId, playerId, turn: 1 };
+    const result = registry.startRoom(room, deps.players.isOnline(playerId), null);
     if (!result.ok) {
       const { reason } = result;
       if (reason !== "other-room-open") return refuse(reason);

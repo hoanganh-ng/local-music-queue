@@ -29,6 +29,7 @@ const fieldsOf: { readonly [T in Type]: Check<Fields<T>> } = {
   paused: byPerson,
   resumed: byPerson,
   "vote-opened": byPerson,
+  "room-woke": byPerson,
   "vote-closed": shape({
     result: oneOf("skip", "keep"),
     totals: shape({ skip: isNumber, keep: isNumber }),

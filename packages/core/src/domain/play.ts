@@ -87,6 +87,14 @@ export class Play {
     };
   }
 
+  /** The same song from where it stopped, as if nobody had asked for it yet. */
+  again(id: PlayId, now: EpochMs): Play {
+    const play = Play.restore({ ...this.#snapshot, id });
+    play.restart(now);
+    play.resume(now);
+    return play;
+  }
+
   pause(now: EpochMs): void {
     if (this.isPaused) {
       return;

@@ -2,7 +2,13 @@ import { AttemptLimit, type AttemptLimitSnapshot } from "./attempt-limit.ts";
 import type { Code } from "./code.ts";
 import type { AttemptKey, EpochMs, PairingId, PersonId, PlayerId, RoomId } from "./ids.ts";
 import { MAX_WRONG_PAIRING_CODES, MAX_WRONG_ROOM_CODES } from "./limits.ts";
-import { type OpenRoom, OpenRooms, type OpenRoomsSnapshot } from "./open-rooms.ts";
+import {
+  type FoundRoom,
+  type OpenRoom,
+  OpenRooms,
+  type OpenRoomsSnapshot,
+  type Seen,
+} from "./open-rooms.ts";
 import { type Outcome, refuse } from "./outcome.ts";
 import { type Paired, Pairings, type PairingsSnapshot } from "./pairings.ts";
 import type { PlayerName } from "./player-name.ts";
@@ -82,12 +88,12 @@ export class Registry {
       : this.#pairings.claim(claim);
   }
 
-  /** Ends the room that is open on this player, never one on another. */
+  /** Forgets the room on this player, open or sleeping, never one on another. */
   unpair(ownerId: PersonId, pairing: PairingId): Paired | null {
     const unpaired = this.#pairings.unpair(ownerId, pairing);
-    const room = unpaired === null ? null : this.roomOn(unpaired);
-    if (room !== null) {
-      this.#openRooms.close(room.id);
+    const found = unpaired === null ? null : this.roomOn(unpaired);
+    if (found !== null) {
+      this.#openRooms.close(found.room.id);
     }
     return unpaired;
   }
@@ -100,22 +106,41 @@ export class Registry {
     return this.#pairings.name(ownerId, pairing, name);
   }
 
+  /**
+   * Leads to the room that is open on this player, wakes the sleeping one that `wakes` names, or
+   * opens this new one where the owner saw none. `isNew` if a place was taken just now.
+   */
   startRoom(
     room: OpenRoom,
     isPlayerOnline: boolean,
+    wakes: Seen | null,
   ): Outcome<
-    "no-such-speaker" | "player-offline" | "other-room-open" | "service-full" | "code-taken",
+    | "no-such-speaker"
+    | "stale-confirmation"
+    | "player-offline"
+    | "other-room-open"
+    | "service-full"
+    | "code-taken",
     { readonly room: OpenRoom; readonly isNew: boolean }
   > {
     const paired = this.#pairings.ofPlayer(room.playerId);
     if (paired === null || paired.ownerId !== room.ownerId) {
       return refuse("no-such-speaker");
     }
-    // Before another room comes into question, so that none ends for a player that is offline.
-    if (!isPlayerOnline && this.roomOn(paired) === null) {
-      return refuse("player-offline");
+    const found = this.roomOn(paired);
+    if (found !== null && !found.isSleeping) return { ok: true, room: found.room, isNew: false };
+    if (found?.room.id !== wakes?.id || found?.room.turn !== wakes?.turn) {
+      return refuse("stale-confirmation");
     }
-    return this.#openRooms.open(room);
+    // Before another room comes into question, so that none sleeps for a player that is offline.
+    if (!isPlayerOnline) return refuse("player-offline");
+    if (found === null) return this.#openRooms.open(room);
+    const woken = this.#openRooms.wake(found.room.id);
+    return woken.ok ? { ...woken, isNew: true } : woken;
+  }
+
+  sleepRoom(asleep: Seen): void {
+    this.#openRooms.sleep(asleep);
   }
 
   closeRoom(id: RoomId): void {
@@ -130,8 +155,8 @@ export class Registry {
     if (this.#wrongRoomCodes.isBlocked(attemptKey, now)) {
       return refuse("too-many-attempts");
     }
-    const room = this.#openRooms.find(code);
-    return room === null ? refuse("no-such-room") : { ok: true, room };
+    const found = this.#openRooms.find(code);
+    return found === null ? refuse("no-such-room") : { ok: true, room: found.room };
   }
 
   recordWrongCode(kind: "pairing" | "room", attemptKey: AttemptKey, now: EpochMs): void {
@@ -148,19 +173,20 @@ export class Registry {
     return this.#pairings.find(owner, pairing);
   }
 
+  /** The one that is open. */
   roomOf(owner: PersonId): OpenRoom | null {
     return this.#openRooms.ofOwner(owner);
   }
 
-  roomOn({ ownerId, playerId }: Paired): OpenRoom | null {
-    const room = this.#openRooms.ofOwner(ownerId);
-    return room?.playerId === playerId ? room : null;
+  roomOn({ playerId }: Paired): FoundRoom | null {
+    return this.#openRooms.onPlayer(playerId);
   }
 
-  /** What the player of this room is called. Undefined if the room has no place. */
+  /** What the player of this room is called. Undefined if the room is unknown. */
   nameOf(id: RoomId): PlayerName | null | undefined {
-    const room = this.#openRooms.get(id);
-    return room === null ? undefined : (this.#pairings.ofPlayer(room.playerId)?.name ?? null);
+    const found = this.#openRooms.get(id);
+    if (found === null) return undefined;
+    return this.#pairings.ofPlayer(found.room.playerId)?.name ?? null;
   }
 
   whereToGo(
@@ -170,7 +196,9 @@ export class Registry {
     if (paired === null) {
       return "unpaired";
     }
-    const room = this.roomOn(paired);
-    return room === null ? "wait" : { room, pairing: paired.pairing };
+    const found = this.roomOn(paired);
+    return found === null || found.isSleeping
+      ? "wait"
+      : { room: found.room, pairing: paired.pairing };
   }
 }

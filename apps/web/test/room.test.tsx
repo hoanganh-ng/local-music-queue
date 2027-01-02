@@ -2809,6 +2809,7 @@ const kinds: readonly (readonly [ShownEvent, string, string?])[] = [
   [{ type: "song-skipped", entry, ...theirsBy }, "Skipped Numb", "Tom skipped Numb"],
   [{ type: "paused", ...theirsBy }, "Paused the music", "Tom paused the music"],
   [{ type: "resumed", ...mineBy }, "Resumed the music", "You resumed the music"],
+  [{ type: "room-woke", ...mineBy }, "Woke the room", "You woke the room"],
   [
     { type: "auto-queue-switched", enabled: true, ...theirsBy },
     "Switched auto queue on",
@@ -2848,7 +2849,7 @@ test("every kind of activity has its words", async () => {
   expect(lines.map(heardLine)).toEqual(kinds.map(([, seen, heard]) => heard ?? seen));
   // Only what people did is a bubble, with the title bold and the song's picture.
   expect(lines.map((each) => each.querySelector(".bubble") !== null)).toEqual(
-    kinds.map((_, i) => i < 9),
+    kinds.map((_, i) => i < 10),
   );
   expect(texts(page, ".bubble b")).toEqual(["Numb", "Numb", "Numb", "Numb", "Numb"]);
   expect(lines[0]?.querySelector("img")?.getAttribute("loading")).toBe("lazy");

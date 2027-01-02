@@ -47,7 +47,7 @@ function check(deps: RegistryDeps, by: PersonId, pairing: PairingId): Promise<Ch
   return changeRegistry(deps, ({ registry, starting }) => {
     const paired = registry.findPlayer(by, pairing);
     if (paired === null) return null;
-    const room = registry.roomOn(paired)?.id ?? null;
+    const room = registry.roomOn(paired)?.room.id ?? null;
     return { room, isStarting: room !== null && starting.has(room) };
   });
 }

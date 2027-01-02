@@ -1,15 +1,16 @@
+// biome-ignore-all lint/style/noExcessiveLinesPerFile: one class, and every rule of a room that needs more than one of its parts.
 import { mayAskAutoPick } from "./after-queue.ts";
 import { AutoQueue, type AutoQueueSnapshot } from "./auto-queue.ts";
 import type { Code } from "./code.ts";
 import type { EntryId, EpochMs, PersonId, PlayId, RoomId } from "./ids.ts";
-import { DEFAULT_VOLUME } from "./limits.ts";
+import { DEFAULT_VOLUME, ROOM_KEPT_MS } from "./limits.ts";
 import { Members, type MembersSnapshot, type Profile, type Role } from "./members.ts";
 import { type Outcome, refuse } from "./outcome.ts";
 import type { PlaySnapshot } from "./play.ts";
 import { chooseAutoPick } from "./play-history.ts";
 import { Playback, type PlaybackSnapshot } from "./playback.ts";
 import type { QueueEntry } from "./queue.ts";
-import type { EndReason, Events, RoomEvent } from "./room-event.ts";
+import type { Events, RoomEvent } from "./room-event.ts";
 import { nextRoomDeadline } from "./room-schedule.ts";
 import type { Choice } from "./skip-vote.ts";
 import type { FoundVideo, Song, VideoId } from "./song.ts";
@@ -94,12 +95,12 @@ export class Room {
     return this.#nextDeadline().at;
   }
 
-  tick(now: EpochMs): Events & { readonly ended: Exclude<EndReason, "owner-ended"> | null } {
+  tick(now: EpochMs): Events & { readonly isQuiet: boolean } {
     const events: RoomEvent[] = [];
     for (let due = this.#nextDeadline(); due.at <= now; due = this.#nextDeadline()) {
       switch (due.kind) {
-        case "end":
-          return { events, ended: due.reason };
+        case "sleep":
+          return { events, isQuiet: true };
         case "close-vote":
           events.push(...this.#settleVote(due.at));
           break;
@@ -116,7 +117,7 @@ export class Room {
           break;
       }
     }
-    return { events, ended: null };
+    return { events, isQuiet: false };
   }
 
   #nextDeadline() {
@@ -127,6 +128,25 @@ export class Room {
       startDeadline: this.#playback.current?.startDeadline ?? null,
       autoQueueAwake: this.#autoQueue.isAwake,
     });
+  }
+
+  /** A sleeping room is gone then. */
+  get keptUntil(): EpochMs {
+    return this.#lastActivityAt + ROOM_KEPT_MS;
+  }
+
+  fallAsleep(now: EpochMs): void {
+    this.playerLost(now);
+    this.#voting.cancel();
+    this.#autoQueue.forget();
+  }
+
+  wakeUp(by: PersonId, play: PlayId, now: EpochMs): Events {
+    this.#lastActivityAt = now;
+    this.#playerLostAt = now;
+    this.#autoQueue.wake();
+    this.#playback.wakeUp(play, now);
+    return { events: [{ type: "room-woke", by }] };
   }
 
   noteActivity(now: EpochMs): Events {
