@@ -44,7 +44,8 @@ body:has(.room) {
     display: grid;
     /* The queue's rows are measured against it. */
     container-type: inline-size;
-    grid-template-columns: minmax(340px, 43%) minmax(0, 1fr);
+    /* The song has all that the queue does not need. */
+    grid-template-columns: minmax(0, 1fr) min(57%, 100% - 340px, clamp(560px, 40%, 720px));
     grid-template-rows: auto auto minmax(0, 1fr);
   }
 
@@ -112,7 +113,9 @@ body:has(.room) {
      room takes it from the space on the right, and one that lies over the page takes none. */
   .tabs,
   .panel > * {
-    width: calc(100cqw - max(340px, 43cqw) - var(--gap-16) - var(--gap-24));
+    width: calc(
+      min(57cqw, 100cqw - 340px, clamp(560px, 40cqw, 720px)) - var(--gap-16) - var(--gap-24)
+    );
   }
 
   .panel .queue {
