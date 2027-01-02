@@ -3,13 +3,26 @@
   /* What the rest of the window needs of its height: the code shrinks before it would scroll. */
   --rest: 298px;
   display: block;
-  /* Whole squares of 8 pixels, unless the window is too narrow or too low for them. */
-  width: min(100%, var(--full), 100dvh - var(--rest));
+  /* Smaller where the window is narrow or low, but never too small to scan. */
+  width: max(160px, min(100%, 328px, 100dvh - var(--rest)));
   aspect-ratio: 1;
   margin: var(--gap-16) auto 0;
   border-radius: 20px;
   background: var(--white-field);
-  fill: var(--code-ink);
+  /* The light look's colour in both looks: some phones do not read a light code on a dark field. */
+  color-scheme: light;
+  color: var(--act);
+  fill: currentColor;
+}
+
+.qr-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+}
+
+.qr-note {
+  fill: var(--white-field);
 }
 
 /* Here the sentence above the code takes a second line. */
@@ -50,4 +63,28 @@ dialog .copy-link p[role="status"] {
 
 dialog .copy-link p:has(.link) {
   margin-block: var(--gap-8);
+}
+
+/* A low window that is wide enough, such as a phone held sideways: the code stands on the left. */
+@media (min-width: 560px) and (max-height: 480px) {
+  dialog[open]:has(.qr) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: var(--gap-16);
+    width: min(640px, calc(100vw - 32px));
+    padding: var(--gap-16);
+  }
+
+  /* As high as the window allows, and leaving the buttons beside it their width. The numbers are
+     the dialog's own edges: 70 of the height, and 312 of the width with the column beside it. */
+  dialog .qr {
+    grid-area: 1 / 1 / -1 / 2;
+    width: min(328px, 100dvh - 70px, 100vw - 312px);
+    margin: 0;
+  }
+
+  dialog .choices:has(.copy-link) {
+    align-self: end;
+  }
 }

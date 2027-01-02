@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import type { LogLine } from "@lmq/protocol/log-line.ts";
 import { correction, generate } from "lean-qr";
-import { toSvgPath } from "lean-qr/extras/svg";
 import { afterEach, expect, test, vi } from "vitest";
+import { flowingPath } from "../src/qr-shape.ts";
 import { wordsFor } from "../src/wording.ts";
 import { play, roomView, type StandInSocket, song, until, video } from "./stand-ins.ts";
 import { type Answer, tab } from "./tab.tsx";
@@ -712,8 +712,9 @@ test("Invite shows the code and copies the link", async () => {
   expect(one(page, "dialog[open]")?.textContent).toContain("ABCDEF");
   const image = one(page, '[role="img"][aria-label="QR code with the invite link"]');
   const invite = `${window.location.origin}/r/ABCDEF`;
-  const squares = generate(invite, { minCorrectionLevel: correction.M });
-  expect(image?.querySelector("path")?.getAttribute("d")).toBe(toSvgPath(squares));
+  const code = generate(invite, { minCorrectionLevel: correction.Q });
+  const drawing = flowingPath(code.size, (x, y) => code.get(x, y));
+  expect(image?.querySelector("path")?.getAttribute("d")).toBe(drawing);
   await page.click("Copy link");
   await until(() => page.text().includes("Link copied."));
   expect(page.copied).toEqual([`${window.location.origin}/r/ABCDEF`]);
