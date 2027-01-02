@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "vitest";
 import { makeCode } from "../../src/domain/code.ts";
-import { personId, roomId } from "../../src/domain/ids.ts";
+import { personId, playerId, roomId } from "../../src/domain/ids.ts";
 import { ROOM_CODE_LENGTH } from "../../src/domain/limits.ts";
 import { type OpenRoom, OpenRooms } from "../../src/domain/open-rooms.ts";
 import { roundTrip } from "./builders.ts";
@@ -17,7 +17,12 @@ function roomNo(number: number): OpenRoom {
   if (code === null) {
     throw new Error("Invalid fixture room code");
   }
-  return { id: roomId(`room-${number}`), code, ownerId: personId(`owner-${number}`) };
+  return {
+    id: roomId(`room-${number}`),
+    code,
+    ownerId: personId(`owner-${number}`),
+    playerId: playerId(`player-${number}`),
+  };
 }
 
 test("opens at most 20 rooms, and one more when a place is free", () => {
@@ -28,10 +33,18 @@ test("opens at most 20 rooms, and one more when a place is free", () => {
 });
 test("leads an owner back to their open room, even when full", () => {
   for (let i = 0; i < 20; i++) rooms.open(roomNo(i));
-  expect(rooms.open({ ...roomNo(99), ownerId: roomNo(0).ownerId })).toEqual({
+  const { ownerId, playerId } = roomNo(0);
+  expect(rooms.open({ ...roomNo(99), ownerId, playerId })).toEqual({
     ok: true,
     room: roomNo(0),
     isNew: false,
+  });
+});
+test("refuses an owner a second room on another player", () => {
+  rooms.open(roomNo(0));
+  expect(rooms.open({ ...roomNo(1), ownerId: roomNo(0).ownerId })).toEqual({
+    ok: false,
+    reason: "other-room-open",
   });
 });
 test("refuses a code that is in use", () => {

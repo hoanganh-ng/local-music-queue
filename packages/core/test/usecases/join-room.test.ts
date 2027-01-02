@@ -34,7 +34,6 @@ import type { RoomView } from "../../src/usecases/room-view.ts";
 import type { RoomWork } from "../../src/usecases/room-work.ts";
 import { runRoomEvent } from "../../src/usecases/run-room-event.ts";
 import { setVolume } from "../../src/usecases/set-volume.ts";
-import { startRoom } from "../../src/usecases/start-room.ts";
 import { watchRoom } from "../../src/usecases/watch-room.ts";
 import { aSong, HOUR, MINUTE, SECOND } from "../domain/builders.ts";
 import {
@@ -767,7 +766,7 @@ test("another room's pages are sent nothing, and its log stays its own", async (
   const offer = await offerPairingCode(w.deps, second);
   if (!offer.ok) throw new Error(offer.reason);
   await pairPlayer(w.deps, { by: ben.id, code: offer.code, attemptKey: attemptKey("key-Ben") });
-  const started = await startRoom(w.deps, ben);
+  const started = await w.start(ben);
   if (!started.ok) throw new Error(started.reason);
   const other = new Party(w, started.room);
   await other.join(ben);

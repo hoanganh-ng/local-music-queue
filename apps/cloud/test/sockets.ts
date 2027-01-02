@@ -5,17 +5,18 @@ import type { Profile } from "@lmq/core/domain/members.ts";
 import { PLAYER_VERSION, PLAYER_VERSION_HEADER, parseMessage } from "@lmq/protocol/connection.ts";
 import { ToPage } from "@lmq/protocol/to-page.ts";
 import { ToPlayer } from "@lmq/protocol/to-player.ts";
+import * as v from "valibot";
 import { expect } from "vitest";
 import { sessionCookie } from "../src/session.ts";
 import { base64Url } from "../src/signed-value.ts";
 import worker from "../src/worker.ts";
 
 export const routes = [
-  "/api/speaker",
+  "/api/speakers",
   "/api/pair",
   "/api/rooms",
   "/api/join",
-  "/api/replace-player",
+  "/api/name-speaker",
   "/api/unpair-player",
 ] as const;
 export type ApiRoute = (typeof routes)[number];
@@ -109,9 +110,16 @@ export async function offered(player: Awaited<ReturnType<typeof connect>>) {
 export async function pairSpeaker(by: Profile, credential = secret(1), headers?: HeadersInit) {
   const player = await connect(credential, headers);
   const code = await offered(player);
-  await answer(await api("/api/pair", by, { code: typed(code) }), 200, {});
+  const pairing = await pairWith(by, typed(code));
   expect(await player.next()).toEqual({ type: "waiting" });
-  return { player, code };
+  return { player, code, pairing };
+}
+
+/** Answers the new pairing. */
+export async function pairWith(by: Profile, code: string): Promise<string> {
+  const response = await api("/api/pair", by, { code });
+  expect(response.status).toBe(200);
+  return v.parse(v.object({ pairing: v.string() }), await response.json()).pairing;
 }
 
 export function typed(code: string) {
@@ -132,7 +140,7 @@ export async function api(
   const headers = new Headers({ Origin: env.PUBLIC_URL });
   if (by !== null) headers.set("Cookie", await cookie(by));
   for (const [key, value] of new Headers(extra)) headers.set(key, value);
-  const init: RequestInit = { method: path === "/api/speaker" ? "GET" : "POST", headers };
+  const init: RequestInit = { method: path === "/api/speakers" ? "GET" : "POST", headers };
   if (init.method === "POST" && body !== undefined) {
     headers.set("Content-Type", "application/json");
     init.body = JSON.stringify(body);
@@ -149,25 +157,30 @@ export function refusal(response: Response, status: number, refused: string) {
   return answer(response, status, { refused });
 }
 
-export async function speaker(by: Profile): Promise<unknown> {
-  const response = await api("/api/speaker", by);
+const speakersAnswer = v.object({
+  speakers: v.array(
+    v.object({
+      pairing: v.string(),
+      name: v.nullable(v.string()),
+      isWaiting: v.boolean(),
+      room: v.nullable(v.object({ id: v.string(), code: v.string() })),
+    }),
+  ),
+});
+
+export async function speakers(by: Profile) {
+  const response = await api("/api/speakers", by);
   expect(response.status).toBe(200);
-  return response.json();
+  expect(response.headers.get("Cache-Control")).toBe("no-store");
+  return v.parse(speakersAnswer, await response.json()).speakers;
 }
 
-export async function start(by: Profile): Promise<RoomId> {
-  const response = await api("/api/rooms", by);
+/** On the given speaker, or on the one this person paired first. */
+export async function start(by: Profile, chosen?: string, ends: string | null = null) {
+  const pairing = chosen ?? (await speakers(by))[0]?.pairing;
+  const response = await api("/api/rooms", by, { pairing, ends });
   expect(response.status).toBe(200);
-  const value: unknown = await response.json();
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    !("room" in value) ||
-    typeof value.room !== "string"
-  ) {
-    throw new Error("No room in start response");
-  }
-  return roomId(value.room);
+  return roomId(v.parse(v.object({ room: v.string() }), await response.json()).room);
 }
 
 export async function join(by: Profile, code: string): Promise<RoomId> {

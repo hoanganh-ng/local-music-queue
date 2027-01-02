@@ -1,19 +1,19 @@
 import { DurableObject } from "cloudflare:workers";
-import type { PersonId, PlayerId, RoomId } from "@lmq/core/domain/ids.ts";
+import type { PairingId, PersonId, PlayerId, RoomId } from "@lmq/core/domain/ids.ts";
 import { CLEANUP_RETRY_MS } from "@lmq/core/domain/limits.ts";
 import type { Profile } from "@lmq/core/domain/members.ts";
+import type { PlayerName } from "@lmq/core/domain/player-name.ts";
 import type { RegistrySteps } from "@lmq/core/ports/registry-steps.ts";
 import { type Join, joinRoom } from "@lmq/core/usecases/join-room.ts";
 import type { RegistryDeps } from "@lmq/core/usecases/messages.ts";
+import { namePlayer } from "@lmq/core/usecases/name-player.ts";
 import { offerPairingCode } from "@lmq/core/usecases/offer-pairing-code.ts";
 import { type Claim, pairPlayer } from "@lmq/core/usecases/pair-player.ts";
-import type { Confirmed } from "@lmq/core/usecases/read-pairing.ts";
-import { readSpeaker, type Speaker } from "@lmq/core/usecases/read-speaker.ts";
+import { readSpeakers, type Speaker } from "@lmq/core/usecases/read-speakers.ts";
 import { releasePlace } from "@lmq/core/usecases/release-place.ts";
-import { replacePlayer } from "@lmq/core/usecases/replace-player.ts";
 import { routePlayer } from "@lmq/core/usecases/route-player.ts";
-import { startRoom } from "@lmq/core/usecases/start-room.ts";
-import { unpairPlayer } from "@lmq/core/usecases/unpair-player.ts";
+import { startRoom, type Wanted } from "@lmq/core/usecases/start-room.ts";
+import { type Confirmed, unpairPlayer } from "@lmq/core/usecases/unpair-player.ts";
 import { wakeRegistry } from "@lmq/core/usecases/wake-registry.ts";
 import { CLOSED, parseMessage } from "@lmq/protocol/connection.ts";
 import { FromPlayer } from "@lmq/protocol/from-player.ts";
@@ -26,8 +26,8 @@ export class RegistryObject extends DurableObject implements RegistrySteps {
   readonly #registry = createRegistryStorage(this.ctx.storage);
   readonly #waiting = new WaitingPlayers(this.ctx);
 
-  speakerOf(person: PersonId): Promise<Speaker> {
-    return readSpeaker(this.#deps(), person);
+  speakersOf(person: PersonId): Promise<readonly Speaker[]> {
+    return readSpeakers(this.#deps(), person);
   }
 
   async pair(claim: Claim) {
@@ -36,19 +36,16 @@ export class RegistryObject extends DurableObject implements RegistrySteps {
     return result;
   }
 
-  async replace(claim: Claim, seen: Confirmed) {
-    const result = await replacePlayer(this.#deps(), claim, seen);
-    // The new player is waiting with this code, as after the first pairing.
-    if (result.ok) this.#waiting.paired(claim.code);
-    return result;
+  nameSpeaker(by: PersonId, pairing: PairingId, name: PlayerName | null) {
+    return namePlayer(this.#deps(), by, pairing, name);
   }
 
   unpair(by: PersonId, seen: Confirmed) {
     return unpairPlayer(this.#deps(), by, seen);
   }
 
-  start(profile: Profile) {
-    return startRoom(this.#deps(), profile);
+  start(profile: Profile, wanted: Wanted) {
+    return startRoom(this.#deps(), profile, wanted);
   }
 
   join(request: Join) {
@@ -67,7 +64,7 @@ export class RegistryObject extends DurableObject implements RegistrySteps {
     // Pairing may have changed since the Worker checked. Count the socket as it is accepted.
     const unpaired = this.#registry
       .load()
-      .registry.pairings.paired.every(([, id]) => id !== player);
+      .registry.pairings.paired.every(({ playerId }) => playerId !== player);
     const sockets = this.#waiting.accept(player, unpaired);
     if (sockets === null) return Response.json({ refused: "try-again" }, { status: 503 });
 

@@ -7,7 +7,6 @@ import { endRoom } from "../../src/usecases/end-room.ts";
 import { roomView } from "../../src/usecases/room-view.ts";
 import { routePlayer } from "../../src/usecases/route-player.ts";
 import { runRoomEvent } from "../../src/usecases/run-room-event.ts";
-import { startRoom } from "../../src/usecases/start-room.ts";
 import { HOUR, SECOND } from "../domain/builders.ts";
 import { owner, type Party, PLAYER, paired, party, speaker, type World } from "./world.ts";
 
@@ -67,7 +66,7 @@ test("a speaker waits while its room is still starting", async () => {
   const w = await paired();
   w.steps = 0;
   w.stopAfter = 3; // reserved and created, not yet published
-  await startRoom(w.deps, owner);
+  await w.start();
   w.stopAfter = Number.POSITIVE_INFINITY;
   expect(w.rooms.size).toBe(1);
   expect(await routePlayer(w.deps, speaker)).toBe("wait");
@@ -95,7 +94,7 @@ test("a speaker is sent to the room the owner started while an ended one was cle
   // Between the cleanup and the second look: the first Registry call that finds the room gone.
   const change: typeof registry.change = async (apply) => {
     if (next === null && w.rooms.size === 0) {
-      const started = await startRoom(w.deps, owner);
+      const started = await w.start();
       if (!started.ok) throw new Error(started.reason);
       next = started.room;
     }
@@ -109,7 +108,7 @@ test("a speaker is sent to the room the owner started while an ended one was cle
 test("a speaker that missed go-to-room finds its room by asking", async () => {
   const w = await paired();
   const send = () => Promise.reject(new Error("Cannot reach the speaker"));
-  const started = await startRoom({ ...w.deps, players: { ...w.deps.players, send } }, owner);
+  const started = await w.start(owner, { ...w.deps, players: { ...w.deps.players, send } });
   if (!started.ok) throw new Error(started.reason);
   expect(w.notices).toEqual([]);
   expect(await routePlayer(w.deps, speaker)).toEqual(inRoom(w, started));
@@ -148,7 +147,7 @@ test("the view says when the room ends while the speaker is away, and forgets it
 
   // A room whose speaker is missing from its first moment.
   const unreached = await paired();
-  const started = await startRoom(unreached.deps, owner);
+  const started = await unreached.start();
   if (!started.ok) throw new Error(started.reason);
   const view = roomView(unreached.record(started.room), owner.id, unreached.now);
   expect(view.endsAt).toBe(unreached.now + 4 * HOUR);
@@ -160,4 +159,12 @@ test("a speaker coming and going reads nothing from the Registry", async () => {
   await p.connect();
   await p.world.advance(CLEANUP_RETRY_MS);
   expect(p.world.count.registryReads).toBe(registryReads);
+});
+test("only the player of the open room is sent to it", async () => {
+  const p = await party();
+  const w = p.world;
+  const second = playerId("speaker-2");
+  await paired(w, second);
+  expect(await routePlayer(w.deps, speaker)).toEqual(inRoom(w, p));
+  expect(await routePlayer(w.deps, second)).toBe("wait");
 });

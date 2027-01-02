@@ -1,7 +1,8 @@
 import type { Code } from "./code.ts";
-import type { EpochMs, PersonId, PlayerId } from "./ids.ts";
-import { PAIRING_CODE_LIFETIME_MS } from "./limits.ts";
+import type { EpochMs, PairingId, PersonId, PlayerId } from "./ids.ts";
+import { MAX_PLAYERS_PER_OWNER, PAIRING_CODE_LIFETIME_MS } from "./limits.ts";
 import { type Outcome, refuse } from "./outcome.ts";
+import type { PlayerName } from "./player-name.ts";
 
 type WaitingCode = {
   readonly code: Code;
@@ -9,18 +10,25 @@ type WaitingCode = {
   readonly expiresAt: EpochMs;
 };
 
+export type Paired = {
+  readonly pairing: PairingId;
+  readonly ownerId: PersonId;
+  readonly playerId: PlayerId;
+  readonly name: PlayerName | null;
+};
+
 export type PairingsSnapshot = {
   readonly waiting: readonly WaitingCode[];
-  readonly paired: readonly (readonly [PersonId, PlayerId])[];
+  readonly paired: readonly Paired[]; // in the order they were paired
 };
 
 export class Pairings {
   readonly #waiting: Map<Code, WaitingCode>;
-  readonly #paired: Map<PersonId, PlayerId>;
+  readonly #paired: Map<PairingId, Paired>;
 
   private constructor(snapshot: PairingsSnapshot) {
     this.#waiting = new Map(snapshot.waiting.map((offer) => [offer.code, { ...offer }]));
-    this.#paired = new Map(snapshot.paired);
+    this.#paired = new Map(snapshot.paired.map((paired) => [paired.pairing, { ...paired }]));
   }
 
   static empty(): Pairings {
@@ -34,7 +42,7 @@ export class Pairings {
   toSnapshot(): PairingsSnapshot {
     return {
       waiting: Array.from(this.#waiting.values(), (offer) => ({ ...offer })),
-      paired: [...this.#paired],
+      paired: Array.from(this.#paired.values(), (paired) => ({ ...paired })),
     };
   }
 
@@ -43,7 +51,7 @@ export class Pairings {
     code: Code,
     now: EpochMs,
   ): Outcome<"already-paired" | "code-taken", { readonly expiresAt: EpochMs }> {
-    if (this.ownerOf(playerId) !== null) {
+    if (this.ofPlayer(playerId) !== null) {
       return refuse("already-paired");
     }
     const waiting = this.#activeOffer(code, now);
@@ -60,40 +68,61 @@ export class Pairings {
   claim(claim: {
     code: Code;
     by: PersonId;
-    replace: boolean;
+    pairing: PairingId;
     now: EpochMs;
-  }): Outcome<
-    "wrong-code" | "has-player",
-    { readonly playerId: PlayerId; readonly replaced: PlayerId | null }
-  > {
+  }): Outcome<"wrong-code" | "too-many-players", { readonly playerId: PlayerId }> {
     const offer = this.#activeOffer(claim.code, claim.now);
     if (offer === null) {
       return refuse("wrong-code");
     }
-    const replaced = this.playerOf(claim.by);
-    if (replaced !== null && !claim.replace) {
-      return refuse("has-player");
+    if (this.ofOwner(claim.by).length >= MAX_PLAYERS_PER_OWNER) {
+      return refuse("too-many-players");
+    }
+    const { pairing, by: ownerId } = claim;
+    if (this.#paired.has(pairing)) {
+      throw new Error("Pairing ID is already used");
     }
 
-    this.#dropOffers(offer.playerId, claim.now);
-    this.#paired.set(claim.by, offer.playerId);
-    return { ok: true, playerId: offer.playerId, replaced };
+    const { playerId } = offer;
+    this.#dropOffers(playerId, claim.now);
+    this.#paired.set(pairing, { pairing, ownerId, playerId, name: null });
+    return { ok: true, playerId };
   }
 
-  unpair(ownerId: PersonId): PlayerId | null {
-    const player = this.playerOf(ownerId);
-    this.#paired.delete(ownerId);
-    return player;
+  /** An unknown pairing and someone else's look the same. */
+  find(ownerId: PersonId, pairing: PairingId): Paired | null {
+    const found = this.#paired.get(pairing);
+    return found !== undefined && found.ownerId === ownerId ? { ...found } : null;
   }
 
-  playerOf(ownerId: PersonId): PlayerId | null {
-    return this.#paired.get(ownerId) ?? null;
+  unpair(ownerId: PersonId, pairing: PairingId): Paired | null {
+    const found = this.find(ownerId, pairing);
+    if (found !== null) {
+      this.#paired.delete(pairing);
+    }
+    return found;
   }
 
-  ownerOf(playerId: PlayerId): PersonId | null {
-    for (const [ownerId, pairedPlayer] of this.#paired) {
-      if (pairedPlayer === playerId) {
-        return ownerId;
+  name(ownerId: PersonId, pairing: PairingId, name: PlayerName | null): Outcome<"no-such-speaker"> {
+    const found = this.find(ownerId, pairing);
+    if (found === null) {
+      return refuse("no-such-speaker");
+    }
+    this.#paired.set(pairing, { ...found, name });
+    return { ok: true };
+  }
+
+  /** In the order they were paired. */
+  ofOwner(ownerId: PersonId): readonly Paired[] {
+    return Array.from(this.#paired.values())
+      .filter((paired) => paired.ownerId === ownerId)
+      .map((paired) => ({ ...paired }));
+  }
+
+  ofPlayer(playerId: PlayerId): Paired | null {
+    for (const paired of this.#paired.values()) {
+      if (paired.playerId === playerId) {
+        return { ...paired };
       }
     }
     return null;

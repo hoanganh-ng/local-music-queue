@@ -9,24 +9,19 @@ import type { RegistryDeps } from "./messages.ts";
  */
 export async function settleStart(deps: RegistryDeps, id: RoomId): Promise<boolean> {
   const isLive = await deps.roomSteps.isLive(id);
-  const { hasPlace, player } = await changeRegistry(deps, ({ registry, starting }) => {
+  const place = await changeRegistry(deps, ({ registry, starting }) => {
     const wasStarting = starting.delete(id);
     // No longer starting means that another attempt published it after we looked: it keeps its place.
     if (!isLive && wasStarting) registry.closeRoom(id);
-    const place = registry.toSnapshot().openRooms.rooms.find((room) => room.id === id);
-    return {
-      hasPlace: place !== undefined,
-      player: place === undefined ? null : registry.playerOf(place.ownerId),
-    };
+    return registry.toSnapshot().openRooms.rooms.find((room) => room.id === id) ?? null;
   });
   if (!isLive) return false;
-  if (!hasPlace) {
+  if (place === null) {
     await closeRoom(deps, id);
     return false;
   }
-  if (player !== null) {
-    // A failure is ignored because the player also learns its room when it reconnects.
-    await deps.players.send(player, { type: "go-to-room", room: id }).catch(() => undefined);
-  }
+  const { playerId } = place;
+  // A failure is ignored because the player also learns its room when it reconnects.
+  await deps.players.send(playerId, { type: "go-to-room", room: id }).catch(() => undefined);
   return true;
 }

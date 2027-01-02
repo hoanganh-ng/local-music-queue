@@ -5,6 +5,7 @@ import {
   attemptKey,
   type PersonId,
   type PlayerId,
+  pairingId,
   personId,
   playerId,
   roomId,
@@ -25,7 +26,10 @@ const room1: OpenRoom = {
   id: roomId("room-1"),
   code: fixtureCode("234567", ROOM_CODE_LENGTH),
   ownerId: ana,
+  playerId: player1,
 };
+const pairing1 = pairingId("pairing-player-1");
+const pairing2 = pairingId("pairing-player-2");
 let reg: Registry;
 
 beforeEach(() => {
@@ -42,20 +46,20 @@ function fixtureCode(value: string, length: number): Code {
 
 function pairUp(owner: PersonId, player: PlayerId) {
   reg.offerPairingCode(player, code, T0);
-  reg.pair({ code, by: owner, attemptKey: keyA, replace: false, now: T0 });
+  reg.pair({ code, by: owner, pairing: pairingId(`pairing-${player}`), attemptKey: keyA, now: T0 });
 }
 
 function guess(key: AttemptKey, code: Code) {
-  return reg.pair({ code, by: ana, attemptKey: key, replace: false, now: T0 });
+  return reg.pair({ code, by: ana, pairing: pairing1, attemptKey: key, now: T0 });
 }
 
 test("needs a paired player that is online", () => {
-  expect(reg.startRoom(room1, true)).toEqual({ ok: false, reason: "no-player" });
+  expect(reg.startRoom(room1, true)).toEqual({ ok: false, reason: "no-such-speaker" });
   pairUp(ana, player1);
   expect(reg.startRoom(room1, false)).toEqual({ ok: false, reason: "player-offline" });
   expect(reg.whereToGo(player1)).toBe("wait");
   expect(reg.startRoom(room1, true).ok).toBe(true);
-  expect(reg.whereToGo(player1)).toEqual(room1);
+  expect(reg.whereToGo(player1)).toEqual({ room: room1, pairing: pairing1 });
 });
 test("leads an owner to their open room even when the player is offline", () => {
   pairUp(ana, player1);
@@ -91,29 +95,24 @@ test("stops guessing room codes after 10 wrong ones, counted apart from pairing 
   reg = Registry.restore(roundTrip(reg.toSnapshot()));
   expect(reg.findRoom(room1.code, keyA, T0)).toEqual({ ok: false, reason: "too-many-attempts" });
 });
-test("replacing or unpairing a player ends the owner's room", () => {
+test("the owner's other players wait, and unpairing one of them ends nothing", () => {
   pairUp(ana, player1);
+  pairUp(ana, player2);
   reg.startRoom(room1, true);
-  reg.offerPairingCode(player2, code, T0);
-  expect(reg.pair({ code, by: ana, attemptKey: keyA, replace: true, now: T0 })).toMatchObject({
-    endedRoom: room1,
-  });
-  expect(reg.whereToGo(player1)).toBe("unpaired");
   expect(reg.whereToGo(player2)).toBe("wait");
-  reg.startRoom(room1, true);
-  expect(reg.unpair(ana)).toEqual({ unpaired: player2, endedRoom: room1 });
-});
-test("tells an owner's player and open room", () => {
-  expect(reg.playerOf(ana)).toBeNull();
-  expect(reg.roomOf(ana)).toBeNull();
-  pairUp(ana, player1);
-  expect(reg.playerOf(ana)).toBe(player1);
-  expect(reg.roomOf(ana)).toBeNull();
-  reg.startRoom(room1, true);
+  const other = { ...room1, id: roomId("room-2"), playerId: player2 };
+  expect(reg.startRoom(other, false)).toEqual({ ok: false, reason: "player-offline" });
+  expect(reg.startRoom(other, true)).toEqual({ ok: false, reason: "other-room-open" });
+  reg.unpair(ana, pairing2);
+  expect(reg.whereToGo(player2)).toBe("unpaired");
   expect(reg.roomOf(ana)).toEqual(room1);
-  reg.closeRoom(room1.id);
+  reg.unpair(ana, pairing1);
   expect(reg.roomOf(ana)).toBeNull();
-  expect(reg.playerOf(ana)).toBe(player1);
+});
+test("nobody starts a room on another person's player", () => {
+  pairUp(ana, player1);
+  const theirs = { ...room1, ownerId: personId("ben") };
+  expect(reg.startRoom(theirs, true)).toEqual({ ok: false, reason: "no-such-speaker" });
 });
 test("closing a room keeps the pairing and frees the code", () => {
   pairUp(ana, player1);

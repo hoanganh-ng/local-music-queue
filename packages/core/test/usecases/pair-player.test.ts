@@ -3,6 +3,7 @@ import type { Code } from "../../src/domain/code.ts";
 import { attemptKey, type PersonId, playerId, roomId } from "../../src/domain/ids.ts";
 import {
   CODE_ATTEMPTS,
+  MAX_PLAYERS_PER_OWNER,
   PAIRING_CODE_LENGTH,
   PAIRING_CODE_LIFETIME_MS,
 } from "../../src/domain/limits.ts";
@@ -10,7 +11,7 @@ import { changeRegistry } from "../../src/usecases/change-registry.ts";
 import type { Deps } from "../../src/usecases/messages.ts";
 import { offerPairingCode } from "../../src/usecases/offer-pairing-code.ts";
 import { pairPlayer } from "../../src/usecases/pair-player.ts";
-import { readPairing } from "../../src/usecases/read-pairing.ts";
+import { readSpeakers } from "../../src/usecases/read-speakers.ts";
 import { MINUTE } from "../domain/builders.ts";
 import { ann, owner, paired, speaker, typed, World } from "./world.ts";
 
@@ -53,7 +54,7 @@ test("a code works once and a renewed one replaces it", async () => {
   const claim = (by: PersonId, code: Code) =>
     pairPlayer(w.deps, { by, code, attemptKey: attemptKey(by) });
   expect(await claim(owner.id, old.code)).toEqual({ ok: false, reason: "wrong-code" });
-  expect(await claim(owner.id, offer.code)).toEqual({ ok: true });
+  expect(await claim(owner.id, offer.code)).toMatchObject({ ok: true });
   expect(await claim(ann.id, offer.code)).toEqual({ ok: false, reason: "wrong-code" });
   expect(await offerPairingCode(w.deps, speaker)).toEqual({ ok: false, reason: "already-paired" });
 });
@@ -96,7 +97,7 @@ test("refuses a code exactly ten minutes after the offer", async () => {
   w.now += 10 * MINUTE;
   expect(await claim(w, owner.id, code)).toEqual({ ok: false, reason: "wrong-code" });
   w.now -= 1;
-  expect(await claim(w, owner.id, code)).toEqual({ ok: true });
+  expect(await claim(w, owner.id, code)).toMatchObject({ ok: true });
 });
 
 test("a failed save rejects and leaves nobody paired", async () => {
@@ -106,35 +107,31 @@ test("a failed save rejects and leaves nobody paired", async () => {
   w.failNext = "registry.change";
   await expect(claim(w, owner.id, code)).rejects.toThrow();
   expect(w.registry).toEqual(before);
-  expect(await readPairing(w.deps, owner.id)).toBeNull();
-  expect(await claim(w, owner.id, code)).toEqual({ ok: true });
+  expect(await readSpeakers(w.deps, owner.id)).toEqual([]);
+  expect(await claim(w, owner.id, code)).toMatchObject({ ok: true });
 });
 
-test("an owner with a player is refused and the offered code stays usable", async () => {
-  const w = await paired();
+test("the eleventh player is refused and its code still works", async () => {
+  const w = new World();
+  for (let i = 1; i <= MAX_PLAYERS_PER_OWNER; i++) await paired(w, playerId(`mine-${i}`));
   const code = await offered(w, otherSpeaker);
   const { registryWrites } = w.count;
-  expect(await claim(w, owner.id, code)).toEqual({ ok: false, reason: "has-player" });
+  expect(await claim(w, owner.id, code)).toEqual({ ok: false, reason: "too-many-players" });
   expect(w.count.registryWrites).toBe(registryWrites);
-  expect(await claim(w, ann.id, code)).toEqual({ ok: true });
+  expect(await claim(w, ann.id, code)).toMatchObject({ ok: true });
 });
 
 test("each pairing has its own ID, read by its owner only and without a write", async () => {
   const w = await paired();
+  const code = await offered(w, otherSpeaker);
+  const second = await claim(w, owner.id, code);
+  if (!second.ok) throw new Error(second.reason);
   const { registryWrites } = w.count;
-  const mine = await readPairing(w.deps, owner.id);
-  expect(mine).toEqual({ pairing: expect.any(String), room: null });
-  expect(await readPairing(w.deps, ann.id)).toBeNull();
+  const mine = await readSpeakers(w.deps, owner.id);
+  expect(mine.map(({ pairing }) => pairing)).toEqual([w.pairing(), second.pairing]);
+  expect(second.pairing).not.toBe(w.pairing());
+  expect(await readSpeakers(w.deps, ann.id)).toEqual([]);
   expect(w.count.registryWrites).toBe(registryWrites);
-  await claim(w, ann.id, await offered(w, otherSpeaker));
-  expect((await readPairing(w.deps, ann.id))?.pairing).not.toBe(mine?.pairing);
-});
-
-test("a confirmation names the owner's open room", async () => {
-  const w = await paired();
-  const room = { id: roomId("room-1"), code: typed("ABC234"), ownerId: owner.id };
-  await changeRegistry(w.deps, ({ registry }) => registry.startRoom(room, true));
-  expect(await readPairing(w.deps, owner.id)).toMatchObject({ room: room.id });
 });
 
 test("wakes the Registry at the earliest room still starting", async () => {

@@ -14,7 +14,6 @@ import { receiveLookup } from "../../src/usecases/receive-lookup.ts";
 import { resolveLink } from "../../src/usecases/resolve-link.ts";
 import { runRoomEvent } from "../../src/usecases/run-room-event.ts";
 import { searchSongs } from "../../src/usecases/search-songs.ts";
-import { startRoom } from "../../src/usecases/start-room.ts";
 import { SECOND } from "../domain/builders.ts";
 import { ann, ben, owner, Party, PLAYER, paired, party, video, type World } from "./world.ts";
 
@@ -102,7 +101,7 @@ test("the eleventh lookup in a minute is refused, across tabs and kinds", async 
 
 test("a search waits for the speaker's first connection", async () => {
   const w = await paired();
-  const started = await startRoom(w.deps, owner);
+  const started = await w.start();
   if (!started.ok) throw new Error(started.reason);
   const p = new Party(w, started.room);
   await p.join(owner);

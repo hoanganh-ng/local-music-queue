@@ -5,9 +5,11 @@ import {
   commandId,
   connectionId,
   type EpochMs,
+  type PairingId,
   type PersonId,
   type PlayerId,
   type PlayId,
+  pairingId,
   personId,
   playerId,
   playId,
@@ -43,6 +45,7 @@ import { releasePlace } from "../../src/usecases/release-place.ts";
 import { runPlayerReport } from "../../src/usecases/run-room-event.ts";
 import { searchSongs } from "../../src/usecases/search-songs.ts";
 import { startRoom } from "../../src/usecases/start-room.ts";
+import type { Confirmed } from "../../src/usecases/unpair-player.ts";
 import { wakeRegistry } from "../../src/usecases/wake-registry.ts";
 import { wakeRoom } from "../../src/usecases/wake-room.ts";
 import { aSong, roundTrip, T0 } from "../domain/builders.ts";
@@ -72,7 +75,6 @@ export class World {
   now: EpochMs = T0;
   registry: RegistryRecord = {
     registry: Registry.empty().toSnapshot(),
-    pairingIds: [],
     starting: [],
   };
   registryWakeAt: EpochMs | null = null;
@@ -257,6 +259,29 @@ export class World {
     return next;
   }
 
+  /** The pairing of this person's first player, or of the given one. Read without a use of a port. */
+  pairing(by: Profile = owner, player?: PlayerId): PairingId {
+    const { paired } = this.registry.registry.pairings;
+    const found = paired.find(
+      ({ ownerId, playerId }) => ownerId === by.id && (player ?? playerId) === playerId,
+    );
+    return found?.pairing ?? pairingId("none");
+  }
+
+  /** What Home would show in the question before unpairing, also for a room that is starting. */
+  seen(by: Profile = owner, player?: PlayerId): Confirmed {
+    const pairing = this.pairing(by, player);
+    const { paired } = this.registry.registry.pairings;
+    const on = paired.find((one) => one.pairing === pairing)?.playerId;
+    const open = this.registry.registry.openRooms.rooms.find((room) => room.playerId === on);
+    return { pairing, room: open?.id ?? null };
+  }
+
+  /** Starts a room on this person's first player. */
+  start(by: Profile = owner, deps: Deps = this.deps): ReturnType<typeof startRoom> {
+    return startRoom(deps, by, { pairing: this.pairing(by), ends: null });
+  }
+
   record(id: RoomId): RoomRecord {
     const saved = this.rooms.get(id);
     if (saved === undefined) throw new Error(`No room ${id}`);
@@ -360,11 +385,16 @@ function tabOf(person: PersonId): ConnectionId {
   return connectionId(`tab-${person}`);
 }
 
-/** A world where the owner has paired the speaker. */
-export async function paired(world: World = new World()): Promise<World> {
-  const offer = await offerPairingCode(world.deps, speaker);
+/** A world where the owner has paired a speaker that is online, by itself or as one more. */
+export async function paired(
+  world: World = new World(),
+  player: PlayerId = speaker,
+  by: Profile = owner,
+): Promise<World> {
+  world.online.add(player);
+  const offer = await offerPairingCode(world.deps, player);
   if (!offer.ok) throw new Error(offer.reason);
-  const claim = { by: owner.id, code: offer.code, attemptKey: attemptKey("owner") };
+  const claim = { by: by.id, code: offer.code, attemptKey: attemptKey(by.name) };
   const claimed = await pairPlayer(world.deps, claim);
   if (!claimed.ok) throw new Error(claimed.reason);
   return world;
@@ -372,7 +402,7 @@ export async function paired(world: World = new World()): Promise<World> {
 
 export async function party(world: World = new World()): Promise<Party> {
   await paired(world);
-  const started = await startRoom(world.deps, owner);
+  const started = await world.start();
   if (!started.ok) throw new Error(started.reason);
   const p = new Party(world, started.room);
   await p.join(owner);
