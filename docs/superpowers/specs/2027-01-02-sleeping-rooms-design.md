@@ -1,12 +1,12 @@
 # Sleeping rooms and hosts: design
 
 **Date:** 2027-01-02
-**Status:** Written for the Product Owner's approval
+**Status:** Approved by the Product Owner on 2027-01-02, after the Architecture Council
 **Issue:** #72
 
 It changes the [room design](2026-12-28-shared-speaker-room-design.md) and the [page design](2026-12-31-page-design.md). Section 9 lists where. Until it is built, those two describe what exists.
 
-Items marked **(call)** were chosen by the designer, not requested by the Product Owner. They may be changed at review.
+Items marked **(call)** were chosen by the designer and approved with the rest.
 
 ## 1. Intent
 
