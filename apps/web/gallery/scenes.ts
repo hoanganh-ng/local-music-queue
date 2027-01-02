@@ -60,6 +60,11 @@ const living = speaker("pairing-2", "Living room");
 const unnamed = speaker("pairing-1", null);
 const ownRoom = { isWaiting: false, room: { id: "room-1", code: "K7PX4M" } };
 const itOpen = { ...it, ...ownRoom };
+const itAsleep = { ...it, sleeping: { id: "room-1", code: "K7PX4M", turn: 2 } };
+const livingOpen = { ...living, isWaiting: false, room: { id: "room-2", code: "GHJKMN" } };
+const livingAsleep = { ...living, sleeping: { id: "room-2", code: "GHJKMN", turn: 2 } };
+const oneAsleep = signedIn([itAsleep, livingOpen]);
+const longName = "Phòng nghỉ tầng ba, cạnh cửa sổ lớn nhất";
 const two = signedIn([it, living]);
 const oneOpen = signedIn([itOpen, living]);
 const lastRoom = [["K7PX4M", "room-1", "IT"]] as const;
@@ -119,13 +124,53 @@ const homeScenes: readonly Scene[] = [
   },
   {
     id: "swap-failed",
-    name: "The other room ended, this one did not start",
+    name: "The other room is asleep, this one did not start",
     cloud: signedIn([itOpen, living], {
-      "POST /api/rooms": [409, { refused: "start-failed-after-end" }],
+      "POST /api/rooms": [409, { refused: "start-failed-after-sleep" }],
     }),
-    onceChanged: listing(it, living),
+    onceChanged: listing(itAsleep, living),
     press: "Start Living room",
     after: ["Start Living room"],
+  },
+  { id: "home-sleeping", name: "One sleeps, one plays", cloud: oneAsleep, remembered: lastRoom },
+  { id: "home-woken", name: "Woken, the other sleeps", cloud: signedIn([itOpen, livingAsleep]) },
+  {
+    id: "home-sleeping-menu",
+    name: "The three dots of a sleeping speaker",
+    cloud: oneAsleep,
+    press: "More for IT",
+  },
+  { id: "home-wake-asked", name: "Waking while another plays", cloud: oneAsleep, press: "Wake IT" },
+  {
+    id: "home-unpair-sleeping",
+    name: "Unpairing a sleeping speaker",
+    cloud: oneAsleep,
+    press: "More for IT",
+    after: ["Unpair"],
+  },
+  {
+    id: "home-two-sleeping",
+    name: "Two sleeping rooms",
+    cloud: signedIn([itAsleep, livingAsleep]),
+  },
+  {
+    id: "home-sleeping-away",
+    name: "Sleeping, not connected",
+    cloud: signedIn([{ ...itAsleep, isWaiting: false }, living]),
+  },
+  {
+    id: "home-sleeping-long",
+    name: "A sleeping speaker with a name of 40 letters",
+    cloud: signedIn([
+      { ...itAsleep, name: longName },
+      { ...livingOpen, name: "W".repeat(40) },
+    ]),
+  },
+  {
+    id: "home-wake-long",
+    name: "Waking a speaker with a long name",
+    cloud: signedIn([{ ...itAsleep, name: longName }, livingOpen]),
+    press: `Wake ${longName}`,
   },
   {
     id: "menu",
@@ -208,7 +253,7 @@ const homeScenes: readonly Scene[] = [
     id: "long-name-failed",
     name: "A name of 40 letters could not start",
     cloud: signedIn([itOpen, speaker("pairing-2", "W".repeat(40))], {
-      "POST /api/rooms": [409, { refused: "start-failed-after-end" }],
+      "POST /api/rooms": [409, { refused: "start-failed-after-sleep" }],
     }),
     onceChanged: listing(it, speaker("pairing-2", "W".repeat(40))),
     press: `Start ${"W".repeat(40)}`,

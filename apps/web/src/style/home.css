@@ -225,6 +225,17 @@
   box-shadow: inset 0 0 0 3px var(--bad);
 }
 
+/* The moon stands where the dot does. The word beside it says the same. */
+.state.is-sleeping::before {
+  content: none;
+}
+
+.state .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
 .mine .done {
   margin-bottom: var(--gap-8);
 }

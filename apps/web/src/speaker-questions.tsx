@@ -114,8 +114,8 @@ function UnpairQuestion({ visit, question, opener }: Ask<"unpair">) {
       isHeld={isBusy}
     >
       <p>
-        This ends its open room, if it has one. The speaker forgets its name and goes back to
-        showing a pairing code.
+        {question?.room != null && "Its room, with its songs and its link, is gone for good. "}
+        The speaker forgets its name and goes back to showing a pairing code.
       </p>
       {question !== null && question.error !== null && (
         <p class="refused" role="alert">
