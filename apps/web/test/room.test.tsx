@@ -1451,7 +1451,6 @@ test("the owner sees the vote without voting, and can skip now", async () => {
   expect(one(page, ".vote h2")?.textContent).toBe("Guests are voting");
   expect(one(page, ".vote button")).toBeNull();
   expect(block(page, "Skip")?.getAttribute("role")).toBe("img");
-  expect(block(page, "Keep")?.title).toBe("Keep");
   const sent = await pressed(page, socket, "Skip now");
   expect(sent).toMatchObject({ type: "skip-song", play: "play-1" });
 });
@@ -1460,13 +1459,12 @@ test("a kept song says so with its totals, and offers no other vote", async () =
   const kept = { current: first, kept: { skip: 1, keep: 3 }, voteBlocked: "already-kept" };
   const { page, socket } = await room(kept);
   const line = one(page, ".kept");
-  expect(line?.textContent).toBe("Kept 31");
-  expect(line?.querySelectorAll("svg")).toHaveLength(2);
+  expect(line?.textContent).toBe("Kept: 3 keep, 1 skip");
   expect(sideStatus(page)).toBe("The room kept this song: 1 skip, 3 keep.");
   expect(offer(page)).toBeUndefined();
   show(socket, { ...dj, ...kept, voteBlocked: null });
   await until(() => named(page, "Skip") !== undefined);
-  expect(one(page, ".kept")?.textContent).toBe("Kept 31");
+  expect(one(page, ".kept")?.textContent).toBe("Kept: 3 keep, 1 skip");
   // A room saved before totals were kept says only that it was.
   show(socket, { current: first, voteBlocked: "already-kept" });
   await until(() => one(page, ".kept") === null);
@@ -1599,16 +1597,15 @@ test("the vote cannot be used while the connection is lost", async () => {
   expect(again.actions).toEqual([]);
 });
 
-test("the vote's icons are named for screen readers", async () => {
+test("each side of the vote says its choice and its votes", async () => {
   const { page } = await room(voting({ totals: { skip: 3, keep: 1 } }));
   for (const [choice, name, count] of [
     ["Skip", "Skip, 3 votes", "3"],
     ["Keep", "Keep, 1 vote", "1"],
   ] as const) {
     const side = block(page, choice);
-    expect([side?.getAttribute("aria-label"), side?.title]).toEqual([name, choice]);
-    expect(side?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    expect(side?.textContent).toBe(count);
+    expect(side?.getAttribute("aria-label")).toBe(name);
+    expect(side?.textContent).toBe(`${choice}${count}`);
   }
 });
 

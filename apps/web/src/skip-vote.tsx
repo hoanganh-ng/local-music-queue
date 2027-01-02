@@ -66,7 +66,7 @@ function VoteOffer({ connection, play, isTooFew }: Offer) {
     <>
       <div class="controls is-only">
         <OpeningButton
-          icon="against"
+          icon="hand"
           words="Vote to skip"
           isOff={isAway || isTooFew}
           describedBy={isTooFew ? noteId : undefined}
@@ -143,24 +143,20 @@ type BlockProps = {
   cast: (() => void) | null;
 };
 
-const choices = {
-  skip: { name: "Skip", icon: "against" },
-  keep: { name: "Keep", icon: "favour" },
-} as const;
+const names = { skip: "Skip", keep: "Keep" } as const;
 
 /** One side of the vote. It grows with its votes. */
 function Block({ choice, count, isMine, isOff, cast }: BlockProps) {
-  const { name, icon } = choices[choice];
+  const name = names[choice];
   const shared = {
     class: `side is-${choice}`,
     "aria-label": `${name}, ${count} ${count === 1 ? "vote" : "votes"}`,
-    title: name,
     style: { flexGrow: count + 1 },
   };
   const inside = (
     <>
       <span>
-        <Icon name={icon} />
+        {name}
         {isMine && (
           <span class="mine">
             <Icon name="done" />
@@ -197,11 +193,7 @@ export function KeptLine({ kept }: { kept: RoomView["kept"] }) {
   if (kept === null) return null;
   return (
     <p class="kept" aria-hidden="true">
-      {"Kept "}
-      <Icon name="favour" />
-      {kept.keep}
-      <Icon name="against" />
-      {kept.skip}
+      Kept: {kept.keep} keep, {kept.skip} skip
     </p>
   );
 }

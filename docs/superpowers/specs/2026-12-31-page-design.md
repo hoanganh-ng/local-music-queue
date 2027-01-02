@@ -87,14 +87,15 @@ Rings and outlines are not shadows, and are exempt.
 
 | Buttons | Look |
 |---|---|
-| Search, add, added, close the results, pause, resume, move up, move down, remove, the **Skip** and **Keep** votes | Icon only |
+| Search, add, added, close the results, pause, resume, move up, move down, remove | Icon only |
 | **Volume**, from group 4 on | An icon that opens to its slider, see group 4 |
 | **Vote to skip**, the owner's **Skip**, **Show older** | An icon that opens to show its words under a mouse or with the keyboard's focus |
 | **Invite**, **End room** | Until group 4, as the row above. From then on in the dock on laptops, which shows their words when it opens, and with words in the menu on phones |
-| Answers in dialogs, everything on Home | Icon and words, or words |
+| The **Skip** and **Keep** votes, answers in dialogs, everything on Home | Icon and words, or words |
 
 - An icon stands alone only if it is widely known, or if pressing it opens something that explains itself. Touch screens have no hover, so nothing may depend on it.
-- **Vote to skip** is a thumb down, never the owner's skip icon: that one promises an immediate skip. In the vote, a thumb down is **Skip** and a thumb up is **Keep**, under the question "Skip this song?". **(call)**
+- **Vote to skip** is a hand that points at a bar, so that the hand itself makes the skip sign. It pushes the bar when someone reaches for the button. The Product Owner chose it on 2027-01-02 from drawings, in place of a thumb down. It is never the owner's skip icon: that one promises an immediate skip.
+- In the vote, the two sides say **Skip** and **Keep** in words, without icons, under the question "Skip this song?". Icons there confused the Product Owner.
 - Auto queue is the sign for "endless", two joined loops, wherever it appears. **(call)**
 - Every icon-only button has a spoken name, and its name as a tooltip unless it opens to show it. When one opens, nothing moves under the mouse.
 
@@ -255,9 +256,6 @@ Asked for and approved by the Product Owner on 2027-01-01. It replaces the arran
 - With the speaker offline, the owner's warning says when the room ends: "Check that its computer is on and connected. The room ends at 18:40 if it stays away." This replaces "if it stays away too long". Guests do not see the time, because they can do nothing about it. **(call)**
 
 **The room must also tell pages** how many skip votes are needed, the result and totals of the last vote on this play, when the room closes if the speaker stays away, and whether auto queue is resting. Pages never work these out.
-
-**Kept for a later round**, asked for or agreed by the Product Owner on 2027-01-01 after using group 2. All in one change, not in group 3 or 4:
-- A new icon for **Vote to skip** in place of the thumb down, which they do not like, with a small animation. They choose from drawn proposals.
 
 Work on the player without a screen, such as resuming mid-song and restarting a crashed browser, stays in the build order of the room design and is not part of this document.
 

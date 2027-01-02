@@ -58,7 +58,7 @@
   flex-direction: column;
   align-items: flex-start;
   justify-content: space-between;
-  min-width: 112px;
+  min-width: 120px;
   min-height: 124px;
   padding: var(--gap-16);
   border: 0;
@@ -97,11 +97,10 @@ button.side[aria-disabled="true"] {
   display: flex;
   gap: var(--gap-8);
   align-items: center;
-}
-
-.side .icon {
-  width: 34px;
-  height: 34px;
+  min-height: 28px;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 28px;
 }
 
 .side .mine {
@@ -142,8 +141,47 @@ button.side[aria-disabled="true"] {
   font-weight: 700;
 }
 
-.kept .icon:not(:first-of-type) {
-  margin-left: var(--gap-8);
+.icon.is-hand {
+  width: 36px;
+  height: 28px;
+  /* The bar leaves its box when it is pushed. */
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+}
+
+.controls .opening .icon.is-hand {
+  /* Off the scale: centres the hand in the round of 64. */
+  margin-inline: 14px;
+}
+
+/* Reached for, the hand draws back and pushes the bar. */
+.opening:is(:hover, :focus-visible):not([aria-disabled="true"]) .pushes {
+  animation: push 0.9s cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+.opening:is(:hover, :focus-visible):not([aria-disabled="true"]) .pushed {
+  animation: give 0.9s;
+}
+
+@keyframes push {
+  30% {
+    transform: translateX(-10px);
+  }
+
+  55% {
+    transform: translateX(6px);
+  }
+}
+
+@keyframes give {
+  48% {
+    transform: none;
+  }
+
+  62% {
+    transform: translateX(7px);
+  }
 }
 
 /* Its place is always kept, so that nothing moves when it shows. */
@@ -269,6 +307,11 @@ button.side[aria-disabled="true"] {
 
 /* On a phone the vote is a row of its own, between what scrolls and the field. */
 @media (max-width: 860px) {
+  .controls .opening .icon.is-hand {
+    /* Off the scale: centres the hand in the round of 56. */
+    margin-inline: 10px;
+  }
+
   .now.is-voting .song-top {
     grid-template-columns: 110px minmax(0, 1fr);
     gap: var(--gap-12);

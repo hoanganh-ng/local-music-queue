@@ -1,7 +1,8 @@
 import { Icon, type IconName } from "./icon.tsx";
+import { VotingHand } from "./voting-hand.tsx";
 
 type Props = {
-  icon: IconName;
+  icon: IconName | "hand";
   words: string;
   opener?: preact.RefObject<HTMLButtonElement | null>;
   isOff?: boolean;
@@ -26,7 +27,7 @@ export function OpeningButton(props: Props) {
       onClick={onClick}
       onKeyDown={onKeyDown}
     >
-      <Icon name={icon} />
+      {icon === "hand" ? <VotingHand /> : <Icon name={icon} />}
       {/* The name says the words already, so the ones to be seen are not read. */}
       <span class="reveal" aria-hidden="true">
         <span>{words}</span>
