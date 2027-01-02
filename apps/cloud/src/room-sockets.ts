@@ -125,6 +125,12 @@ export class RoomSockets implements Connections {
     if (message.type === "screen") return;
     const socket = this.#socket(to);
     if (socket === null) return;
+    const held = attachment(socket);
+    // Else a tab left open would show a shared computer's next user what happens in the room.
+    if (held?.kind === "page" && Date.now() >= held.expiresAt) {
+      socket.close(CLOSED.sessionOver, "session-over");
+      return;
+    }
     tell(socket, message);
     if (message.type === "room-ended") socket.close(CLOSED.roomEnded, "room-ended");
   }
