@@ -11,6 +11,7 @@ import { disconnectPlayer } from "../../src/usecases/disconnect-player.ts";
 import { endRoom } from "../../src/usecases/end-room.ts";
 import type { MemberRequest } from "../../src/usecases/messages.ts";
 import { receiveLookup } from "../../src/usecases/receive-lookup.ts";
+import { removeSong } from "../../src/usecases/remove-song.ts";
 import { resolveLink } from "../../src/usecases/resolve-link.ts";
 import { runRoomEvent } from "../../src/usecases/run-room-event.ts";
 import { searchSongs } from "../../src/usecases/search-songs.ts";
@@ -296,6 +297,25 @@ test("an offline speaker is refused and uses no slot", async () => {
   expect(w.to(PLAYER)).toEqual([]);
   expect(w.record(p.room)).toMatchObject({ askedAt: [], lookupCount: 0, lookups: [] });
   await p.connect();
+  expect(await searchSongs(w.deps, p.from(owner.id), "a")).toEqual({ ok: true });
+});
+test("someone with five songs waiting cannot search until one of them leaves the queue", async () => {
+  const p = await party();
+  const w = p.world;
+  await p.join(ann);
+  for (const name of ["1", "2", "3", "4", "5", "6"]) await p.add(owner.id, name);
+  expect(p.waiting).toHaveLength(5); // the first one plays
+  w.sent.length = 0;
+  const before = w.record(p.room);
+  const full = { ok: false, reason: "limit-reached" };
+  expect(await searchSongs(w.deps, p.from(owner.id), "a")).toEqual(full);
+  expect(await resolveLink(w.deps, p.from(owner.id), video("a").videoId)).toEqual(full);
+  expect(w.to(PLAYER)).toEqual([]);
+  expect(w.record(p.room)).toMatchObject({ lookupCount: before.lookupCount, lookups: [] });
+  expect(await searchSongs(w.deps, p.from(ann.id), "a")).toEqual({ ok: true });
+  const next = w.record(p.room).room.playback.queue.entries[0];
+  if (next === undefined) throw new Error("Nothing waits");
+  await removeSong(w.deps, p.from(owner.id), next.id);
   expect(await searchSongs(w.deps, p.from(owner.id), "a")).toEqual({ ok: true });
 });
 test("a lookup over the limit uses no slot, and one person's limit is not another's", async () => {

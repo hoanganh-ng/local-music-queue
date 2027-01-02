@@ -1,30 +1,39 @@
 import type { RoomView } from "@lmq/core/usecases/room-view.ts";
-import { useId, useLayoutEffect, useRef } from "preact/hooks";
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks";
+import type { Environment } from "./environment.ts";
 import { Icon } from "./icon.tsx";
 import { isPanelOpen } from "./panel-words.ts";
 import { ResultsPanel } from "./results-panel.tsx";
 import type { RoomConnection } from "./room-connection.ts";
 import { submitted } from "./submitted.ts";
 
+/** Long enough to see the plus turn into a check. */
+const addedShownMs = 900;
+
 type Props = {
   connection: RoomConnection;
   view: RoomView;
   field: preact.RefObject<HTMLInputElement | null>;
+  later: Environment["later"];
 };
 
 /** The field for words or a link, with the results under it. */
-export function AddSong({ connection, view, field }: Props) {
+export function AddSong({ connection, view, field, later }: Props) {
   const id = useId();
   const { status, unanswered } = connection.state;
   const isAway = !view.isSpeakerOnline || status === "connecting";
+  const { count, limit } = view.ownWaiting;
+  const isFull = count >= limit;
+  const isOff = isAway || isFull;
   const { area, close } = useClosing(connection, field);
+  useClosingWhenAdded(connection, field, later);
   return (
     <div class="field" ref={area}>
       <form
         class="find pill is-edged"
         onSubmit={(event) => {
           const text = submitted(event);
-          if (text !== "" && !isAway) connection.ask(text);
+          if (text !== "" && !isOff) connection.ask(text);
         }}
       >
         <div>
@@ -35,10 +44,10 @@ export function AddSong({ connection, view, field }: Props) {
             type="text"
             enterkeyhint="search"
             autocomplete="off"
-            placeholder={isAway ? "Not available right now" : "Search or paste a link"}
+            placeholder={hintFor(isAway, isFull ? limit : null)}
             // Not `disabled`, which would drop the focus.
-            readOnly={isAway}
-            aria-disabled={isAway || undefined}
+            readOnly={isOff}
+            aria-disabled={isOff || undefined}
           />
         </div>
         {/* Never `disabled`, which would drop the focus. */}
@@ -47,7 +56,7 @@ export function AddSong({ connection, view, field }: Props) {
           class="btn main"
           aria-label="Search"
           title="Search"
-          aria-disabled={isAway || unanswered.includes("find") || undefined}
+          aria-disabled={isOff || unanswered.includes("find") || undefined}
         >
           <Icon name="search" />
         </button>
@@ -55,6 +64,37 @@ export function AddSong({ connection, view, field }: Props) {
       <ResultsPanel connection={connection} view={view} close={close} />
     </div>
   );
+}
+
+/** The number is given when the person has no free slot. */
+function hintFor(isAway: boolean, limit: number | null): string {
+  if (isAway) return "Not available right now";
+  return limit === null ? "Search or paste a link" : `You have ${limit} songs waiting`;
+}
+
+/** An added song closes the results by itself, unless another one is on its way or was refused. */
+function useClosingWhenAdded(
+  connection: RoomConnection,
+  field: preact.RefObject<HTMLInputElement | null>,
+  later: Environment["later"],
+) {
+  const { lookup, refused, unanswered } = connection.state;
+  const isSettled = !unanswered.includes("add-song") && refused?.action !== "add-song";
+  const added = lookup?.status === "found" && isSettled ? lookup.added.length : 0;
+  useEffect(() => {
+    if (added === 0) return;
+    const searched = field.current?.value;
+    return later(addedShownMs, () => {
+      // Only a keyboard's focus goes on to the field. On a phone it would open the keyboard.
+      const isKeyboard = document.activeElement?.matches(".results :focus-visible") === true;
+      connection.dismiss();
+      const input = field.current;
+      if (input === null) return;
+      // Words typed since then are for the next search.
+      if (input.value === searched) input.value = "";
+      if (isKeyboard) input.focus();
+    });
+  }, [connection, lookup?.command, added]);
 }
 
 /** Close, Escape and a press outside put the results away and empty the field. */

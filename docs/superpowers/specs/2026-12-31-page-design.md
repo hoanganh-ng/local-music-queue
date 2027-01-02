@@ -124,7 +124,7 @@ Two panels: joining on the left, the speaker on the right. On phones, joining co
 | Situation | Joining panel | Speaker panel |
 |---|---|---|
 | Signed out | Room code field | "Have a speaker?" and **Continue with Google** |
-| This browser remembers a room | Adds **Back to your last room** with its code; the field says "Another room's code" | |
+| This browser remembers a room | Adds **Back to your last room** with its name, or its code if it has none; the field says "Another room's code" | |
 | Signed in, no speaker | | Three steps and the pairing code field |
 | One speaker or more | | A card for each, see group 6 in section 7 |
 | Own room open | Leaves out "Back" if it is the same room | **Open** on its card |
@@ -190,7 +190,8 @@ The room rules for all of these exist. What is missing is their messages, their 
 | 6. Names and several speakers | A name for each speaker, and choosing which one plays |
 
 **1. Finding and arranging**
-- The adding field takes words or a link, with the hint "Search or paste a link" and the button **Search**. Up to 10 results. The panel stays open after **Add**, so several can be added.
+- The adding field takes words or a link, with the hint "Search or paste a link" and the button **Search**. Up to 10 results. After **Add** the plus turns into a check, and a moment later the results close by themselves. They stay open while another song is being added, or to say why one was refused.
+- Someone without a free slot cannot search: the field is off and says "You have 5 songs waiting". It is on again as soon as one of their songs plays or is removed.
 - The cloud decides whether the text is a link: one piece of text with `://` in it, or beginning with a YouTube address. Everything else is words. A link that names no song is refused as today, never searched for. **(call)**
 - Remove shows only on songs the room says this person may remove. It acts at once, without a question. **(call)**
 - The owner reorders with up and down arrows. Remove stands apart from them, so it is not pressed by mistake.
@@ -262,7 +263,7 @@ Asked for by the Product Owner on 2027-01-02. The Home mockup shows every state.
 - **Right after pairing, one window asks for the name.** **Not now** leaves it out. The card of a speaker without a name says "Speaker", and "Room K7PX4M" in place of "Room open". With two or more of them they are "Speaker 1", "Speaker 2" and so on, in the order they were paired, on Home and in its questions only. **(call)**
 - **Add a speaker** shows the three steps and the pairing code field. **Cancel** goes back to the cards. Nothing ends.
 - In the room, the owner has a small pencil beside the name on a laptop, and **Rename** in the phone's menu. Everyone sees a new name at once.
-- **Back to your last room** on Home keeps the code. Home would show a name before it is known who is looking. **(call)**
+- **Back to your last room** on Home says the name that the room had when this browser last showed it. Asked for by the Product Owner on 2027-01-02.
 - **Invite** says "Invite people to IT", and keeps the code, the QR code and the link.
 - A name too long for its place ends in "…" in the room, and takes more lines on a card. **(call)**
 

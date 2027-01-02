@@ -117,9 +117,15 @@
 
 .back b {
   font-family: "Bricolage Grotesque Variable", "Nunito Sans Variable", system-ui, sans-serif;
+  display: block;
   font-size: 30px;
-  letter-spacing: 0.08em;
   line-height: 36px;
+  white-space: normal; /* a button keeps to one line, a long name cannot */
+  overflow-wrap: anywhere;
+}
+
+.back .code {
+  letter-spacing: 0.08em;
 }
 
 /* Code fields. */

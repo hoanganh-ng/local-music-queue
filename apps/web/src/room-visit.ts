@@ -1,3 +1,4 @@
+import type { RoomView } from "@lmq/core/usecases/room-view.ts";
 import { createApi } from "./api.ts";
 import type { Environment } from "./environment.ts";
 import { type RememberedRooms, rememberedRooms } from "./remembered-rooms.ts";
@@ -19,6 +20,7 @@ export class RoomVisit {
   readonly #listeners = new Set<() => void>();
   #state: VisitState = { phase: "joining" };
   #code: string | null = null;
+  #name: string | null | undefined; // as last remembered; undefined until the first view
   #isRemembered = false;
   #wasShown = false;
   #isClosed = false;
@@ -59,7 +61,7 @@ export class RoomVisit {
     const reply = await createApi(this.#environment.fetch).join(code);
     if (this.#isClosed) return;
     if (reply.ok) {
-      this.#rooms.remember(code, reply.value.room);
+      this.#rooms.remember(code, reply.value.room, null); // its first view tells the name
       this.#connect(reply.value.room);
     } else if (reply.reason === "signed-out") this.#set({ phase: "sign-in" });
     else this.#set({ phase: "refused", reason: reply.reason });
@@ -101,9 +103,9 @@ export class RoomVisit {
     if (view !== null && !this.#wasShown) {
       this.#wasShown = true;
       this.#code = view.code;
-      this.#rooms.remember(view.code, room);
       this.#showCode(view.code);
     }
+    if (view !== null && status !== "ended") this.#rememberName(view, room);
     // Opened by ID and ended before its first view, so only the ID can name it.
     if (status === "ended" && this.#code === null) this.#rooms.forgetRoom(room);
     const isGone = status === "ended" || status === "not-a-member";
@@ -118,6 +120,13 @@ export class RoomVisit {
       }
     }
     this.#changed();
+  }
+
+  /** Home offers the way back by name, also after a new one. */
+  #rememberName({ code, name = null }: RoomView, room: string): void {
+    if (name === this.#name) return;
+    this.#name = name;
+    this.#rooms.remember(code, room, name);
   }
 
   #set(state: VisitState): void {

@@ -250,7 +250,7 @@ export class PageActions {
     this.#lookup = null;
   }
 
-  /** The results stay open for another song, so they show which ones are in already. */
+  /** The results say that the song is in, until the page closes them. */
   #remember({ lookup, videoId }: Extract<FromPage, { type: "add-song" }>): void {
     const current = this.#lookup;
     if (current?.status !== "found" || current.command !== lookup) return;
