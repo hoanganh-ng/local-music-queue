@@ -383,6 +383,8 @@ test("a view shows the songs, whose they are and what the reader may remove", as
   const startedAt = p.world.now;
   expect(view).toEqual({
     code: codeOf(p),
+    name: null,
+    speaker: null,
     role: "guest",
     actions: ["search", "add-song", "vote"],
     voteBlocked: null,

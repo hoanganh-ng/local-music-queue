@@ -10,6 +10,7 @@ import type {
 } from "@lmq/core/domain/ids.ts";
 import type { Member } from "@lmq/core/domain/members.ts";
 import type { PlaySnapshot } from "@lmq/core/domain/play.ts";
+import type { PlayerName } from "@lmq/core/domain/player-name.ts";
 import type { QueueEntry } from "@lmq/core/domain/queue.ts";
 import type { RoomSnapshot } from "@lmq/core/domain/room.ts";
 import { type FoundVideo, parseVideoId, type Song, type VideoId } from "@lmq/core/domain/song.ts";
@@ -129,6 +130,7 @@ const resultSet = shape<ResultSet>({
 export const isRoomRecord = shape<RoomRecord>({
   room: roomSnapshot,
   pairing: isId<PairingId>,
+  name: optional(nullable(isId<PlayerName>)), // only text, as in the Registry
   player: nullable(isId<ConnectionId>),
   hasHadPlayer: isBoolean,
   commandNumber: isNumber,

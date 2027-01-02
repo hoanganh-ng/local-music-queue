@@ -403,7 +403,7 @@ test("continuing a start leaves a room already created, and its wake-up, as they
   const { roomWrites } = w.count;
   w.now += SECOND;
   w.steps = 0;
-  w.stopAfter = 3; // only publishing it is left to save
+  w.stopAfter = 5; // only telling its name and publishing it are left
   expect(await w.start()).toMatchObject({ ok: true });
   expect(w.count.roomWrites).toBe(roomWrites);
   expect([...w.rooms.values()]).toEqual([created]);

@@ -135,6 +135,7 @@ export class RegistryObject extends DurableObject implements RegistrySteps {
         create: (input) => room(input.place.id).create(input),
         isLive: (id) => room(id).isLive(id),
         letIn: (id, profile) => room(id).letIn(id, profile),
+        rename: (id, name) => room(id).rename(id, name),
         close: (id) => room(id).close(id),
       },
       now: Date.now,

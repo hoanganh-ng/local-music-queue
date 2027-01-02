@@ -4,7 +4,7 @@ import { CLOSED } from "@lmq/protocol/connection.ts";
 import type { ToPage } from "@lmq/protocol/to-page.ts";
 import { afterEach, expect, test } from "vitest";
 import worker from "../src/worker.ts";
-import { profile, registry, savedRoom } from "./objects.ts";
+import { profile, registry, room, savedRoom } from "./objects.ts";
 import {
   answer,
   api,
@@ -142,6 +142,22 @@ test("a name is kept until it is taken away, and is not too long", async () => {
   expect(await speakers(owner)).toMatchObject([{ name: null }]);
 });
 
+test("a new name reaches the open room's pages, and its next room has it from the start", async () => {
+  const live = await openRoom();
+  const { pairing } = await confirmation(owner);
+  const named = await api("/api/name-speaker", owner, { pairing, name: "IT" });
+  await answer(named, 200, {});
+  expect(await renamed(live.page)).toMatchObject({ name: "IT", speaker: pairing });
+  expect(await renamed(live.guestPage)).toMatchObject({ name: "IT", speaker: null });
+  expect((await savedRoom(live.id)).record?.name).toBe("IT");
+
+  await live.player.close();
+  await room(live.id).close(live.id);
+  const waiting = await connect(secret(1));
+  expect(await waiting.next()).toEqual({ type: "waiting" });
+  expect((await savedRoom(await start(owner))).record?.name).toBe("IT");
+});
+
 const bodies = {
   "/api/name-speaker": ['{"pairing":"x"}', `{"pairing":"x","name":"${"a".repeat(1_001)}"}`],
   "/api/rooms": ['{"pairing":"x"}', '{"ends":null}'],
@@ -205,6 +221,13 @@ async function ended(live: Awaited<ReturnType<typeof openRoom>>) {
   expect(await last(live.guestPage)).toEqual({ type: "room-ended" });
   expect(await live.guestPage.closed).toBe(CLOSED.roomEnded);
   expect((await savedRoom(live.id)).record).toBeNull();
+}
+
+async function renamed(page: Awaited<ReturnType<typeof openPage>>) {
+  for (;;) {
+    const message = await page.next();
+    if (message?.type === "room" && message.view.name !== null) return message.view;
+  }
 }
 
 async function last(page: Awaited<ReturnType<typeof listen<typeof ToPage>>>) {

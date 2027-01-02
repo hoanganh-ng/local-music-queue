@@ -157,6 +157,12 @@ export class Registry {
     return room?.playerId === playerId ? room : null;
   }
 
+  /** What the player of this room is called. Undefined if the room has no place. */
+  nameOf(id: RoomId): PlayerName | null | undefined {
+    const room = this.#openRooms.get(id);
+    return room === null ? undefined : (this.#pairings.ofPlayer(room.playerId)?.name ?? null);
+  }
+
   whereToGo(
     playerId: PlayerId,
   ): "unpaired" | "wait" | { readonly room: OpenRoom; readonly pairing: PairingId } {

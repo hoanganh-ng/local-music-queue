@@ -19,10 +19,12 @@ type Finished = {
   readonly outgoing: readonly Outgoing[];
 };
 
+type BesidesRoom = Omit<RoomRecord, "room">;
+
 /** One event's working copy. Nothing leaves it before the save. */
 export class RoomWork {
   readonly room: Room;
-  readonly draft: { -readonly [K in Exclude<keyof RoomRecord, "room">]: RoomRecord[K] };
+  readonly draft: { -readonly [K in keyof BesidesRoom]: BesidesRoom[K] };
   readonly now: EpochMs;
   readonly newId: () => string;
   readonly #loaded: RoomRecord;

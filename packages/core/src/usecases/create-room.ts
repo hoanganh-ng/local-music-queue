@@ -23,6 +23,7 @@ function emptyRecord(room: Room, pairing: PairingId): RoomRecord {
   return {
     room: room.toSnapshot(),
     pairing,
+    name: null,
     player: null,
     hasHadPlayer: false,
     commandNumber: 0,

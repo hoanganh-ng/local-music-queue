@@ -60,6 +60,11 @@ export class OpenRooms {
     this.#rooms.delete(id);
   }
 
+  get(id: RoomId): OpenRoom | null {
+    const room = this.#rooms.get(id);
+    return room === undefined ? null : { ...room };
+  }
+
   ofOwner(ownerId: PersonId): OpenRoom | null {
     for (const room of this.#rooms.values()) {
       if (room.ownerId === ownerId) {

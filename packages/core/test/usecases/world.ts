@@ -42,6 +42,7 @@ import { offerPairingCode } from "../../src/usecases/offer-pairing-code.ts";
 import { pairPlayer } from "../../src/usecases/pair-player.ts";
 import { receiveLookup } from "../../src/usecases/receive-lookup.ts";
 import { releasePlace } from "../../src/usecases/release-place.ts";
+import { renameRoom } from "../../src/usecases/rename-room.ts";
 import { runPlayerReport } from "../../src/usecases/run-room-event.ts";
 import { searchSongs } from "../../src/usecases/search-songs.ts";
 import { startRoom } from "../../src/usecases/start-room.ts";
@@ -139,6 +140,7 @@ export class World {
         create: (room) => this.#cross(() => createRoom(deps, room)),
         isLive: (id) => this.#cross(() => isRoomLive(deps, id)),
         letIn: (id, profile) => this.#cross(() => letIn(deps, id, profile)),
+        rename: (id, name) => this.#cross(() => renameRoom(deps, id, name)),
         close: (id) => this.#cross(() => closeOwnRoom(deps, id)),
       },
       registrySteps: changes.registrySteps ?? {
