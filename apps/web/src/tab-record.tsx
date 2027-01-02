@@ -32,12 +32,15 @@ export function TabRecord({ connection, view, chosen, isCovered }: Props) {
 
   return (
     <span class={isPlaying ? "record is-playing" : "record"} aria-hidden="true" ref={disc}>
-      {current === null ? (
-        <span class="song-picture is-small" />
-      ) : (
-        <SongPicture videoId={current.song.videoId} size="small" />
-      )}
-      <i />
+      {/* Only this turns: the record's shadow must keep falling straight down. */}
+      <span class="disc">
+        {current === null ? (
+          <span class="song-picture is-small" />
+        ) : (
+          <SongPicture videoId={current.song.videoId} size="small" />
+        )}
+        <i />
+      </span>
     </span>
   );
 }
@@ -58,7 +61,9 @@ function useRoll(disc: preact.RefObject<HTMLSpanElement | null>, chosen: string)
       const turn = isStill ? 0 : (x / (Math.PI * width)) * 360;
       // It is first put in its place, and rolls only from then on.
       if (record.style.transform !== "") record.setAttribute("data-rolls", "");
-      record.style.transform = `translateX(${x}px) rotate(${turn}deg)`;
+      record.style.transform = `translateX(${x}px)`;
+      const turning = record.querySelector<HTMLElement>(".disc");
+      if (turning) turning.style.transform = `rotate(${turn}deg)`;
     };
     // The letters of the tabs change their width after a choice, and with a font that comes late.
     const afterLetters = (event: TransitionEvent) => {

@@ -14,8 +14,6 @@ export type IconName =
   | "pause"
   | "skip"
   | "sound"
-  | "against"
-  | "favour"
   | "auto"
   | "stop"
   | "dots"
@@ -38,9 +36,6 @@ export function Icon({ name }: { name: IconName }) {
 }
 
 const solid: ReadonlySet<IconName> = new Set(["play", "skip"]);
-
-const thumb =
-  "M7.5 11v9M4 11h3.5L11 4c1.7 0 2.7 1.2 2.4 2.8L12.8 10H18a2 2 0 012 2.4l-1.2 6a2 2 0 01-2 1.6H4z";
 
 // Google's mark keeps Google's own colours in light and dark.
 const shapes: Record<IconName, preact.ComponentChildren> = {
@@ -87,8 +82,6 @@ const shapes: Record<IconName, preact.ComponentChildren> = {
   chat: (
     <path d="M5 5.5h14a2 2 0 012 2v7a2 2 0 01-2 2h-7.5L7 20.5v-4H5a2 2 0 01-2-2v-7a2 2 0 012-2z" />
   ),
-  favour: <path d={thumb} />,
-  against: <path d={thumb} transform="rotate(180 12 12)" />,
   google: (
     <>
       <path

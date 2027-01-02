@@ -58,7 +58,7 @@
   flex-direction: column;
   align-items: flex-start;
   justify-content: space-between;
-  min-width: 112px;
+  min-width: 120px;
   min-height: 124px;
   padding: var(--gap-16);
   border: 0;
@@ -97,11 +97,10 @@ button.side[aria-disabled="true"] {
   display: flex;
   gap: var(--gap-8);
   align-items: center;
-}
-
-.side .icon {
-  width: 34px;
-  height: 34px;
+  min-height: 28px;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 28px;
 }
 
 .side .mine {
@@ -142,8 +141,28 @@ button.side[aria-disabled="true"] {
   font-weight: 700;
 }
 
-.kept .icon:not(:first-of-type) {
-  margin-left: var(--gap-8);
+/* Off, but its words are there to be read by someone who reaches for it: it loses its plate, and
+   only the sign is faint. */
+.controls .opening[aria-describedby][aria-disabled="true"] {
+  background: transparent;
+  opacity: 1;
+}
+
+.opening[aria-describedby][aria-disabled="true"] .icon {
+  opacity: 0.6;
+}
+
+/* Its place is always kept, so that nothing moves when it shows. */
+.few {
+  justify-content: center;
+  margin-top: var(--gap-8);
+  text-align: center;
+  visibility: hidden;
+}
+
+.few.is-asked,
+.controls:has(> .opening:is(:hover, :focus-visible)) + .few {
+  visibility: visible;
 }
 
 /* The white field's ring, because the usual one is faint on the dark side. */

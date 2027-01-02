@@ -73,18 +73,29 @@ mueue.com is an existing film and TV watchlist app. The Product Owner chose the 
 - Heights are whole multiples of 4, and things in one column start at the same edge.
 - Lines, outlines and the small moves that centre a drawing by eye are not gaps, and are exempt.
 
+**Shadows.** Asked for by the Product Owner on 2027-01-01, and approved with pictures on 2027-01-02. One light for the whole page: every shadow falls straight down. There are three heights, and no other shadow. The blur is twice the fall, and what floats higher has a lighter shadow.
+
+| Height | Falls and blurs | What |
+|---|---|---|
+| Card | 4 and 8 pixels | The song's picture, the record on the tabs, the phone's Activity tab |
+| Menu | 12 and 24 pixels | The open dock, the phone's menu, the results |
+| Dialog | 24 and 48 pixels | Dialogs, the phone's Activity drawer |
+
+Rings and outlines are not shadows, and are exempt.
+
 **Less text.** Asked for by the Product Owner after using part 1, and approved with the Room mockup, which shows it. On 2027-01-01 they asked for it again: an icon that carries the meaning is preferred to words on a button. Every screen follows it.
 
 | Buttons | Look |
 |---|---|
-| Search, add, added, close the results, pause, resume, move up, move down, remove, the **Skip** and **Keep** votes | Icon only |
+| Search, add, added, close the results, pause, resume, move up, move down, remove | Icon only |
 | **Volume**, from group 4 on | An icon that opens to its slider, see group 4 |
 | **Vote to skip**, the owner's **Skip**, **Show older** | An icon that opens to show its words under a mouse or with the keyboard's focus |
 | **Invite**, **End room** | Until group 4, as the row above. From then on in the dock on laptops, which shows their words when it opens, and with words in the menu on phones |
-| Answers in dialogs, everything on Home | Icon and words, or words |
+| The **Skip** and **Keep** votes, answers in dialogs, everything on Home | Icon and words, or words |
 
 - An icon stands alone only if it is widely known, or if pressing it opens something that explains itself. Touch screens have no hover, so nothing may depend on it.
-- **Vote to skip** is a thumb down, never the owner's skip icon: that one promises an immediate skip. In the vote, a thumb down is **Skip** and a thumb up is **Keep**, under the question "Skip this song?". **(call)**
+- **Vote to skip** has the usual skip sign, as the owner's **Skip** has. Chosen by the Product Owner on 2027-01-02 in place of a thumb down, after looking at drawings of a hand and of the logo's note. Nobody sees both: a guest has only **Vote to skip**, and the owner only **Skip**.
+- In the vote, the two sides say **Skip** and **Keep** in words, without icons, under the question "Skip this song?". Icons there confused the Product Owner.
 - Auto queue is the sign for "endless", two joined loops, wherever it appears. **(call)**
 - Every icon-only button has a spoken name, and its name as a tooltip unless it opens to show it. When one opens, nothing moves under the mouse.
 
@@ -153,7 +164,7 @@ Laptop: a bar at the top with the logo, room code, adding field and **Invite**. 
 
 States: playing, starting, nothing playing, speaker offline, connection lost, and stopped after 3 failures. In the last one the owner is told to check the player, end the room and start a new one, because **Resume** comes in part 2. Warnings are a strip across the full width, above both halves.
 
-**Nothing playing** is one screen, whether no song has played yet or the songs have run out. It says "Pick a song" and "The speaker is ready. Whatever you add plays right away", instead of the mockup's "Pick the first song". Without auto queue, running out will be common in part 1. **(call)**
+**Nothing playing** is one screen, whether no song has played yet or the songs have run out. It says "Pick a song" and "The speaker is ready. Whatever you add plays right away", instead of the mockup's "Pick the first song". Without auto queue, running out will be common in part 1. **(call)** With the speaker offline and songs waiting, it says "Waiting for the speaker" instead.
 
 Not drawn, so built in the same one-panel layout as the invite page **(call)**: connecting, "The room has ended", "You are not in this room", and connection problems before the room is shown. Each has a way back to Home.
 
@@ -191,7 +202,7 @@ The room rules for all of these exist. What is missing is their messages, their 
 - While a vote runs, the current song shrinks and the vote takes its place: 30 seconds counting down, and two blocks, **Skip** and **Keep**, that grow with their votes. The person's own choice is marked with a tick and a border, and can be changed.
 - Casting a vote does not close the results panel. On phones the vote stays at the bottom of the screen.
 - The owner sees the vote without voting, and has **Skip now**.
-- After a vote that kept the song, the page says so with the totals. With too few guests, a note says to ask the owner.
+- After a vote that kept the song, the page says so with the totals. With too few guests, **Vote to skip** is off. A note says to ask the owner, but only to someone who reaches for the button: with the mouse over it, with the keyboard's focus on it, or by pressing it. Its place is kept, so nothing moves when it shows.
 - A vote can also be started while the music is paused, as the room's rules already allow. **(call)**
 - The volume is sent when the slider is let go, not while it moves. **(call)**
 - A skip while the music is paused leaves it paused, as the room's rules say: the next song waits. The page then says "The music is paused" and offers the owner **Resume**. In the mockup, a skip also resumes; this text wins. **(call)**
@@ -245,11 +256,6 @@ Asked for and approved by the Product Owner on 2027-01-01. It replaces the arran
 - With the speaker offline, the owner's warning says when the room ends: "Check that its computer is on and connected. The room ends at 18:40 if it stays away." This replaces "if it stays away too long". Guests do not see the time, because they can do nothing about it. **(call)**
 
 **The room must also tell pages** how many skip votes are needed, the result and totals of the last vote on this play, when the room closes if the speaker stays away, and whether auto queue is resting. Pages never work these out.
-
-**Kept for a later round**, asked for or agreed by the Product Owner on 2027-01-01 after using group 2. All in one change, not in group 3 or 4:
-- A new icon for **Vote to skip** in place of the thumb down, which they do not like, with a small animation. They choose from drawn proposals.
-- The note about too few guests stays in the background and shows only when someone reaches for the vote.
-- With the speaker offline, nothing playing and songs waiting, the heading says "Waiting for the speaker" instead of "Pick a song".
 
 Work on the player without a screen, such as resuming mid-song and restarting a crashed browser, stays in the build order of the room design and is not part of this document.
 

@@ -322,6 +322,11 @@ export const roomScenes: readonly Scene[] = [
     ...owner,
     ...away,
   }),
+  scene("room-offline-waiting", "Room, songs wait for the speaker", {
+    ...guest,
+    ...away,
+    current: null,
+  }),
   scene("room-lost", "Room, connection lost", guest, { drops: true }),
   scene("room-failed", "Room, three failures", failed),
   scene("room-failed-owner", "Room, three failures, owner", failedOwner),

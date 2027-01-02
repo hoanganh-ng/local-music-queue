@@ -174,7 +174,7 @@ The room enforces these. Hiding a button is not enforcement.
 
 Purpose: skip a song when most people who care do not like it.
 
-1. A guest taps **Skip this**. This opens a **30-second** vote and counts as their skip vote.
+1. A guest taps **Vote to skip**. This opens a **30-second** vote and counts as their skip vote.
 2. Every open page shows **Skip** or **Keep**. The big screen shows the vote prominently with a countdown.
 3. Each guest has one vote and may change it until the vote closes. The guest who added the song votes like anyone else.
 4. When time runs out, the song is skipped if both are true:
@@ -190,7 +190,7 @@ Further rules:
 - The owner is not counted as a guest.
 - A guest can open one vote every 5 minutes.
 - Only one vote runs at a time. If the song ends, fails or is skipped by the owner, the vote is cancelled and has no effect on the next song. **(call)**
-- With fewer than 2 guests a vote cannot pass, so the button is replaced by a note to ask the owner. **(call)**
+- With fewer than 2 guests a vote cannot pass, so it cannot be started, and the page says to ask the owner. **(call)**
 - Auto songs follow the same rules.
 
 "Seen" means connected at any time in the last hour. **(call)**

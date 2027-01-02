@@ -16,7 +16,7 @@
   border-radius: 18px 0 0 18px;
   background: var(--act);
   color: var(--on);
-  box-shadow: 0 2px 14px var(--lift);
+  box-shadow: var(--shadow-card);
   /* The pull is ours, not the browser's. */
   touch-action: none;
   user-select: none;

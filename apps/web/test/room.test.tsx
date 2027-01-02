@@ -571,6 +571,24 @@ test("with the speaker offline, nothing playing shows only its heading", async (
   expect(warning(page)).toContain("Check that its computer is on and connected. The room ends at");
 });
 
+test("with the speaker offline, only a song that plays may keep playing", async () => {
+  const { page, socket } = await room({ isSpeakerOnline: false, current: play() });
+  expect(warning(page)).toContain("This song may keep playing. You can add songs again");
+  show(socket, { isSpeakerOnline: false });
+  await until(() => !warning(page).includes("may keep playing"));
+  expect(warning(page)).toContain("You can add songs again once the speaker is back.");
+});
+
+test("songs that wait for an offline speaker say so", async () => {
+  const waiting = [song("Their Song", "Minh", "B1b2C3d4E_5")];
+  const { page, socket } = await room({ isSpeakerOnline: false, waiting });
+  expect(heading(page)).toBe("Waiting for the speaker");
+  show(socket, { isSpeakerOnline: false, waiting, pausedBecause: "owner" });
+  await until(() => heading(page) === "The music is paused");
+  show(socket, { waiting });
+  await until(() => heading(page) === "Pick a song");
+});
+
 test("the owner reads when the room ends, a guest does not", async () => {
   const endsAt = new Date(2027, 0, 2, 18, 40).getTime();
   const clock = { hour: "numeric", minute: "2-digit" } as const;
@@ -1441,7 +1459,6 @@ test("the owner sees the vote without voting, and can skip now", async () => {
   expect(one(page, ".vote h2")?.textContent).toBe("Guests are voting");
   expect(one(page, ".vote button")).toBeNull();
   expect(block(page, "Skip")?.getAttribute("role")).toBe("img");
-  expect(block(page, "Keep")?.title).toBe("Keep");
   const sent = await pressed(page, socket, "Skip now");
   expect(sent).toMatchObject({ type: "skip-song", play: "play-1" });
 });
@@ -1450,24 +1467,38 @@ test("a kept song says so with its totals, and offers no other vote", async () =
   const kept = { current: first, kept: { skip: 1, keep: 3 }, voteBlocked: "already-kept" };
   const { page, socket } = await room(kept);
   const line = one(page, ".kept");
-  expect(line?.textContent).toBe("Kept 31");
-  expect(line?.querySelectorAll("svg")).toHaveLength(2);
+  expect(line?.textContent).toBe("Kept: 3 keep, 1 skip");
   expect(sideStatus(page)).toBe("The room kept this song: 1 skip, 3 keep.");
   expect(offer(page)).toBeUndefined();
   show(socket, { ...dj, ...kept, voteBlocked: null });
   await until(() => named(page, "Skip") !== undefined);
-  expect(one(page, ".kept")?.textContent).toBe("Kept 31");
+  expect(one(page, ".kept")?.textContent).toBe("Kept: 3 keep, 1 skip");
   // A room saved before totals were kept says only that it was.
   show(socket, { current: first, voteBlocked: "already-kept" });
   await until(() => one(page, ".kept") === null);
   expect(offer(page)).toBeUndefined();
 });
 
-test("with too few guests the page says to ask the owner", async () => {
+test("with too few guests the vote is off, and says why to whoever reaches for it", async () => {
   const words = "Too few guests to vote. Ask the owner to skip.";
   const { page, socket } = await room({ current: first, voteBlocked: "too-few-guests" });
-  expect(one(page, ".now")?.textContent).toContain(words);
-  expect(offer(page)).toBeUndefined();
+  const button = offer(page);
+  expect(button?.getAttribute("aria-disabled")).toBe("true");
+  const note = one(page, `#${button?.getAttribute("aria-describedby")}`);
+  expect(note?.textContent).toBe(words);
+  expect(note?.classList.contains("is-asked")).toBe(false);
+  button?.click();
+  await until(() => note?.classList.contains("is-asked") === true);
+  expect(socket.actions).toEqual([]);
+  // A press elsewhere puts the note away again.
+  one(page, "h1")?.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  await until(() => note?.classList.contains("is-asked") === false);
+  // The same button once a guest has come, so that it keeps the focus.
+  button?.focus();
+  show(socket, { current: first, actions: ["vote"] });
+  await until(() => offer(page)?.getAttribute("aria-disabled") === null);
+  expect(document.activeElement).toBe(offer(page) ?? null);
+  expect(page.text()).not.toContain(words);
   show(socket, { ...dj, current: first });
   await until(() => named(page, "Skip") !== undefined);
   expect(page.text()).not.toContain(words);
@@ -1577,16 +1608,15 @@ test("the vote cannot be used while the connection is lost", async () => {
   expect(again.actions).toEqual([]);
 });
 
-test("the vote's icons are named for screen readers", async () => {
+test("each side of the vote says its choice and its votes", async () => {
   const { page } = await room(voting({ totals: { skip: 3, keep: 1 } }));
   for (const [choice, name, count] of [
     ["Skip", "Skip, 3 votes", "3"],
     ["Keep", "Keep, 1 vote", "1"],
   ] as const) {
     const side = block(page, choice);
-    expect([side?.getAttribute("aria-label"), side?.title]).toEqual([name, choice]);
-    expect(side?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    expect(side?.textContent).toBe(count);
+    expect(side?.getAttribute("aria-label")).toBe(name);
+    expect(side?.textContent).toBe(`${choice}${count}`);
   }
 });
 
@@ -2647,12 +2677,16 @@ test("the record stays upright where motion is reduced", async () => {
     return box(0, this.matches(".slot") ? 100 : 0, 52);
   });
   const { page, socket } = await room();
-  expect(record(page)?.style.transform).toMatch(/^translateX\(100px\) rotate\([1-9]/);
+  const disc = one(page, ".record .disc") as HTMLElement;
+  // The record itself never turns, so its shadow falls straight down.
+  expect(record(page)?.style.transform).toBe("translateX(100px)");
+  expect(disc.style.transform).toMatch(/^rotate\([1-9]/);
   const animate = vi.spyOn(HTMLElement.prototype, "animate");
   vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true } as MediaQueryList);
   activityTab(page).click();
   await until(() => shownTabs(page).open[0] === "activity");
-  expect(record(page)?.style.transform).toBe("translateX(100px) rotate(0deg)");
+  expect(record(page)?.style.transform).toBe("translateX(100px)");
+  expect(disc.style.transform).toBe("rotate(0deg)");
   expect(animate).not.toHaveBeenCalled();
   socket.drop();
 });
