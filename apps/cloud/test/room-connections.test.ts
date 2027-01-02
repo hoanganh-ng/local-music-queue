@@ -210,14 +210,15 @@ test("a message after the session expired changes nothing and closes the page", 
 
 test("a page is told nothing more once its session expired, also when it only listens", async () => {
   const live = await liveRoom({ pages: false });
-  await join(guest, (await savedRoom(live.id)).record.room.code);
+  const code = (await savedRoom(live.id)).record?.room.code ?? "";
+  await join(guest, code);
   const expiresAt = Date.now() + 1_500;
   const page = await openPage(live.id, guest, { Cookie: await cookie(guest, expiresAt) });
   await welcomeAndRoom(page);
-  expect((await page.next()).type).toBe("activity");
+  expect(await page.next()).toMatchObject({ type: "activity" });
   await waitUntil(expiresAt);
   // Someone joining is news for every page in the room.
-  await join(otherGuest, (await savedRoom(live.id)).record.room.code);
+  await join(otherGuest, code);
   expect(await Promise.race([page.closed, page.next()])).toBe(CLOSED.sessionOver);
 });
 
