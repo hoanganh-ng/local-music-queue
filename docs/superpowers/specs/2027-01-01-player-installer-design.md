@@ -1,7 +1,7 @@
 # Player installer and updates: Design
 
 **Date:** 2027-01-01
-**Status:** Approved by the Product Owner on 2027-01-01, with the two calls marked for them, after the Architecture Council had agreed
+**Status:** Approved by the Product Owner on 2027-01-01, with the two calls marked for them, after the Architecture Council had agreed. Live since 2027-01-02 ([check](../../checks/2027-01-02-player-installer.md))
 
 Build step 5 of the [room design](2026-12-28-shared-speaker-room-design.md#11-build-order). Using another speaker and unpairing were built first ([plan](../plans/2027-01-01-another-speaker-implementation.md)), so that a new machine can take over. The room design stays the only source of product behaviour; section 11 lists what changes in it. Items marked **(call)** were chosen by the designer and may be changed at review.
 
