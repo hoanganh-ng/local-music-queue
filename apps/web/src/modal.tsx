@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef } from "preact/hooks";
 
 type Props = {
   isOpen: boolean;
-  heading: string;
+  heading: preact.ComponentChildren;
   /** The button that opened it. The focus goes back there. */
   opener: preact.RefObject<HTMLButtonElement | null>;
   close: () => void;

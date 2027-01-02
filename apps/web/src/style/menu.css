@@ -1,0 +1,32 @@
+/* A plain list of buttons under three dots: in the phone's header and on a speaker's card. */
+.more {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  /* Over what follows, which may be placed too. */
+  z-index: 2;
+  top: 52px;
+  right: 0;
+  display: grid;
+  gap: var(--gap-4);
+  min-width: 190px;
+  padding: var(--gap-8);
+  border: 2px solid var(--edge);
+  border-radius: 26px;
+  background: var(--bg);
+  box-shadow: var(--shadow-menu);
+}
+
+/* A ring outside an item would cross the menu's edge. */
+.menu :focus-visible {
+  outline-offset: -3px;
+}
+
+.menu .btn {
+  justify-content: flex-start;
+  gap: var(--gap-12);
+  min-height: 52px;
+  padding: 0 var(--gap-16);
+}

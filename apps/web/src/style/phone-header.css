@@ -31,33 +31,6 @@
   letter-spacing: 0.08em;
 }
 
-.more {
-  position: relative;
+.phone .more {
   justify-self: end;
-}
-
-.menu {
-  position: absolute;
-  top: 52px;
-  right: 0;
-  display: grid;
-  gap: var(--gap-4);
-  min-width: 190px;
-  padding: var(--gap-8);
-  border: 2px solid var(--edge);
-  border-radius: 26px;
-  background: var(--bg);
-  box-shadow: var(--shadow-menu);
-}
-
-/* A ring outside an item would cross the menu's edge. */
-.menu :focus-visible {
-  outline-offset: -3px;
-}
-
-.menu .btn {
-  justify-content: flex-start;
-  gap: var(--gap-12);
-  min-height: 52px;
-  padding: 0 var(--gap-16);
 }

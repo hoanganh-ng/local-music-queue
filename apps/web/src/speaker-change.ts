@@ -1,32 +1,12 @@
-import type { Api } from "./api.ts";
-import { type Speaker, speakerFrom } from "./speaker.ts";
-import type { HomeState } from "./use-home.ts";
+import type { Speaker } from "./api.ts";
+import { calledOnHome } from "./speaker.ts";
+import { listed, type Question, type Stay } from "./use-home.ts";
 import { wordsFor } from "./wording.ts";
 
-/** The pairing and open room a person saw when asked, which is all they agreed to end. */
-export type Seen = { readonly pairing: string; readonly room: string | null };
+type Reply = { readonly ok: boolean; readonly reason?: string };
+type Unpair = Extract<Question, { kind: "unpair" }>;
 
-export type Question = {
-  readonly kind: "replace" | "unpair";
-  readonly seen: Seen;
-  readonly error: string | null;
-};
-
-/** What a change needs from the visit to Home that it is part of. */
-export type Stay = {
-  readonly api: Api;
-  state(): HomeState;
-  set(changes: Partial<HomeState>): void;
-  /** Answers false once what is asked now should no longer count. */
-  hold(): () => boolean;
-  /** Takes what the cloud says now, as the last word over anything still on its way. */
-  arrive(speaker: Speaker | null, pairing: string | null, changes: Partial<HomeState>): void;
-  signedOut(): void;
-};
-
-type Found = Awaited<ReturnType<Api["speaker"]>>;
-
-/** Moving to another speaker, or unpairing the one there is. Both are asked about first. */
+/** Pairing, naming and unpairing speakers, and the dialogs about them. */
 export class SpeakerChange {
   readonly #stay: Stay;
 
@@ -34,14 +14,29 @@ export class SpeakerChange {
     this.#stay = stay;
   }
 
-  ask(kind: Question["kind"]): void {
-    const { account, isBusy } = this.#stay.state();
-    if (isBusy || account.phase !== "signed-in" || account.speaker.status === "unpaired") return;
-    if (account.pairing === null) return;
-    const room = account.speaker.status === "open" ? account.speaker.room : null;
-    const question = { kind, seen: { pairing: account.pairing, room }, error: null };
-    // Old words go, so that the same ones are heard again if they come back.
-    this.#stay.set({ question, notice: null, problem: null });
+  add(): void {
+    if (this.#stay.state().isBusy) return;
+    this.#stay.set({ isAdding: true, notice: null, problem: null, pairingError: null });
+  }
+
+  cancelAdding(): void {
+    if (this.#stay.state().isBusy) return;
+    this.#stay.set({ isAdding: false, pairingError: null, problem: null });
+  }
+
+  askName(pairing: string): void {
+    const speaker = this.#find(pairing);
+    if (speaker === undefined) return;
+    const name = speaker.name ?? "";
+    this.#ask({ kind: "name", pairing, name, isNew: false, error: null });
+  }
+
+  askUnpair(pairing: string): void {
+    const { account } = this.#stay.state();
+    const speaker = this.#find(pairing);
+    if (account.phase !== "signed-in" || speaker === undefined) return;
+    const called = calledOnHome(account.speakers, pairing);
+    this.#ask({ kind: "unpair", pairing, called, room: speaker.room?.id ?? null, error: null });
   }
 
   /** Also told when Escape has closed the dialog, which nothing here can hold back. */
@@ -49,93 +44,109 @@ export class SpeakerChange {
     if (this.#stay.state().question !== null) this.#stay.set({ question: null });
   }
 
-  /** On to the code of the new speaker. Nothing is sent before it. */
-  goOn(): void {
-    const { question } = this.#stay.state();
-    if (question === null) return;
-    this.#stay.set({ question: null, moving: question.seen, pairingError: null });
-  }
-
-  keep(): void {
-    if (this.#stay.state().isBusy) return;
-    this.#stay.set({ moving: null, pairingError: null, problem: null });
-  }
-
-  async replace(code: string): Promise<void> {
-    const { moving: seen, isBusy } = this.#stay.state();
-    if (seen === null || isBusy) return;
+  async pair(code: string): Promise<void> {
+    const { account, isBusy } = this.#stay.state();
+    if (isBusy || account.phase !== "signed-in") return;
     this.#stay.set({ isBusy: true, notice: null, problem: null, pairingError: null });
     const isCurrent = this.#stay.hold();
-    const reply = await this.#stay.api.replace({ code, ...seen });
-    const found = await this.#stay.api.speaker();
+    const before = new Set(account.speakers.map((each) => each.pairing));
+    const reply = await this.#stay.api.pair(code);
+    const found = await this.#stay.api.speakers();
     if (!isCurrent()) return;
     if (isSignedOut(reply) || isSignedOut(found)) return this.#stay.signedOut();
-    // Only a lost answer is looked up. With no pairing at all, the new speaker is not there.
-    const now = found.ok ? (found.value.pairing ?? null) : seen.pairing;
-    const isLostButDone = lost(reply) && now !== null && now !== seen.pairing;
-    if (reply.ok || isLostButDone) return this.#done(found, "replace");
-    if (reply.reason === "stale-confirmation") return this.#stale(found, reply.reason);
-    // The room may have ended although the code was refused, so what is there now is shown.
-    const changes = { isBusy: false, pairingError: wordsFor(reply.reason) };
-    this.#take(found, changes);
+    // The answer to pairing may have been lost after it had paired the player.
+    const pairing = reply.ok
+      ? reply.value.pairing
+      : listed(found)?.find((each) => !before.has(each.pairing))?.pairing;
+    if (pairing === undefined) {
+      const refused = wordsFor(reply.ok ? "try-again" : reply.reason);
+      return this.#stay.arrive(listed(found), { isBusy: false, pairingError: refused });
+    }
+    // Without the list, the new speaker is shown as one that is still looked for.
+    const unseen = { pairing, name: null, isWaiting: false, room: null };
+    const speakers = listed(found) ?? [...account.speakers, unseen];
+    const name = speakers.find((each) => each.pairing === pairing)?.name ?? "";
+    const changes = {
+      isBusy: false,
+      isAdding: false,
+      notice: "Player paired.",
+      problem: found.ok ? null : wordsFor(found.reason),
+      question: { kind: "name", pairing, name, isNew: true, error: null } as const,
+    };
+    // A player that has just been paired may need a moment to be back.
+    this.#stay.arrive(speakers, changes, true);
+  }
+
+  /** The dialog stays until the cloud has said yes, because the room may not have the name. */
+  async saveName(name: string): Promise<void> {
+    const { question, isBusy } = this.#stay.state();
+    if (question?.kind !== "name" || isBusy) return;
+    this.#stay.set({ isBusy: true, question: { ...question, error: null } });
+    const isCurrent = this.#stay.hold();
+    const reply = await this.#stay.api.nameSpeaker({ pairing: question.pairing, name });
+    const found = await this.#stay.api.speakers();
+    if (!isCurrent()) return;
+    if (isSignedOut(reply) || isSignedOut(found)) return this.#stay.signedOut();
+    if (!reply.ok) return this.#failed(listed(found), wordsFor(reply.reason));
+    const changes = { isBusy: false, question: null };
+    const problem = found.ok ? null : wordsFor(found.reason);
+    this.#stay.arrive(listed(found), { ...changes, problem });
   }
 
   async unpair(): Promise<void> {
     const { question, isBusy } = this.#stay.state();
-    if (question === null || isBusy) return;
-    const { seen } = question;
+    if (question?.kind !== "unpair" || isBusy) return;
     this.#stay.set({ isBusy: true, question: { ...question, error: null } });
     const isCurrent = this.#stay.hold();
-    const reply = await this.#stay.api.unpair(seen);
-    const found = await this.#stay.api.speaker();
+    const { pairing, room } = question;
+    const reply = await this.#stay.api.unpair({ pairing, room });
+    const found = await this.#stay.api.speakers();
     if (!isCurrent()) return;
     if (isSignedOut(reply) || isSignedOut(found)) return this.#stay.signedOut();
-    if (reply.ok || (lost(reply) && isGone(found, seen))) return this.#done(found, "unpair");
-    if (reply.reason === "stale-confirmation") return this.#stale(found, reply.reason);
+    const isGone = listed(found)?.every((each) => each.pairing !== pairing) ?? false;
+    if (reply.ok || (lost(reply) && isGone)) return this.#unpaired(question, listed(found), found);
     // The room may have ended all the same. The question keeps what was seen, for another try.
-    this.#take(found, { isBusy: false });
-    this.#unpairFailed(wordsFor(reply.reason));
+    if (reply.reason !== "stale-confirmation") {
+      return this.#failed(listed(found), wordsFor(reply.reason));
+    }
+    const problem = wordsFor(reply.reason);
+    this.#stay.arrive(listed(found), { isBusy: false, question: null, problem });
   }
 
-  /** Why is said in the question, or on the page if Escape has closed it meanwhile. */
-  #unpairFailed(error: string): void {
-    const { question } = this.#stay.state();
-    if (question === null) this.#stay.set({ problem: error });
-    else this.#stay.set({ question: { ...question, error } });
-  }
-
-  #done(found: Found, kind: Question["kind"]): void {
-    const isReplaced = kind === "replace";
-    // Without an answer: a new player may need a moment, and a freed one is surely gone.
-    const unknown: Speaker = { status: isReplaced ? "looking" : "unpaired" };
-    const speaker = found.ok ? speakerFrom(found.value, "looking") : unknown;
-    this.#stay.arrive(speaker, found.ok ? (found.value.pairing ?? null) : null, {
+  #unpaired(question: Unpair, speakers: readonly Speaker[] | null, found: Reply): void {
+    const { account } = this.#stay.state();
+    if (account.phase !== "signed-in") return;
+    if (question.room !== null) this.#stay.forgetRoom(question.room);
+    // Without the list, the unpaired one is surely gone.
+    const left = account.speakers.filter((each) => each.pairing !== question.pairing);
+    this.#stay.arrive(speakers ?? left, {
       isBusy: false,
       question: null,
-      moving: null,
-      notice: isReplaced ? "Player paired." : "Speaker unpaired.",
-      problem: found.ok ? null : wordsFor(found.reason),
+      notice: "Speaker unpaired.",
+      problem: found.ok ? null : wordsFor(found.reason ?? "try-again"),
     });
   }
 
-  #stale(found: Found, reason: string): void {
-    const changes = { isBusy: false, question: null, moving: null, problem: wordsFor(reason) };
-    this.#take(found, changes);
+  /** Why is said in the dialog, or on the page if Escape has closed it meanwhile. */
+  #failed(speakers: readonly Speaker[] | null, error: string): void {
+    this.#stay.arrive(speakers, { isBusy: false });
+    const { question } = this.#stay.state();
+    if (question === null || question.kind === "switch") this.#stay.set({ problem: error });
+    else this.#stay.set({ question: { ...question, error } });
   }
 
-  #take(found: Found, changes: Partial<HomeState>): void {
-    const speaker = found.ok ? speakerFrom(found.value, "offline") : null;
-    this.#stay.arrive(speaker, found.ok ? (found.value.pairing ?? null) : null, changes);
+  #find(pairing: string): Speaker | undefined {
+    const { account } = this.#stay.state();
+    if (account.phase !== "signed-in") return undefined;
+    return account.speakers.find((each) => each.pairing === pairing);
+  }
+
+  #ask(question: Question): void {
+    if (this.#stay.state().isBusy) return;
+    this.#stay.set({ question, notice: null, problem: null });
   }
 }
 
-const isSignedOut = (reply: { ok: boolean; reason?: string }) => reply.reason === "signed-out";
+const isSignedOut = (reply: Reply) => reply.reason === "signed-out";
 /** Nothing that says what happened came back. */
-const lost = (reply: { ok: boolean; reason?: string }) => reply.reason === "try-again";
-
-/** A missing pairing, as an older cloud sends it, is no sign that anything has changed. */
-function isGone(found: Found, seen: Seen): boolean {
-  if (!found.ok) return false;
-  const { isPaired, pairing } = found.value;
-  return !isPaired || (typeof pairing === "string" && pairing !== seen.pairing);
-}
+const lost = (reply: Reply) => reply.reason === "try-again";

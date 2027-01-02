@@ -1,10 +1,13 @@
 @import "./theme.css";
 @import "./controls.css";
 @import "./home.css";
+@import "./speaker-cards.css";
+@import "./name-window.css";
 @import "./install-line.css";
 @import "./one-panel.css";
 @import "./layout.css";
 @import "./dock.css";
+@import "./menu.css";
 @import "./phone-header.css";
 @import "./room.css";
 @import "./owner-controls.css";

@@ -234,7 +234,7 @@
   list-style: none;
 }
 
-.mine li {
+.mine ol li {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr);
   gap: var(--gap-8) var(--gap-12);
@@ -242,13 +242,13 @@
   counter-increment: step;
 }
 
-.mine li p {
+.mine ol p {
   /* The first line stands level with the middle of the number. */
   padding-top: var(--gap-4);
   line-height: 28px;
 }
 
-.mine li::before {
+.mine ol li::before {
   display: grid;
   place-items: center;
   width: 36px;
@@ -266,20 +266,6 @@
   padding: 0 var(--gap-32);
   border-radius: 42px;
   font-size: 23px;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--gap-16);
-  margin-top: var(--gap-24);
-}
-
-/* Beside Check again it keeps its own width, on phones too. */
-.actions .btn.huge {
-  align-self: center;
-  margin-top: 0;
 }
 
 /* The quieter ways out, under the main button. Their words line up with the column, not their

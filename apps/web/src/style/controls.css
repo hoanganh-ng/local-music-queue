@@ -204,6 +204,8 @@ dialog {
   background: var(--bg);
   box-shadow: var(--shadow-dialog);
   color: var(--ink);
+  /* A speaker's name may be one long word. */
+  overflow-wrap: break-word;
 }
 
 dialog::backdrop {

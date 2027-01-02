@@ -17,6 +17,8 @@ export type IconName =
   | "auto"
   | "stop"
   | "dots"
+  | "pencil"
+  | "unpair"
   | "queue"
   | "chat";
 
@@ -73,6 +75,10 @@ const shapes: Record<IconName, preact.ComponentChildren> = {
   ),
   stop: <rect x="6.5" y="6.5" width="11" height="11" rx="2" />,
   dots: <path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="4" />,
+  pencil: <path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 013 3L8 18.7zM14.5 6l3.5 3.5" />,
+  unpair: (
+    <path d="M9.5 14.5l-2 2a3.2 3.2 0 01-4.5-4.5l3-3M14.5 9.5l2-2a3.2 3.2 0 014.5 4.5l-3 3M4 4l16 16" />
+  ),
   queue: (
     <>
       <path d="M4 7h10M4 12h7M4 17h7M19 7v8.5" />
