@@ -36,7 +36,7 @@
 
 | Meets | What happens |
 |---|---|
-| Old page, new cloud | Its **Start** and its **Unpair** of a speaker with a room are refused, because their form has changed. Its **End room** works only in a room that has never slept. It says to try again, and works after a reload. A room page that hears that its room sleeps keeps showing what it showed, and its buttons are refused |
+| Old page, new cloud | Its **Start** and its **Unpair** of a speaker with a room are refused, because their form has changed. On a room page, everything works until the room has slept for the first time; from then on its buttons are refused. It says to try again, and works after a reload. A room page that hears that its room sleeps keeps showing what it showed |
 | Old Worker or old Registry, new Room | `close`, `isLive` and `letIn` are gone, so the request fails. Nothing ends |
 | New Registry, old Room | `sleep`, `wake`, `settle`, `admit` and `end` do not exist there, so the request fails. Nothing ends |
 | New Room, old Registry | `sleepPlace` fails. The room is asleep already, keeps its place, and tries again every 30 seconds |
@@ -143,7 +143,7 @@ test("a room is kept for 30 days after its last activity, also counted from befo
 
 ### Task 2: A room falls asleep, and is gone after 30 days
 
-**Files:** core `ports/{room-store,room-steps,registry-steps}.ts`, `usecases/{room-work,run-room-event,room-view,connect-member,disconnect-member,rename-room,end-room,release-place,join-room,log-line}.ts`, the new room steps except waking, `sleeping-view.ts`, `finish-sleeping.ts`, `sleep-place.ts`; protocol `{to-page,from-page,log-line}.ts`; cloud `room-object.ts`, `registry-object.ts`, `room-player.ts`, `room-sockets.ts`, `room-pages.ts`, the three saved shapes; web `wording.ts`, `log-words.ts`, and `room-connection.ts` with `page-actions.ts` and `end-room.tsx` as far as the two messages need it; tests and `test/usecases/world.ts`.
+**Files:** core `ports/{room-store,room-steps,registry-steps}.ts`, `usecases/{room-work,run-room-event,room-view,connect-member,disconnect-member,rename-room,end-room,release-place,join-room,log-line}.ts`, the new room steps except waking, `sleeping-view.ts`, `finish-sleeping.ts`, `sleep-place.ts`; protocol `{to-page,from-page,log-line}.ts`; cloud `room-object.ts`, `registry-object.ts`, `room-player.ts`, `room-sockets.ts`, `room-pages.ts`, the three saved shapes; web `wording.ts`, `log-words.ts`, and `room-connection.ts` with `page-actions.ts` and `end-room.tsx` as far as the messages need it: an action keeps the turn of the view it was pressed on, also when it is sent again; tests and `test/usecases/world.ts`.
 
 **Interfaces — Produces:**
 
@@ -171,7 +171,8 @@ export type SleepingView = {
   readonly keptUntil: EpochMs;
 };
 // to-page.ts: { type: "sleeping", view: SleepingView }. RoomView gains `turn: number`, on the wire v.optional(number, 1).
-// from-page.ts: "end-room" gains turn: v.optional(number, 1): a page that does not know turns can only mean the first.
+// from-page.ts: every message that changes something, so all but "read-activity", gains turn: v.optional(number, 1):
+// a page that does not know turns can only mean the first. MemberRequest gains `turn: number`.
 // room-event, log-line: { type: "room-woke", by }
 ```
 
@@ -185,7 +186,7 @@ export type SleepingView = {
 - Entering and leaving the page of a sleeping room is no activity, also when it was opened on purpose. A name given to the speaker reaches it.
 - `connectMember` answers either view. Someone who was never in the room is refused `not-a-member`, as today.
 - `admit`: while asleep, a member is "in" and a stranger "sleeping". `joinRoom` answers the stranger `room-sleeping` and counts no wrong code.
-- `endRoom` takes the turn that was shown. After passing time and before anything else, it refuses `stale-confirmation` for another. So a question asked while the room was open does not end the sleeping room.
+- **Every member action belongs to the turn that the page showed when it was pressed.** `runMemberAction` compares it after passing time and before anything else, also before the activity, and refuses `stale-confirmation` for another. In a sleeping room only `endRoom` passes after that. So nothing that was asked while the room was open changes its sleep or a later turn, and a question about ending it does not either.
 - A player that reaches a sleeping room, with its first word or later, is told `room-ended`. Its socket keeps the turn in which it was let in, and its first word counts only in that turn. So nothing late reaches a later turn.
 - The view of a page is compared as a whole message, so that changing from one kind to the other is always sent.
 
@@ -202,6 +203,7 @@ test("a sleeping room without pages neither reads nor writes until its last day"
 test("a sleeping room is gone 30 days after its last activity, with its code", ...);
 test("opening its page does not keep a sleeping room longer, and costs no more than in an open room", ...);
 test("nobody can change the music of a sleeping room", ...); // every member action: "room-sleeping", record unchanged
+test("an action from an earlier turn, or without one, changes neither the queue nor the last activity", ...); // turn 1 against 2; Task 3 repeats it against 3
 test("its owner ends a sleeping room, a guest cannot", ...);
 test("an ending confirmed while the room was open does not end its sleep, and the other way round", ...); // also without a turn
 test("a sleeping room, stopped anywhere while it ends or expires, is gone by saved wake-ups alone", ...); // also between place and record
@@ -252,10 +254,11 @@ Speaker = { pairing, name, isWaiting, room: Shown | null, sleeping: Shown | null
 
 **Behaviour:**
 - **What was shown must still be so, before anything happens.** A published room on the chosen speaker is simply opened. Otherwise `wakes` must be what is there, and if `sleeps` is given, it must be this person's open room in exactly that turn, also when nothing else is in the way; if not, `stale-confirmation`. Only the sleep that this same request has carried out lifts the second condition for its further attempts.
-- **The room accepts a waking** only while it sleeps, is not ending, and the turn offered is a later one. In that one save: the turn, `hasHadPlayer: false`, `Room.wakeUp` with a new play ID. The same waking again changes nothing. Pages get the room's view.
+- **The room accepts a waking** only while it sleeps, is not ending, and the turn offered is a later one. In that one save: the turn, `player: null`, `holdsPlace: false`, `hasHadPlayer: false`, `Room.wakeUp` with a new play ID. The same waking again changes nothing. Pages get the room's view.
 - **Order of waking:** the Registry saves the place with the next turn and a wake-up in 30 seconds; the room is asked; `settleStart`.
 - **A waking under way** is still shown as the sleep before it, in `readSpeakers` and for every comparison. A second request whose `wakes` is that sleep asks the room for the same turn and settles too, so both lead to the open room. Every other Start, and every **Unpair**, is refused `stale-confirmation` without touching the waking.
 - **`settleStart`** asks `settle`, and then acts only on the place in the turn it asked about. "open": publishes it, as today with its name first, or answers true if it is published. "asleep": puts the place to sleep in the turn after it. "gone": frees it, with today's care for a room that is published meanwhile. If the Registry has the room asleep or in a later turn by then, nothing changes. Only an open room that is in neither list is ended, as today. `wakeRegistry` notes the turn together with the ID.
+- **The speaker is told where to go, also after a stop.** Publishing moves the room from `starting` to `telling` in the Registry's record, `readonly telling?: readonly (readonly [RoomId, EpochMs])[]`, due in 30 seconds. After `go-to-room` was sent, it is taken out. `wakeRegistry` sends it again for what is due and still open, and takes it out. A room in `telling` is published like any other. This mends the same gap in today's start.
 - So a start that never finished is "gone" and never becomes a sleeping room, and a waking that failed is asleep again.
 - **`makeWay`** calls `sleep` in place of `closeRoom`. "stale" refuses the whole request.
 - **`unpairPlayer`** compares ID and turn, open or sleeping, before it ends the room; the room compares them once more; "stale" and "gone" are refused. As today, it unpairs only if no room is left.
@@ -272,7 +275,8 @@ test("the speaker is asked for the current song as a new play from where it stop
 test("waking, stopped anywhere, goes the way that the room had taken", ...);
 // atEveryStop; note whether the room's record was awake; then only w.advance, no new request.
 // not accepted: same code and keptUntil, no place, nothing played.
-// accepted: one place, one "room-woke", one play by `follow`, every page on the room's view
+// accepted: one place, one "room-woke", one play by `follow`, every page on the room's view.
+// The waiting player connects only when it gets `go-to-room`
 test("a waking that arrives after the Registry gave up does not open the room", ...); // wake held back, advance 31 s, delivered
 test("two wakings at once open the room once, and both lead there", ...); // one "room-woke", one play by `follow`, turn 3
 test("waking is refused without the speaker, or while every place is taken, and nothing is lost", ...);
@@ -280,6 +284,7 @@ test("a Wake from before a later waking and sleep changes nothing", ...); // als
 test("while a room is being woken, an old Start and an Unpair are refused and the waking goes on", ...);
 test("a late answer to settling does not touch a room that sleeps again", ...); // "open" held back, then a switch away
 test("a late sleepPlace does not touch the next waking", ...);
+test("a waking before the answer to sleepPlace plays only on the speaker's new connection", ...); // answer held back after the Registry saved
 test("a Start beside no room does not wake one that fell asleep since", ...);
 test("starting the other speaker puts the named room to sleep, and back again", ...);
 test("a room that was not named, or is in another turn, is not put to sleep", ...);
@@ -428,7 +433,7 @@ test("a room that fell asleep is still remembered, one that is gone is not", ...
 - Codex reviews the whole branch once, with the Review Focus above. Only what a person would notice is fixed; rarer cases go on the list for later.
 - **Trial on a local cloud:** the live version saves an open room with songs and a second paired speaker. The new version starts on that data. The room goes on; the other speaker starts and the room sleeps; it wakes with its songs, link and position; it is ended from its sleeping page.
 - The Product Owner says yes to merging and deploying.
-- **Right before the deploy** the Product Owner does one thing in each open room, such as changing the volume, and starts nothing for a minute. That puts every 3-day limit three days away, so none runs out on the old code.
+- **Right before the deploy** both 3-day clocks of each open room are checked; there are only the Product Owner's own rooms. They change the volume in each, and its page says that the speaker is connected, or shows an end that is at least a day away. Otherwise the speaker is connected first. No speaker is started or changed until the deploy is complete.
 
 ## After it is live
 
