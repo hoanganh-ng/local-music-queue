@@ -53,6 +53,7 @@ import { startRoom } from "../../src/usecases/start-room.ts";
 import type { Confirmed } from "../../src/usecases/unpair-player.ts";
 import { wakeRegistry } from "../../src/usecases/wake-registry.ts";
 import { wakeRoom } from "../../src/usecases/wake-room.ts";
+import { wakeSleepingRoom } from "../../src/usecases/wake-sleeping-room.ts";
 import { aSong, roundTrip, T0 } from "../domain/builders.ts";
 
 export const owner: Profile = { id: personId("sub-owner"), name: "Olga", picture: null };
@@ -144,6 +145,7 @@ export class World {
         create: (room) => this.#cross(() => createRoom(deps, room)),
         sleep: (seen) => this.#cross(() => sleepOwnRoom(deps, seen)),
         settle: (open) => this.#cross(() => settleTurn(deps, open)),
+        wake: (open, by) => this.#cross(() => wakeSleepingRoom(deps, open, by)),
         admit: (id, profile) => this.#cross(() => admit(deps, id, profile)),
         rename: (id, name) => this.#cross(() => renameRoom(deps, id, name)),
         end: (seen) => this.#cross(() => endOwnRoom(deps, seen)),
@@ -282,12 +284,12 @@ export class World {
     const { paired } = this.registry.registry.pairings;
     const on = paired.find((one) => one.pairing === pairing)?.playerId;
     const open = this.registry.registry.openRooms.rooms.find((room) => room.playerId === on);
-    return { pairing, room: open?.id ?? null };
+    return { pairing, room: open === undefined ? null : { id: open.id, turn: open.turn } };
   }
 
   /** Starts a room on this person's first player. */
   start(by: Profile = owner, deps: Deps = this.deps): ReturnType<typeof startRoom> {
-    return startRoom(deps, by, { pairing: this.pairing(by), ends: null });
+    return startRoom(deps, by, { pairing: this.pairing(by), wakes: null, sleeps: null });
   }
 
   record(id: RoomId): RoomRecord {

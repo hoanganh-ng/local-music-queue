@@ -62,6 +62,15 @@ export class RoomWork {
     this.draft.results = [];
   }
 
+  /** The player that is on its way is a new one, and its absence so far is no loss. */
+  wakeUp(turn: number, by: PersonId): void {
+    this.draft.turn = turn;
+    this.draft.player = null;
+    this.draft.holdsPlace = false;
+    this.draft.hasHadPlayer = false;
+    this.log(this.room.wakeUp(by, playId(this.newId()), this.now));
+  }
+
   log(result: Events): void {
     for (const event of result.events) {
       this.draft.logCount++;

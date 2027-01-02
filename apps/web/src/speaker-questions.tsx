@@ -76,7 +76,7 @@ function SwitchQuestion({ visit, question, opener }: Ask<"switch">) {
       isHeld={isBusy}
     >
       <p>
-        This ends the room at <bdi>{question?.endsCalled}</bdi>, with its waiting songs.
+        This ends the room at <bdi>{question?.sleepsCalled}</bdi>, with its waiting songs.
       </p>
       <Choices visit={visit} go={() => void visit.starting.confirm()}>
         {/* One piece, or the button's gap would stand between the words. */}

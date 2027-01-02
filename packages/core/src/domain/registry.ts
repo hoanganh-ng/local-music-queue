@@ -4,6 +4,7 @@ import type { AttemptKey, EpochMs, PairingId, PersonId, PlayerId, RoomId } from 
 import { MAX_WRONG_PAIRING_CODES, MAX_WRONG_ROOM_CODES } from "./limits.ts";
 import {
   type FoundRoom,
+  isSameSeen,
   type OpenRoom,
   OpenRooms,
   type OpenRoomsSnapshot,
@@ -129,9 +130,7 @@ export class Registry {
     }
     const found = this.roomOn(paired);
     if (found !== null && !found.isSleeping) return { ok: true, room: found.room, isNew: false };
-    if (found?.room.id !== wakes?.id || found?.room.turn !== wakes?.turn) {
-      return refuse("stale-confirmation");
-    }
+    if (!isSameSeen(found?.room ?? null, wakes)) return refuse("stale-confirmation");
     // Before another room comes into question, so that none sleeps for a player that is offline.
     if (!isPlayerOnline) return refuse("player-offline");
     if (found === null) return this.#openRooms.open(room);

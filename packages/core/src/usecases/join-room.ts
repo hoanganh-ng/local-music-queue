@@ -12,8 +12,9 @@ export type Join = {
   readonly profile: Profile;
 };
 
-/** Every code that leads nowhere gets the same answer and is counted once. Someone new to a
- * sleeping room is told that it sleeps.
+/**
+ * Every code that leads nowhere gets the same answer and is counted once. Someone new to a sleeping
+ * room is told that it sleeps.
  */
 export async function joinRoom(
   deps: RegistryDeps,
@@ -40,7 +41,9 @@ function findRoom(
 ): Promise<Outcome<"too-many-attempts" | "no-such-room", { readonly room: RoomId }>> {
   return changeRegistry(deps, ({ registry, starting, now }) => {
     const found = registry.findRoom(code, attemptKey, now);
-    if (found.ok && !starting.has(found.room.id)) return { ok: true, room: found.room.id };
+    // A room that is being woken is there already. Only a new one is unknown until it is published.
+    const isUsable = found.ok && (found.room.turn > 1 || !starting.has(found.room.id));
+    if (isUsable) return { ok: true, room: found.room.id };
     if (!found.ok && found.reason === "too-many-attempts") return refuse(found.reason);
     // Returned, not thrown, so the wrong code is counted in the same save.
     registry.recordWrongCode("room", attemptKey, now);

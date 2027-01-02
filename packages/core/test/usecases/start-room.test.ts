@@ -6,6 +6,7 @@ import {
   MAX_OPEN_ROOMS,
   PAIRING_CODE_LENGTH,
 } from "../../src/domain/limits.ts";
+import type { Seen } from "../../src/domain/open-rooms.ts";
 import { changeRegistry } from "../../src/usecases/change-registry.ts";
 import { closeRoom } from "../../src/usecases/close-room.ts";
 import { endRoom } from "../../src/usecases/end-room.ts";
@@ -37,15 +38,23 @@ function places(w: World) {
 
 const second = playerId("speaker-2");
 
+const DAY = 24 * HOUR;
+const stale = { ok: false, reason: "stale-confirmation" };
+
+function sleepers(w: World) {
+  return w.registry.registry.openRooms.sleeping;
+}
+
 /** The room on the first speaker, and a second speaker that is waiting. */
 async function switchable() {
   const p = await party();
   await paired(p.world, second);
-  return { world: p.world, room: p.room };
+  return { world: p.world, p, room: p.room, seen: p.seen };
 }
 
-function startOn(w: World, player: PlayerId, ends: RoomId | null, deps: Deps = w.deps) {
-  return startRoom(deps, owner, { pairing: w.pairing(owner, player), ends });
+function startOn(w: World, player: PlayerId, sleeps: Seen | null, deps: Deps = w.deps) {
+  const pairing = w.pairing(owner, player);
+  return startRoom(deps, owner, { pairing, wakes: null, sleeps });
 }
 
 async function started(w: World): Promise<RoomId> {
@@ -480,7 +489,7 @@ test("each speaker is told as waiting, away or in a room, without a write", asyn
   const w = await paired(await paired(), second);
   const [one, two] = [w.pairing(), w.pairing(owner, second)];
   const mine = () => readSpeakers(w.deps, owner.id);
-  const waiting = { name: null, isWaiting: true, room: null };
+  const waiting = { name: null, isWaiting: true, room: null, sleeping: null };
   const { registryWrites } = w.count;
   expect(await mine()).toEqual([
     { ...waiting, pairing: one },
@@ -504,41 +513,47 @@ test("a room still starting is not told to Home as open", async () => {
 
 test("an owner has several players, and each stays paired", async () => {
   const p = await switchable();
-  const { world: w, room } = p;
-  expect(await startOn(w, second, room)).toMatchObject({ ok: true });
+  const { world: w, seen } = p;
+  expect(await startOn(w, second, seen)).toMatchObject({ ok: true });
   expect(await readSpeakers(w.deps, owner.id)).toMatchObject([
     { pairing: w.pairing(), isWaiting: true, room: null },
     { pairing: w.pairing(owner, second), room: { id: places(w)[0]?.id } },
   ]);
 });
-test("starting another player ends the named room first", async () => {
+test("starting another player puts the named room to sleep first", async () => {
   const p = await switchable();
   const { world: w } = p;
-  const next = await startOn(w, second, p.room);
+  const next = await startOn(w, second, p.seen);
   if (!next.ok) throw new Error(next.reason);
   expect(w.to(PLAYER).at(-1)).toEqual({ type: "room-ended" });
-  expect([...w.rooms.keys()]).toEqual([next.room]);
+  expect([...w.rooms.keys()]).toEqual([p.room, next.room]);
   expect(places(w)).toMatchObject([{ id: next.room, playerId: second }]);
+  expect(sleepers(w)).toMatchObject([{ id: p.room, turn: 2 }]);
   expect(w.record(next.room).pairing).toBe(w.pairing(owner, second));
   expect(w.notices.at(-1)).toEqual({
     player: second,
     notice: { type: "go-to-room", room: next.room },
   });
 });
-test("starting another player while the room is not named ends nothing", async () => {
+test("a room that was not named, or is in another turn, is not put to sleep", async () => {
   const { world: w, room } = await switchable();
   const before = structuredClone(w.rooms);
-  for (const ends of [null, roomId("an-earlier-room")]) {
-    expect(await startOn(w, second, ends)).toEqual({ ok: false, reason: "other-room-open" });
+  expect(await startOn(w, second, null)).toEqual({ ok: false, reason: "other-room-open" });
+  for (const sleeps of [
+    { id: roomId("an-earlier-room"), turn: 1 },
+    { id: room, turn: 2 },
+    { id: room, turn: 3 },
+  ]) {
+    expect(await startOn(w, second, sleeps)).toEqual(stale);
   }
   expect(places(w).map(({ id }) => id)).toEqual([room]);
   expect(w.rooms).toEqual(before);
 });
-test("starting another player that is offline ends nothing", async () => {
-  const { world: w, room } = await switchable();
+test("starting another player that is offline puts nothing to sleep", async () => {
+  const { world: w, p, seen } = await switchable();
   w.online.delete(second);
-  expect(await startOn(w, second, room)).toEqual({ ok: false, reason: "player-offline" });
-  expect(w.record(room).isClosing).toBe(false);
+  expect(await startOn(w, second, seen)).toEqual({ ok: false, reason: "player-offline" });
+  expect(p.turn).toBe(1);
 });
 test("a room that has ended by itself does not need to be named", async () => {
   const { world: w, room } = await switchable();
@@ -556,27 +571,30 @@ test("a room still starting on another player is settled, then asked about", asy
   expect(await startOn(w, second, null)).toEqual({ ok: false, reason: "other-room-open" });
   expect(await readSpeakers(w.deps, owner.id)).toMatchObject([{ room: { id: room } }, {}]);
 });
-test("a start that fails after the other room ended says so, and both stay paired", async () => {
-  const afterEnd = { ok: false, reason: "start-failed-after-end" };
+test("a switch whose second half fails leaves the first room asleep, and says both", async () => {
+  const afterSleep = { ok: false, reason: "start-failed-after-sleep" };
   const uncreated = await switchable();
   const offline = await switchable();
-  for (const { world: w, room, change } of [
+  for (const { world: w, p, seen, change } of [
     { ...uncreated, change: (w: World) => (w.failNext = "room.change") },
     { ...offline, change: (w: World) => w.online.delete(second) },
   ]) {
-    const { rooms } = w.deps;
+    const { roomSteps } = w.deps;
     const deps = w.with({
-      rooms: {
-        ...rooms,
-        remove: async (id) => {
-          await rooms.remove(id);
+      roomSteps: {
+        ...roomSteps,
+        sleep: async (room) => {
+          const answer = await roomSteps.sleep(room);
           change(w);
+          return answer;
         },
       },
     });
-    expect(await startOn(w, second, room, deps)).toEqual(afterEnd);
-    expect(w.rooms.size).toBe(0);
+    expect(await startOn(w, second, seen, deps)).toEqual(afterSleep);
+    expect([...w.rooms.keys()]).toEqual([p.room]);
+    expect(p.turn).toBe(2);
     expect(places(w)).toEqual([]);
+    expect(sleepers(w)).toMatchObject([{ id: p.room, turn: 2 }]);
     w.online.add(second);
     expect(await readSpeakers(w.deps, owner.id)).toMatchObject([
       { isWaiting: true },
@@ -585,27 +603,80 @@ test("a start that fails after the other room ended says so, and both stay paire
     expect(await startOn(w, second, null)).toMatchObject({ ok: true });
   }
 });
-test("switching, stopped after each single step and tried again, ends with one room and both pairings", async () => {
+test("switching, stopped anywhere, settles by saved wake-ups alone and loses no room", async () => {
   const stops = await atEveryStop(
     switchable,
-    async ({ world, room }) => {
+    async ({ world, seen }) => {
       // Only a start that is known to have failed may say so.
-      const answer = await startOn(world, second, room);
-      expect(answer).toMatchObject({ ok: true });
+      expect(await startOn(world, second, seen)).toMatchObject({ ok: true });
     },
-    async ({ world: w, room }) => {
-      // What the page does: ask what is there, and try again with that.
-      const speakers = await readSpeakers(w.deps, owner.id);
-      expect(speakers).toHaveLength(2);
-      const open = speakers[0]?.room?.id ?? null;
-      if (open !== null) expect(open).toBe(room);
-      const again = await startOn(w, second, open);
-      if (!again.ok) throw new Error(again.reason);
-      await w.advance(CLEANUP_RETRY_MS);
-      expect([...w.rooms.keys()]).toEqual([again.room]);
-      expect(places(w)).toMatchObject([{ id: again.room, playerId: second }]);
+    async ({ world: w, p }) => {
+      await w.advance(2 * CLEANUP_RETRY_MS);
       expect(w.registry.starting).toEqual([]);
+      expect(w.registry.telling).toBeUndefined();
       expect(w.registry.registry.pairings.paired).toHaveLength(2);
+      // The first room is as it was or asleep, and the Registry says the same.
+      expect([1, 2]).toContain(p.turn);
+      const here = { id: p.room, turn: p.turn };
+      expect(p.turn === 1 ? places(w) : sleepers(w)).toMatchObject([here]);
+      const next = places(w).find(({ playerId: on }) => on === second);
+      expect([...w.rooms.keys()]).toEqual(next ? [p.room, next.id] : [p.room]);
+
+      const again = await startOn(w, second, p.turn === 1 ? p.seen : null);
+      if (!again.ok) throw new Error(again.reason);
+      if (next !== undefined) expect(again.room).toBe(next.id);
+      expect(places(w)).toMatchObject([{ id: again.room, playerId: second }]);
+      expect(sleepers(w)).toMatchObject([{ id: p.room, turn: 2 }]);
+    },
+  );
+  expect(stops).toBeGreaterThan(5);
+});
+test("agreeing after the named room has fallen asleep by itself, or is gone, starts nothing", async () => {
+  for (const [away, left] of [
+    [3 * DAY, [{ turn: 2 }]],
+    [30 * DAY, []],
+  ] as const) {
+    for (const isNoticed of [true, false]) {
+      const { world: w, seen } = await switchable();
+      if (isNoticed) await w.advance(away);
+      else w.now += away;
+      expect(await startOn(w, second, seen)).toEqual(stale);
+      await w.advance(CLEANUP_RETRY_MS);
+      expect(places(w)).toEqual([]);
+      expect(sleepers(w)).toMatchObject(left);
+      expect(w.rooms.size).toBe(left.length);
+    }
+  }
+});
+test("a room that nobody has noticed asleep does not stand in the way", async () => {
+  const { world: w, p } = await switchable();
+  w.now += 3 * DAY;
+  expect(await startOn(w, second, null)).toMatchObject({ ok: true });
+  expect(sleepers(w)).toMatchObject([{ id: p.room, turn: 2 }]);
+});
+test("a start that never finished does not become a sleeping room", async () => {
+  for (const stopAfter of [1, 2]) {
+    const w = await paired();
+    w.steps = 0;
+    w.stopAfter = stopAfter;
+    await w.start();
+    w.stopAfter = Number.POSITIVE_INFINITY;
+    expect(places(w)).toHaveLength(1);
+    await w.advance(CLEANUP_RETRY_MS);
+    expect([...places(w), ...sleepers(w), ...w.registry.starting, ...w.rooms]).toEqual([]);
+  }
+});
+test("a start stopped before the speaker was told tells it by the saved wake-up alone", async () => {
+  const stops = await atEveryStop(
+    paired2,
+    ({ world }) => world.start(),
+    async ({ world: w }) => {
+      await w.advance(2 * CLEANUP_RETRY_MS);
+      const [place] = places(w);
+      const notice = { type: "go-to-room", room: place?.id };
+      if (place !== undefined) expect(w.notices).toContainEqual({ player: speaker, notice });
+      expect(w.registry.telling).toBeUndefined();
+      expect(w.registryWakeAt).toBeNull();
     },
   );
   expect(stops).toBeGreaterThan(5);

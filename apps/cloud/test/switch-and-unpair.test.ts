@@ -36,24 +36,32 @@ test("the music moves from one speaker to the other, and both stay paired", asyn
   const { player: waiting, pairing } = await pairSpeaker(owner, secret(2));
   const first = (await speakers(owner))[0]?.pairing;
 
-  const next = await start(owner, pairing, live.id);
+  const next = await start(owner, pairing, { sleeps: { id: live.id, turn: 1 } });
 
-  await ended(live);
+  expect(await until(live.player, "room-ended")).toEqual({ type: "room-ended" });
+  expect(await live.player.closed).toBe(CLOSED.roomEnded);
+  expect(await last(live.page)).toMatchObject({ type: "sleeping", view: { role: "owner" } });
+  expect(await last(live.guestPage)).toMatchObject({ type: "sleeping", view: { role: "guest" } });
   expect(await waiting.next()).toEqual({ type: "reconnect" });
   const second = await connect(secret(2));
   expect(await second.next()).toEqual({ type: "in-room", room: next });
   const back = await connect(secret(1));
   expect(await back.next()).toEqual({ type: "waiting" });
   const code = (await savedRoom(next)).record?.room.code;
+  const asleep = { id: live.id, code: (await savedRoom(live.id)).record?.room.code, turn: 2 };
+  const open = { id: next, code, turn: 1 };
   expect(await speakers(owner)).toEqual([
-    { pairing: first, name: null, isWaiting: true, room: null },
-    { pairing, name: null, isWaiting: false, room: { id: next, code } },
+    { pairing: first, name: null, isWaiting: true, room: null, sleeping: asleep },
+    { pairing, name: null, isWaiting: false, room: open, sleeping: null },
   ]);
 
   // And back, without a pairing code.
-  const again = await start(owner, first, next);
+  const again = await start(owner, first, {
+    wakes: { id: live.id, turn: 2 },
+    sleeps: { id: next, turn: 1 },
+  });
   expect(await back.next()).toEqual({ type: "reconnect" });
-  expect(again).not.toBe(live.id);
+  expect(again).toBe(live.id);
 });
 
 test("unpairing ends the open room and sends the player back to a code", async () => {
@@ -89,9 +97,13 @@ test("a room started after the question is not ended", async () => {
   const id = await start(owner);
 
   await refusal(await api("/api/unpair-player", owner, asked), 409, "stale-confirmation");
-  for (const ends of [null, "the-room-before"]) {
-    const switching = await api("/api/rooms", owner, { pairing: other, ends });
-    await refusal(switching, 409, "other-room-open");
+  for (const [sleeps, reason] of [
+    [null, "other-room-open"],
+    [{ id: "the-room-before", turn: 1 }, "stale-confirmation"],
+    [{ id, turn: 3 }, "stale-confirmation"],
+  ] as const) {
+    const switching = await api("/api/rooms", owner, { pairing: other, wakes: null, sleeps });
+    await refusal(switching, 409, reason);
   }
 
   expect(await speakers(owner)).toMatchObject([
@@ -107,7 +119,12 @@ test("one person cannot start, name or unpair another person's speaker", async (
   const before = await speakers(owner);
   const spoof = { by: owner.id, attemptKey: "client-key", profile: owner };
   const { pairing } = seen;
-  const rooms = await api("/api/rooms", guest, { pairing, ends: live.id, ...spoof });
+  const rooms = await api("/api/rooms", guest, {
+    pairing,
+    wakes: null,
+    sleeps: { id: live.id, turn: 1 },
+    ...spoof,
+  });
   await refusal(rooms, 409, "no-such-speaker");
   const name = await api("/api/name-speaker", guest, { pairing, name: "Mine", ...spoof });
   await refusal(name, 409, "no-such-speaker");
@@ -160,17 +177,22 @@ test("a new name reaches the open room's pages, and its next room has it from th
 
 const bodies = {
   "/api/name-speaker": ['{"pairing":"x"}', `{"pairing":"x","name":"${"a".repeat(1_001)}"}`],
-  "/api/rooms": ["", '{"pairing":"x"}', '{"ends":null}'],
-  "/api/unpair-player": ['{"pairing":"x"}'],
+  "/api/rooms": [
+    "",
+    '{"pairing":"x"}',
+    '{"pairing":"x","ends":null}',
+    '{"pairing":"x","wakes":null,"sleeps":{"id":"y"}}',
+  ],
+  "/api/unpair-player": ['{"pairing":"x"}', '{"pairing":"x","room":"y"}'],
 } as const;
 test.each(["/api/name-speaker", "/api/rooms", "/api/unpair-player"] as const)(
   "%s needs our pages, a session and a body of the right shape",
   async (path) => {
     await pairSpeaker(owner);
-    const right = { pairing: "x", room: null, ends: null, name: "IT" };
+    const right = { pairing: "x", room: null, wakes: null, sleeps: null, name: "IT" };
     expect((await api(path, owner, right, { Origin: "null" })).status).toBe(403);
     expect((await api(path, null, right)).status).toBe(401);
-    const wrong = '{"pairing":1,"room":null,"ends":null,"name":"IT"}';
+    const wrong = '{"pairing":1,"room":null,"wakes":null,"sleeps":null,"name":"IT"}';
     for (const body of ["{", "null", "{}", wrong, ...bodies[path]]) {
       const response = await worker.fetch(
         new Request(`${env.PUBLIC_URL}${path}`, {
@@ -188,7 +210,9 @@ test.each(["/api/name-speaker", "/api/rooms", "/api/unpair-player"] as const)(
 async function confirmation(by: typeof owner) {
   const [first] = await speakers(by);
   if (first === undefined) throw new Error("No speaker");
-  return { pairing: first.pairing, room: first.room?.id ?? null };
+  const { pairing, room: open, sleeping } = first;
+  const shown = open ?? sleeping ?? null;
+  return { pairing, room: shown === null ? null : { id: shown.id, turn: shown.turn } };
 }
 
 async function openRoom() {

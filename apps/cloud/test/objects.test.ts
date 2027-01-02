@@ -236,14 +236,16 @@ test("two owners asking for the last place get one room", async () => {
     for (let index = 1; index < MAX_OPEN_ROOMS; index++) {
       const owner = profile(`owner-${index}`);
       const pairing = await pair(deps, owner);
-      expect(await startRoom(deps, owner, { pairing, ends: null })).toMatchObject({ ok: true });
+      expect(await startRoom(deps, owner, { pairing, wakes: null, sleeps: null })).toMatchObject({
+        ok: true,
+      });
     }
     const first = profile("first");
     const second = profile("second");
     const pairings = [await pair(deps, first), await pair(deps, second)] as const;
     const results = await Promise.all([
-      startRoom(deps, first, { pairing: pairings[0], ends: null }),
-      startRoom(deps, second, { pairing: pairings[1], ends: null }),
+      startRoom(deps, first, { pairing: pairings[0], wakes: null, sleeps: null }),
+      startRoom(deps, second, { pairing: pairings[1], wakes: null, sleeps: null }),
     ]);
     expect(results).toEqual(
       expect.arrayContaining([
@@ -262,7 +264,7 @@ test("a room closes while the Registry is waiting for it", async () => {
   const owner = profile("closing");
   const id = await withRegistry(async (deps) => {
     const pairing = await pair(deps, owner);
-    const result = await startRoom(deps, owner, { pairing, ends: null });
+    const result = await startRoom(deps, owner, { pairing, wakes: null, sleeps: null });
     if (!result.ok) throw new Error(result.reason);
     await closeRoom(deps, { id: result.room, turn: 1 });
     return result.room;

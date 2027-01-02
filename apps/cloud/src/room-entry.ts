@@ -11,15 +11,18 @@ import type { Profile } from "@lmq/core/domain/members.ts";
 import type { Outcome } from "@lmq/core/domain/outcome.ts";
 import { parsePlayerName } from "@lmq/core/domain/player-name.ts";
 import { parseMessage } from "@lmq/protocol/connection.ts";
+import { sequence } from "@lmq/protocol/fields.ts";
 import * as v from "valibot";
 import { NAME_REQUEST_MAX } from "./limits.ts";
 import { keyedHash, readSession } from "./session.ts";
 
 const typedCode = v.object({ code: v.string() });
 const pairing = v.pipe(v.string(), v.transform(pairingId));
-const roomOrNone = v.nullable(v.pipe(v.string(), v.transform(roomId)));
+// All required, so that a page from before rooms could sleep is refused and ends nothing.
+const seenRoom = v.object({ id: v.pipe(v.string(), v.transform(roomId)), turn: sequence });
+const roomOrNone = v.nullable(seenRoom);
 const unpairBody = v.object({ pairing, room: roomOrNone });
-const startBody = v.object({ pairing, ends: roomOrNone });
+const startBody = v.object({ pairing, wakes: roomOrNone, sleeps: roomOrNone });
 const nameBody = v.object({ pairing, name: v.pipe(v.string(), v.maxLength(NAME_REQUEST_MAX)) });
 
 type Action = "speakers" | "pair" | "start" | "join" | "name" | "unpair";
@@ -43,14 +46,18 @@ export async function roomEntry(request: Request, env: Env, action: Action): Pro
       return enterCode(request, env, profile, action);
     case "start": {
       const wanted = parseMessage(startBody, await request.text());
-      return wanted === null ? badRequest() : respond(await registryOf(env).start(profile, wanted));
+      return wanted === null
+        ? badRequest()
+        : respond(await registryOf(env).startOrWake(profile, wanted));
     }
     case "name":
       return nameSpeaker(request, env, profile);
     case "unpair": {
       // Body IDs are only compared with what is stored; the session names the person.
       const seen = parseMessage(unpairBody, await request.text());
-      return seen === null ? badRequest() : respond(await registryOf(env).unpair(profile.id, seen));
+      return seen === null
+        ? badRequest()
+        : respond(await registryOf(env).unpairSpeaker(profile.id, seen));
     }
   }
 }

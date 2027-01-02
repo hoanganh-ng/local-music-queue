@@ -78,7 +78,8 @@ test("a registry saved before names keeps its pairing and its open room", async 
   await save(onePlayerEach());
 
   const mine = { pairing: "my-pairing", name: null, isWaiting: false };
-  expect(await speakers(owner)).toEqual([{ ...mine, room: { id: playing, code: "ABCDEF" } }]);
+  const room = { id: playing, code: "ABCDEF", turn: 1 };
+  expect(await speakers(owner)).toEqual([{ ...mine, room, sleeping: null }]);
   const player = await connect(secret(0));
   expect(await player.next()).toEqual({ type: "in-room", room: playing });
 

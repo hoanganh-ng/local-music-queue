@@ -1,10 +1,14 @@
-import type { Speaker } from "./api.ts";
+import { type Seen, type Speaker, seenOf } from "./api.ts";
 import { calledOnHome } from "./speaker.ts";
 import { listed, type Question, type Stay } from "./use-home.ts";
 import { wordsFor } from "./wording.ts";
 
 type Switch = Extract<Question, { kind: "switch" }>;
-type Wanted = { readonly pairing: string; readonly switching: Switch | null };
+type Wanted = {
+  readonly pairing: string;
+  readonly wakes: Seen | null;
+  readonly switching: Switch | null;
+};
 
 /** Starting a speaker, which first asks if another one's room is open. */
 export class SpeakerStart {
@@ -20,24 +24,25 @@ export class SpeakerStart {
     const question = switchQuestion(account.speakers, pairing);
     // Old words go, so that the same ones are heard again if they come back.
     if (question !== null) return this.#stay.set({ question, notice: null, problem: null });
-    await this.#send({ pairing, switching: null });
+    await this.#send({ pairing, wakes: sleepingOn(account.speakers, pairing), switching: null });
   }
 
-  /** The person has agreed to end the room that the question names. */
+  /** The person has agreed to stop the room that the question names. */
   async confirm(): Promise<void> {
     const { question, isBusy } = this.#stay.state();
     if (isBusy || question?.kind !== "switch") return;
-    await this.#send({ pairing: question.pairing, switching: question });
+    const { pairing, wakes } = question;
+    await this.#send({ pairing, wakes, switching: question });
   }
 
-  async #send({ pairing, switching }: Wanted): Promise<void> {
+  async #send(wanted: Wanted): Promise<void> {
     this.#stay.set({ isBusy: true, notice: null, problem: null });
     const isCurrent = this.#stay.hold();
-    const ends = switching?.ends ?? null;
-    const reply = await this.#stay.api.start({ pairing, ends });
+    const { pairing, wakes, switching } = wanted;
+    const sleeps = switching?.sleeps ?? null;
+    const reply = await this.#stay.api.start({ pairing, wakes, sleeps });
     if (!isCurrent()) return;
     if (reply.ok) {
-      if (ends !== null) this.#stay.forgetRoom(ends);
       this.#stay.set({ isBusy: false, question: null });
       return this.#stay.open(reply.value.room);
     }
@@ -45,7 +50,7 @@ export class SpeakerStart {
     // What is there says more than the answer: it may have been lost, or overtaken.
     const speakers = listed(await this.#stay.api.speakers());
     if (!isCurrent()) return;
-    this.#refused(reply.reason, speakers, { pairing, switching });
+    this.#refused(reply.reason, speakers, wanted);
   }
 
   #refused(reason: string, speakers: readonly Speaker[] | null, wanted: Wanted): void {
@@ -72,9 +77,14 @@ export class SpeakerStart {
 }
 
 function why(reason: string, switching: Switch | null): string {
-  if (reason !== "start-failed-after-end" || switching === null) return wordsFor(reason);
-  const { endsCalled, called } = switching;
-  return `The room at ${endsCalled} has ended, but ${called} could not start. Try again.`;
+  if (reason !== "start-failed-after-sleep" || switching === null) return wordsFor(reason);
+  const { sleepsCalled, called } = switching;
+  return `The room at ${sleepsCalled} is asleep, but ${called} could not start. Try again.`;
+}
+
+/** What the card shows beside its button. */
+function sleepingOn(speakers: readonly Speaker[], pairing: string): Seen | null {
+  return seenOf(speakers.find((each) => each.pairing === pairing)?.sleeping ?? null);
 }
 
 /** Null if no other speaker has an open room. */
@@ -85,7 +95,8 @@ function switchQuestion(speakers: readonly Speaker[], pairing: string): Switch |
     kind: "switch",
     pairing,
     called: calledOnHome(speakers, pairing),
-    ends: other.room.id,
-    endsCalled: calledOnHome(speakers, other.pairing),
+    wakes: sleepingOn(speakers, pairing),
+    sleeps: { id: other.room.id, turn: other.room.turn },
+    sleepsCalled: calledOnHome(speakers, other.pairing),
   };
 }

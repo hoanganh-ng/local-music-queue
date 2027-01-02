@@ -7,12 +7,14 @@ export type Reply<Value> =
   { readonly ok: true; readonly value: Value } | { readonly ok: false; readonly reason: string };
 
 const me = v.object({ name: v.string() });
-const openRoom = v.object({ id: v.string(), code: v.string() });
+// Missing for a moment after a deploy, while the Registry still runs the version before sleep.
+const shownRoom = v.object({ id: v.string(), code: v.string(), turn: v.optional(v.number(), 1) });
 const speaker = v.object({
   pairing: v.string(),
   name: v.nullable(v.string()),
   isWaiting: v.boolean(),
-  room: v.nullable(openRoom),
+  room: v.nullable(shownRoom),
+  sleeping: v.optional(v.nullable(shownRoom), null),
 });
 const speakers = v.object({ speakers: v.array(speaker) });
 const paired = v.object({ pairing: v.string() });
@@ -20,6 +22,8 @@ const room = v.object({ room: v.string() });
 const nothing = v.object({});
 const refusal = v.object({ refused: v.string() });
 
+/** A room as a card or a question showed it. */
+export type Seen = { readonly id: string; readonly turn: number };
 export type Speaker = v.InferOutput<typeof speaker>;
 export type Api = ReturnType<typeof createApi>;
 
@@ -48,11 +52,17 @@ export function createApi(fetch: Fetch) {
     pair: (code: string) => call(paired, "/api/pair", post({ code })),
     nameSpeaker: (body: { pairing: string; name: string }) =>
       call(nothing, "/api/name-speaker", post(body)),
-    unpair: (body: { pairing: string; room: string | null }) =>
+    unpair: (body: { pairing: string; room: Seen | null }) =>
       call(nothing, "/api/unpair-player", post(body)),
-    /** `ends` is the open room that the person agreed to end. */
-    start: (body: { pairing: string; ends: string | null }) => call(room, "/api/rooms", post(body)),
+    /** `sleeps` is the open room that the person agreed to stop. */
+    start: (body: { pairing: string; wakes: Seen | null; sleeps: Seen | null }) =>
+      call(room, "/api/rooms", post(body)),
     join: (code: string) => call(room, "/api/join", post({ code })),
     signOut: () => call(nothing, "/auth/sign-out", post()),
   };
+}
+
+/** Only what the cloud compares. */
+export function seenOf(shown: Seen | null): Seen | null {
+  return shown && { id: shown.id, turn: shown.turn };
 }

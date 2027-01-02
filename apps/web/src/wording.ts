@@ -83,7 +83,7 @@ const words: Record<Reason, string> = {
   "stale-confirmation": "Something has changed. Check it, then try again.",
   "stale-play": "That song is already over.",
   "start-failed": "The room could not be started. Try again.",
-  "start-failed-after-end": "Your other room has ended, but this one could not start. Try again.",
+  "start-failed-after-sleep": "Your other room is asleep, but this one could not start. Try again.",
   "timed-out": "No answer from the speaker. Try again.",
   "too-few-guests": "Too few guests to vote. Ask the owner to skip.",
   "too-many-attempts": "Too many wrong codes. Wait a few minutes.",

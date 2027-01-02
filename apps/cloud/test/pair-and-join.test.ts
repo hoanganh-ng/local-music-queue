@@ -49,6 +49,7 @@ test("the whole path from an unpaired player to reconnect after its owner starts
       name: null,
       isWaiting: true,
       room: null,
+      sleeping: null,
       pairing: await pairingOf(owner),
     },
   ]);
@@ -61,7 +62,8 @@ test("the whole path from an unpaired player to reconnect after its owner starts
     {
       name: null,
       isWaiting: false,
-      room: { id, code: joinCode },
+      room: { id, code: joinCode, turn: 1 },
+      sleeping: null,
       pairing: await pairingOf(owner),
     },
   ]);
@@ -159,16 +161,21 @@ test("the 51st unpaired player is refused while a paired one is accepted", async
 });
 
 test("starting with the player offline says player-offline", async () => {
-  const unknown = { pairing: "unknown", ends: null };
+  const unknown = { pairing: "unknown", wakes: null, sleeps: null };
   await refusal(await api("/api/rooms", owner, unknown), 409, "no-such-speaker");
   const { player, pairing } = await pairSpeaker(owner);
   await player.close();
-  await refusal(await api("/api/rooms", owner, { pairing, ends: null }), 409, "player-offline");
+  await refusal(
+    await api("/api/rooms", owner, { pairing, wakes: null, sleeps: null }),
+    409,
+    "player-offline",
+  );
   expect(await speakers(owner)).toEqual([
     {
       name: null,
       isWaiting: false,
       room: null,
+      sleeping: null,
       pairing: await pairingOf(owner),
     },
   ]);
@@ -234,7 +241,8 @@ test("a bearer for a different player cannot take over a paired player's identit
     {
       name: null,
       isWaiting: false,
-      room: { id, code: open },
+      room: { id, code: open, turn: 1 },
+      sleeping: null,
       pairing: await pairingOf(owner),
     },
   ]);
@@ -296,7 +304,7 @@ test("pair, start and join use only the session's account and profile", async ()
   expect(await speakers(owner)).toEqual([]);
   const pairing = await pairingOf(guest);
   await refusal(
-    await api("/api/rooms", owner, { profile: guest, pairing, ends: null }),
+    await api("/api/rooms", owner, { profile: guest, pairing, wakes: null, sleeps: null }),
     409,
     "no-such-speaker",
   );
@@ -434,7 +442,7 @@ function bodyFor(path: (typeof routes)[number]): object | undefined {
     case "/api/speakers":
       return undefined;
     case "/api/rooms":
-      return { pairing: "seen", ends: null };
+      return { pairing: "seen", wakes: null, sleeps: null };
     case "/api/name-speaker":
       return { pairing: "seen", name: "IT" };
     case "/api/unpair-player":

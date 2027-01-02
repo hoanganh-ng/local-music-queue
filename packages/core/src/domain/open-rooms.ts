@@ -13,9 +13,14 @@ export type OpenRoom = {
 };
 /** A room as it was shown to someone, or as one step found it. */
 export type Seen = { readonly id: RoomId; readonly turn: number };
+
 /** A room and its place count alike, so this one rule holds for both. */
 export function isOpenTurn(turn: number): boolean {
   return turn % 2 === 1;
+}
+
+export function isSameSeen(a: Seen | null, b: Seen | null): boolean {
+  return a?.id === b?.id && a?.turn === b?.turn;
 }
 
 export type FoundRoom = { readonly room: OpenRoom; readonly isSleeping: boolean };

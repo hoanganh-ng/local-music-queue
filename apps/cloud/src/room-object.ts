@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { connectionId, type RoomId } from "@lmq/core/domain/ids.ts";
+import { connectionId, type PersonId, type RoomId } from "@lmq/core/domain/ids.ts";
 import { CLEANUP_RETRY_MS } from "@lmq/core/domain/limits.ts";
 import type { Profile } from "@lmq/core/domain/members.ts";
 import { isOpenTurn, type Seen } from "@lmq/core/domain/open-rooms.ts";
@@ -16,6 +16,7 @@ import { turnOf } from "@lmq/core/usecases/room-view.ts";
 import { settleTurn } from "@lmq/core/usecases/settle-turn.ts";
 import { sleepOwnRoom } from "@lmq/core/usecases/sleep-own-room.ts";
 import { wakeRoom } from "@lmq/core/usecases/wake-room.ts";
+import { wakeSleepingRoom } from "@lmq/core/usecases/wake-sleeping-room.ts";
 import { isWebSocket, readRoomCaller } from "./player-identity.ts";
 import { onPageMessage, openPage, roomIdFromPage } from "./room-pages.ts";
 import { onPlayerMessage, openPlayer } from "./room-player.ts";
@@ -93,6 +94,10 @@ export class RoomObject extends DurableObject implements RoomSteps {
 
   settle(open: Seen): Promise<"open" | "asleep" | "gone"> {
     return this.#step(() => settleTurn(this.#deps(), open));
+  }
+
+  wake(open: Seen, by: PersonId): Promise<void> {
+    return this.#step(() => wakeSleepingRoom(this.#deps(), open, by));
   }
 
   admit(id: RoomId, profile: Profile): Promise<"in" | "sleeping" | "gone"> {

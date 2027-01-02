@@ -42,11 +42,12 @@ export class RegistryObject extends DurableObject implements RegistrySteps {
     return namePlayer(this.#deps(), by, pairing, name);
   }
 
-  unpair(by: PersonId, seen: Confirmed) {
+  /** Renamed with what it takes, so that a Worker of the version before cannot ask in its way. */
+  unpairSpeaker(by: PersonId, seen: Confirmed) {
     return unpairPlayer(this.#deps(), by, seen);
   }
 
-  start(profile: Profile, wanted: Wanted) {
+  startOrWake(profile: Profile, wanted: Wanted) {
     return startRoom(this.#deps(), profile, wanted);
   }
 
@@ -141,6 +142,7 @@ export class RegistryObject extends DurableObject implements RegistrySteps {
         create: (input) => room(input.place.id).create(input),
         sleep: (seen) => room(seen.id).sleep(seen),
         settle: (open) => room(open.id).settle(open),
+        wake: (open, by) => room(open.id).wake(open, by),
         admit: (id, profile) => room(id).admit(id, profile),
         rename: (id, name) => room(id).rename(id, name),
         end: (seen) => room(seen.id).end(seen),

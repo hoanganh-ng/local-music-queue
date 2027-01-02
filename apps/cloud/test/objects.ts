@@ -51,6 +51,7 @@ export function withRegistry<T>(run: (deps: RegistryDeps) => Promise<T>): Promis
         create: (input) => room(input.place.id).create(input),
         sleep: (seen) => room(seen.id).sleep(seen),
         settle: (open) => room(open.id).settle(open),
+        wake: (open, by) => room(open.id).wake(open, by),
         admit: (id, person) => room(id).admit(id, person),
         rename: (id, name) => room(id).rename(id, name),
         end: (seen) => room(seen.id).end(seen),

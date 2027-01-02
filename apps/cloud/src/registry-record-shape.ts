@@ -58,6 +58,7 @@ const isPlayersRecord = shape({
     wrongRoomCodes: attempts,
   }),
   starting,
+  telling: optional(starting),
 });
 
 /** As saved until 2027-01-02, when an owner had one player. */
@@ -82,7 +83,12 @@ export function readRegistryRecord(text: unknown): RegistryRecord {
   if (!("pairingIds" in saved)) {
     const { rooms, sleeping = [] } = saved.registry.openRooms;
     const openRooms = { rooms: rooms.map(withTurn), sleeping: sleeping.map(withTurn) };
-    return { ...saved, registry: { ...saved.registry, openRooms } };
+    const { telling = [], ...record } = saved;
+    return {
+      ...record,
+      registry: { ...saved.registry, openRooms },
+      ...(telling.length === 0 ? {} : { telling }),
+    };
   }
 
   const { registry, pairingIds, starting } = saved;

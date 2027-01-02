@@ -1,4 +1,4 @@
-import type { PairingId, RoomId } from "../domain/ids.ts";
+import type { PairingId, PersonId, RoomId } from "../domain/ids.ts";
 import type { Profile } from "../domain/members.ts";
 import type { OpenRoom, Seen } from "../domain/open-rooms.ts";
 import type { PlayerName } from "../domain/player-name.ts";
@@ -20,6 +20,8 @@ export type RoomSteps = {
   sleep(seen: Seen): Promise<"asleep" | "stale" | "gone">;
   /** Whether it is open in this turn. "asleep" means that it is not, and never will be. */
   settle(open: Seen): Promise<"open" | "asleep" | "gone">;
+  /** Quiet if it is refused, because the Registry always settles afterwards. */
+  wake(open: Seen, by: PersonId): Promise<void>;
   /** "sleeping" for someone new, whom a sleeping room does not let in. */
   admit(id: RoomId, profile: Profile): Promise<"in" | "sleeping" | "gone">;
   /** Quiet if the room is gone. */
