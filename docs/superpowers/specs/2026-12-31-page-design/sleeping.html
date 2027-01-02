@@ -124,10 +124,7 @@ dialog label{width:100%;text-align:left}
 dialog input{margin-bottom:12px}
 dialog input{width:100%;height:60px;border:2px solid var(--edge);border-radius:30px;background:#fff;color:#1b1b22;padding:0 24px;font:700 22px "Bricolage Grotesque",system-ui,sans-serif}
 @media(max-width:860px){.card{padding:12px 8px 12px 18px}.card .go{padding:0 20px}}
-.card.tall{flex-wrap:wrap}
 .card .line-moon{width:18px;height:18px;margin:0 -1px 0 -2px}
-.ask{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 12px 4px 0;padding-top:12px;border-top:2px solid var(--card)}
-.ask p{flex:1 1 200px;min-width:0;font-weight:700;overflow-wrap:anywhere}
 .rest{--h:195}
 .rest .moon{width:84px;height:84px;color:oklch(.86 .09 75);margin-bottom:18px}
 .rest .go-row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:28px}
@@ -138,6 +135,8 @@ dialog input{width:100%;height:60px;border:2px solid var(--edge);border-radius:3
 .rest .asked p{font-weight:700;font-size:19px;flex:1 1 220px;text-align:left}
 .rest .plain{color:#e3efef;margin-top:10px}
 .rest .lead+.lead{margin-top:4px}
+.more{position:absolute;z-index:2;top:calc(100% - 12px);right:12px;display:grid;gap:4px;padding:8px;border-radius:24px;background:var(--bg);border:2px solid var(--soft);box-shadow:0 12px 32px #0005}
+.more .btn{justify-content:flex-start;text-align:left}
 .step{font-weight:700}
 </style>
 </head>
@@ -156,6 +155,7 @@ dialog input{width:100%;height:60px;border:2px solid var(--edge);border-radius:3
 const scenes = {
   swap: ["1. Owner, Home: starting the other speaker", "Going home. The office room is no longer ended: it goes to sleep."],
   home: ["1. Owner, Home: one sleeps, one plays", "Start on IT would continue the same room, and put Living room to sleep."],
+  menu: ["1. Owner, Home: more about a sleeping room", "View room opens its page and starts nothing."],
   mine: ["1. Owner, page of the sleeping room", "The same link as always. End room is the way to get an empty room and a new link."],
   theirs: ["1. Someone else, first step", "How it looks until the second step, hosts, is built."],
   stranger: ["1. Someone who was never in it", "New people join when it is awake."],
@@ -163,8 +163,7 @@ const scenes = {
   wait: ["2. Minh has asked", "Minh tells Robin in their own chat. The page waits, and opens the room by itself."],
   no: ["2. Minh got a no", "Asking again is one press."],
   off: ["2. The speaker is off", "Nothing can play, so nothing is asked."],
-  asked: ["2. Owner, page of the sleeping room", "The request shows at once if Robin has this page open."],
-  request: ["2. Owner, Home: a request", "Robin comes back to Home and sees who asks."],
+  asked: ["2. Owner, page of the sleeping room", "Robin gets here with View room, or with the link that Minh sends. A request shows at once."],
   host: ["2. Owner, Home: Minh is the host", "Two rooms play at once, because two people run them."]
 };
 const arrow = '<svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
@@ -175,32 +174,34 @@ const moon = kind => `<svg class="line ${kind}" viewBox="0 0 24 24" aria-hidden=
 const el = id => document.getElementById(id);
 let scene;
 
-const kept = "4 songs are kept until 4 February.";
+const kept = "4 songs are kept until 1 February.";
 const rest = {
-  mine: [`<p class="lead">${kept}</p>`, `<button class="btn white" data-go="open">Start the room</button><button class="btn" data-ask="end">End room</button>`],
+  mine: [`<p class="lead">${kept}</p>`, `<button class="btn white" data-ask="back">Start the room</button><button class="btn" data-ask="end">End room</button>`],
   theirs: [`<p class="lead">${kept}</p><p class="lead">Ask Robin to start it.</p>`, ""],
   stranger: [`<p class="lead">Try again when it is awake.</p>`, `<button class="btn white">Back to Home</button>`, "This room is sleeping"],
   wake: [`<p class="lead">${kept}</p>`, `<button class="btn white" data-go="wait">Wake room</button>`],
   wait: [`<p class="lead">Ask Robin to open Mueue and press <b>Allow</b>.</p><p class="plain">This page then opens the room. Your request lasts until 10:40.</p>`, `<button class="btn" data-go="wake">Cancel</button>`, "Waiting for Robin"],
   no: [`<p class="lead">Robin said not now.</p>`, `<button class="btn white" data-go="wait">Ask again</button>`],
   off: [`<p class="lead">Its speaker is not connected. Check that its computer is on and online.</p>`, `<button class="btn white" data-go="wake">Check again</button>`],
-  asked: [`<p class="lead">${kept}</p><div class="asked" role="status"><p>Minh wants to wake this room</p><button class="btn" data-go="mine">Not now</button><button class="btn white" data-go="host">Allow</button></div>`, `<button class="btn" data-go="open">Start the room</button><button class="btn" data-ask="end">End room</button>`]
+  asked: [`<p class="lead">${kept}</p><div class="asked" role="status"><p>Minh wants to wake this room</p><button class="btn" data-go="mine">Not now</button><button class="btn white" data-go="host">Allow</button></div>`, `<button class="btn" data-ask="back">Start the room</button><button class="btn" data-ask="end">End room</button>`]
 };
 const cards = {
   swap: [["IT", "open"], ["Living room", "ready", true]],
   home: [["IT", "sleeping", true], ["Living room", "open"]],
-  request: [["IT", "sleeping", true, true], ["Living room", "open"]],
+  menu: [["IT", "sleeping", true, true], ["Living room", "open"]],
   host: [["IT", "hosted"], ["Living room", "open"]],
+  ended: [["IT", "ready", true], ["Living room", "open"]],
+  unpaired: [["Living room", "open"]],
   open: [["IT", "open"], ["Living room", "sleeping", true]]
 };
-function card(name, now, isQuiet, isAsked) {
+function card(name, now, isQuiet, hasMenu) {
   const isOpen = now === "open" || now === "hosted";
   const words = { ready: "Ready", open: "Room open", sleeping: "Sleeping", hosted: "Room open, hosted by Minh" };
   const sign = now === "sleeping" ? moon("line-moon") : '<span class="dot"></span>';
-  return `<div class="card ${isAsked ? "tall" : ""}"><div class="what"><b>${name}</b><p class="state">${sign}${words[now]}</p></div>
+  return `<div class="card"><div class="what"><b>${name}</b><p class="state">${sign}${words[now]}</p></div>
     ${isOpen ? `<button class="btn main go">Open${arrow}</button>` : `<button class="btn go ${isQuiet ? "quiet" : "main"}" data-start="${name}">Start</button>`}
-    <button class="btn round" aria-label="More for ${name}" title="More">${dots}</button>
-    ${isAsked ? `<div class="ask"><p>Minh wants to wake this room</p><button class="btn" data-go="home">Not now</button><button class="btn main" data-go="host">Allow</button></div>` : ""}</div>`;
+    <button class="btn round" aria-label="More for ${name}" title="More" aria-expanded="${hasMenu === true}" data-more="${now}">${dots}</button>
+    ${hasMenu ? `<div class="more"><button class="btn" data-go="mine">View room</button><button class="btn">Rename</button><button class="btn" data-ask="unpair">Unpair</button></div>` : ""}</div>`;
 }
 const home = () => `<section class="join">${sleeves}<h1>Pick the music together</h1><p class="lead">Enter the room code, or ask whoever has the speaker.</p>
     <form class="codes"><label for="room">Room code</label><div class="pill"><input id="room" autocomplete="off" maxlength="7" placeholder="ABC234"><button class="btn main">Join</button></div></form></section>
@@ -219,7 +220,8 @@ function draw() {
 const questions = {
   swap: ["Start Living room?", "The room at IT goes to sleep. Its songs are kept.", "Start Living room", "home"],
   back: ["Start IT?", "The room at Living room goes to sleep. Its songs are kept.", "Start IT", "open"],
-  end: ["End this room?", "Its songs, its activity and its link are gone for good. The next start makes an empty room with a new link.", "End room", "swap"]
+  unpair: ["Unpair IT?", "Its room, with its songs and its link, is gone for good.", "Unpair", "unpaired"],
+  end: ["End this room?", "Its songs, its activity and its link are gone for good. The next start makes an empty room with a new link.", "End room", "ended"]
 };
 function ask(which) {
   const [title, text, action, to] = questions[which];
@@ -229,6 +231,8 @@ function ask(which) {
 const enter = to => { const from = scene; scene = to; el("box").close(); draw(); if (to === "swap" && from !== "mine") ask("swap"); };
 document.addEventListener("click", event => {
   const go = event.target.closest("button[data-go]"), asked = event.target.closest("[data-ask]"), start = event.target.closest("[data-start]");
+  const more = event.target.closest("[data-more]");
+  if (more?.dataset.more === "sleeping" && (scene === "home" || scene === "menu")) enter(scene === "home" ? "menu" : "home");
   if (go) enter(go.dataset.go);
   if (asked) ask(asked.dataset.ask);
   if (start) ask(start.dataset.start === "IT" ? "back" : "swap");
